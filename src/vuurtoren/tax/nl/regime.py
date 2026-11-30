@@ -55,19 +55,6 @@ _LIMITATIONS = (
         ),
     ),
     Limitation(
-        direction="either",
-        nl=(
-            "Box 3 kent de werkelijke rente op banktegoeden niet: die is niet te "
-            "scheiden van de gewone geldstromen, dus tegenbewijs en de Wet werkelijk "
-            "rendement rekenen alleen met beleggingsrendement."
-        ),
-        en=(
-            "Box 3 does not see the actual interest on bank balances — it cannot be told "
-            "apart from ordinary cash flows — so the tegenbewijs and the Wet werkelijk "
-            "rendement work from investment returns only."
-        ),
-    ),
-    Limitation(
         direction="understates",
         nl=(
             "Schenkbelasting is niet gemodelleerd. Een schenking boven de vrijstelling "
@@ -136,8 +123,10 @@ PENSION = "nl.box1_pension"
 NONE = "nl.none"
 
 _TREATMENTS = frozenset({BANK, INVESTMENT, DEBT, HOME, PENSION, NONE})
-# BANK is deliberately absent: its actual interest cannot be told apart from ordinary
-# cash flows yet, so tegenbewijs/WWR see investment gains only.
+# The investments, whose actual return the engine derives as value change net of
+# deposits and withdrawals. The actual return also counts the interest on BANK, read from
+# its value growth instead: a bank balance carries the household's income and spending,
+# and the engine records growth at the growth step, apart from every flow.
 _ACTUAL_RETURN_TREATMENTS = frozenset({INVESTMENT})
 # Taking money out of a Box 3 investment is not a taxable event; a lijfrente uitkering
 # is Box 1 income. Only PENSION is charged on withdrawal.
@@ -200,12 +189,15 @@ class NLTaxRegime:
         partners, one person, or ownership unknown).
         """
         people = [owner for owner in s.by_owner if owner is not None]
+        zero = np.zeros_like(s.home_value)
         if s.fiscal_partners or len(people) < 2:
-            yield None, s.balances_by_treatment, s.investment_gain
+            gain = None
+            if s.investment_gain is not None:
+                gain = s.investment_gain + s.value_growth_by_treatment.get(BANK, zero)
+            yield None, s.balances_by_treatment, gain
             return
         joint = s.by_owner.get(None, TreatmentMaps())
         share = 1.0 / len(people)
-        zero = np.zeros_like(s.home_value)
         for person in people:
             owned = s.by_owner[person]
             balances = {
@@ -213,14 +205,15 @@ class NLTaxRegime:
                 for k in {*owned.balances, *joint.balances}
                 if k is not None
             }
-            # Their own value growth on the actual-return treatments, so the tegenbewijs
-            # and the WWR see each person's own return. None stays None: no figure.
+            # Their own value growth on the investments and their bank interest, so the
+            # tegenbewijs and the WWR see each person's own return. None stays None: no
+            # figure.
             gain = None
             if s.investment_gain is not None:
                 gain = sum(
                     (
                         owned.value_growth.get(k, zero) + share * joint.value_growth.get(k, zero)
-                        for k in _ACTUAL_RETURN_TREATMENTS
+                        for k in (*_ACTUAL_RETURN_TREATMENTS, BANK)
                     ),
                     start=zero,
                 )

@@ -396,9 +396,10 @@ class TaxRegime[ConfigT: TaxConfigBase](Protocol):
         """The tax_treatment keys whose balances form the actual-return base.
 
         The engine tracks net inflows into accounts with these treatments and derives
-        `YearState.investment_gain` from their year-on-year value change. Bank/savings
-        treatments are deliberately absent for NL: the engine cannot yet separate a cash
-        account's interest from the household's ordinary in/out flows.
+        `YearState.investment_gain` from their year-on-year value change. The same set is
+        the "pure investment portfolio" of the net-SWR drag, so a cash account does not
+        belong in it: NL adds its bank interest to the actual return itself, from
+        `value_growth_by_treatment`.
         """
         ...
 
