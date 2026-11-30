@@ -219,7 +219,11 @@ function SensitivityTab({
     );
   }
   if (sensitivity.isPending) {
-    return <p className="p-4 text-sm sm:p-8">{t("plan.opbouw.loading")}</p>;
+    return (
+      <p role="status" className="p-4 text-sm sm:p-8">
+        {t("plan.opbouw.loading")}
+      </p>
+    );
   }
   return <SensitivityPanel data={sensitivity.data} />;
 }
@@ -362,6 +366,10 @@ export function OpbouwLens({
         <CsvButton filename="opbouw.csv" columns={csvColumns} />
       </div>
 
+      {/* The median arrives after the chart, and its caption change alone is silent. */}
+      <p role="status" className="sr-only">
+        {bands.isError ? "" : t(simulation ? "plan.simulation.done" : "plan.simulation.running")}
+      </p>
       {bands.isError && (
         <p role="alert" className="text-sm text-brick">
           {t("plan.opbouw.bandsError")} {apiErrorText(bands.error)}

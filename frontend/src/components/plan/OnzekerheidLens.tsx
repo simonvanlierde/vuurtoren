@@ -115,6 +115,10 @@ export function OnzekerheidLens({
 
   return (
     <div className="space-y-6 px-4 sm:px-8">
+      {/* The Run button is disabled while pending, so its label change is not announced. */}
+      <p role="status" className="sr-only">
+        {mutation.isPending ? t("plan.simulation.running") : ""}
+      </p>
       {mutation.isError && (
         <p role="alert" className="text-brick text-sm">
           {t("plan.onzekerheid.error")} {apiErrorText(mutation.error)}

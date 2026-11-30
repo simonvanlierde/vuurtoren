@@ -44,6 +44,12 @@ export function formatTaxValue(value: string, unit: TaxUnit, currency: string): 
   return value;
 }
 
+/** What an override box sends, from what was typed. Only a rate reads a comma as the
+ * decimal mark: in money "59,357" is a grouped amount, so it stays a parse error. */
+export function taxInputValue(typed: string, unit: TaxUnit): string {
+  return unit === "/1" ? typed.replace(",", ".") : typed;
+}
+
 /** The server's own bounds (`TaxConfigBase._check_ranges`), applied at entry instead of
  * at projection time. Returns a message key, or null when the value is acceptable.
  *

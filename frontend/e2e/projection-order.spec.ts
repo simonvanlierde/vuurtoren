@@ -4,10 +4,16 @@ test("Composition shows the baseline before starting its Monte Carlo simulation"
   page,
 }) => {
   const requests: number[] = [];
+  // A poll for [1] passes if the bands start a moment late; this catches any that start early.
+  const beforeRelease: number[] = [];
+  let baselineReleased = false;
   let releaseBaseline!: () => void;
   let releaseBands!: () => void;
   const baseline = new Promise<void>((resolve) => {
-    releaseBaseline = resolve;
+    releaseBaseline = () => {
+      baselineReleased = true;
+      resolve();
+    };
   });
   const bands = new Promise<void>((resolve) => {
     releaseBands = resolve;
@@ -15,6 +21,7 @@ test("Composition shows the baseline before starting its Monte Carlo simulation"
   await page.route("**/api/project", async (route) => {
     const runs = (route.request().postDataJSON().n_runs as number | undefined) ?? 1;
     requests.push(runs);
+    if (!baselineReleased) beforeRelease.push(runs);
     await (runs === 1 ? baseline : bands);
     await route.continue();
   });
@@ -29,9 +36,13 @@ test("Composition shows the baseline before starting its Monte Carlo simulation"
     await expect(chart).toBeVisible();
     await expect.poll(() => requests).toEqual([1, 750]);
     await expect(chart).not.toHaveAccessibleName(/Monte Carlo median/);
+    const status = page.getByRole("status").filter({ hasText: /Monte Carlo simulation/ });
+    await expect(status).toHaveText("Running the Monte Carlo simulation…");
 
     releaseBands();
     await expect(chart).toHaveAccessibleName(/Monte Carlo median/, { timeout: 20_000 });
+    await expect(status).toHaveText("Monte Carlo simulation finished.");
+    expect(beforeRelease).toEqual([1]);
   } finally {
     releaseBaseline();
     releaseBands();
@@ -42,9 +53,14 @@ test("an assumption edit waits for its own baseline before refreshing sensitivit
   page,
 }) => {
   const editedRequests: string[] = [];
+  const beforeRelease: string[] = [];
+  let baselineReleased = false;
   let releaseBaseline!: () => void;
   const baseline = new Promise<void>((resolve) => {
-    releaseBaseline = resolve;
+    releaseBaseline = () => {
+      baselineReleased = true;
+      resolve();
+    };
   });
   await page.route(/\/api\/(project|sensitivity)$/, async (route) => {
     const body = route.request().postDataJSON();
@@ -52,6 +68,7 @@ test("an assumption edit waits for its own baseline before refreshing sensitivit
       const kind = new URL(route.request().url()).pathname.split("/").at(-1);
       const name = kind === "sensitivity" ? "sensitivity" : body.n_runs ? "bands" : "baseline";
       editedRequests.push(name);
+      if (!baselineReleased) beforeRelease.push(name);
       if (name === "baseline") await baseline;
     }
     await route.continue();
@@ -70,6 +87,7 @@ test("an assumption edit waits for its own baseline before refreshing sensitivit
     await expect
       .poll(() => [...editedRequests].sort())
       .toEqual(["bands", "baseline", "sensitivity"]);
+    expect(beforeRelease).toEqual(["baseline"]);
   } finally {
     releaseBaseline();
   }
@@ -162,3 +180,22 @@ for (const trigger of ["cached inflation", "refocus", "milestone save"] as const
     }
   });
 }
+
+test("a failed baseline clears the previous plan's Monte Carlo preview", async ({ page }) => {
+  await page.route("**/api/project", async (route) => {
+    const body = route.request().postDataJSON();
+    if (body.assumptions?.inflation === 0.035 && !body.n_runs) {
+      await route.fulfill({ status: 400, json: { detail: "refused" } });
+      return;
+    }
+    await route.continue();
+  });
+
+  await page.goto("/#plan");
+  await page.getByRole("tab", { name: "Uncertainty" }).click();
+  const fan = page.getByRole("heading", { name: "Net worth range (p10–p90) and median" });
+  await expect(fan).toBeVisible({ timeout: 20_000 });
+
+  await page.getByRole("textbox", { name: "Inflation" }).fill("3.5");
+  await expect(fan).toBeHidden({ timeout: 10_000 });
+});

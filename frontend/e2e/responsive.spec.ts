@@ -147,6 +147,54 @@ test("a short viewport keeps the Dutch cash-flow editor usable", async ({ browse
   }
 });
 
+test("a tall editor keeps Save pinned in view without scrolling", async ({ browser, baseURL }) => {
+  const page = await browser.newPage({ baseURL, viewport: { width: 375, height: 400 } });
+  try {
+    await page.goto("/#today");
+    await page.getByRole("button", { name: "+ account", exact: true }).click();
+    const drawer = page.getByRole("dialog");
+    // The form must overflow, or a short form would pass without a pinned footer.
+    await expect(drawer.locator("input, select").last()).not.toBeInViewport();
+    await expect(drawer.getByRole("button", { name: "Save", exact: true })).toBeInViewport({
+      ratio: 1,
+    });
+  } finally {
+    await page.close();
+  }
+});
+
+test("a phone lists each cash flow as a card with its details and Edit", async ({
+  browser,
+  request,
+  baseURL,
+}) => {
+  const [household] = await (await request.get("/api/households")).json();
+  const created = await request.post("/api/cash-flows", {
+    data: {
+      household_id: household.id,
+      label: "Card check flow",
+      amount_monthly: "125.00",
+      kind: "expense",
+      start_date: "2030-01-01",
+    },
+  });
+  expect(created.ok()).toBe(true);
+  const flow = await created.json();
+  const page = await browser.newPage({ baseURL, viewport: { width: 375, height: 800 } });
+  try {
+    await page.goto("/#flows");
+    const card = page.getByRole("listitem").filter({ hasText: "Card check flow" });
+    await expect(card.getByRole("term")).toHaveText(["Owner", "Period"]);
+    const edit = card.getByRole("button", { name: "Edit: Card check flow", exact: true });
+    await edit.scrollIntoViewIfNeeded();
+    await edit.click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+  } finally {
+    await page.close();
+    await request.delete(`/api/cash-flows/${flow.id}`);
+  }
+});
+
 test("the final age label fits the Dutch chart at 320px", async ({ browser, request, baseURL }) => {
   const [household] = await (await request.get("/api/households")).json();
   const page = await browser.newPage({

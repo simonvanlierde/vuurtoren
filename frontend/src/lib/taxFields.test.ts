@@ -1,7 +1,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { translators } from "./i18n";
-import { formatTaxValue, groupTaxFields, type TaxField, taxValueError } from "./taxFields";
+import {
+  formatTaxValue,
+  groupTaxFields,
+  type TaxField,
+  taxInputValue,
+  taxValueError,
+} from "./taxFields";
 
 const field = (over: Partial<TaxField> = {}): TaxField => ({
   source_year: 2026,
@@ -179,5 +185,16 @@ describe("taxValueError", () => {
     expect(taxValueError("  ", "currency")).toBe("plan.tax.error.empty");
     expect(taxValueError("0.", "/1")).toBeNull();
     expect(taxValueError("nul", "/1")).toBe("plan.tax.error.notANumber");
+  });
+});
+
+describe("taxInputValue", () => {
+  it("reads a decimal comma in a rate", () => {
+    expect(taxInputValue("0,41", "/1")).toBe("0.41");
+  });
+
+  it("refuses a comma in money: 59,357 is a grouped amount, not 59.357", () => {
+    const value = taxInputValue("59,357", "currency");
+    expect(taxValueError(value, "currency")).toBe("plan.tax.error.notANumber");
   });
 });

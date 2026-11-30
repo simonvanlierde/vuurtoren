@@ -790,6 +790,12 @@ msgstr "Net worth from '{'today'}' today to '{'end'}' by '{'year'}' at the assum
 msgid "plan.opbouw.bandsError"
 msgstr "Could not run the Monte Carlo simulation."
 
+msgid "plan.simulation.running"
+msgstr "Running the Monte Carlo simulation…"
+
+msgid "plan.simulation.done"
+msgstr "Monte Carlo simulation finished."
+
 msgid "plan.opbouw.loading"
 msgstr "Running projection…"
 

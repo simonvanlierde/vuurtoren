@@ -790,6 +790,12 @@ msgstr "Vermogen van '{'today'}' vandaag naar '{'end'}' in '{'year'}' bij het ve
 msgid "plan.opbouw.bandsError"
 msgstr "Kon de Monte-Carlo-simulatie niet uitvoeren."
 
+msgid "plan.simulation.running"
+msgstr "Monte-Carlo-simulatie wordt uitgevoerd…"
+
+msgid "plan.simulation.done"
+msgstr "Monte-Carlo-simulatie klaar."
+
 msgid "plan.opbouw.loading"
 msgstr "Projectie wordt uitgevoerd…"
 

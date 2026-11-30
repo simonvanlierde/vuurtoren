@@ -443,6 +443,7 @@ export function useProjection(request: ProjectRequestBody) {
 export type BaselineRevision = {
   request: ProjectRequestBody;
   generation: readonly [updatedAt: number, updateCount: number] | null;
+  failed: boolean;
 };
 
 export function usePlanBaseline(request: ProjectRequestBody) {
@@ -453,10 +454,10 @@ export function usePlanBaseline(request: ProjectRequestBody) {
     projection.isSuccess && !projection.isPlaceholderData && projection.fetchStatus === "idle";
   const state = settled ? queryClient.getQueryState(projectionKey(request)) : undefined;
   const generation = state ? ([dataUpdatedAt, state.dataUpdateCount] as const) : null;
-  return { projection, revision: { request, generation } };
+  return { projection, revision: { request, generation, failed: projection.isError } };
 }
 
-function useBaselineQueryOptions({ request, generation }: BaselineRevision) {
+function useBaselineQueryOptions({ request, generation, failed }: BaselineRevision) {
   const queryClient = useQueryClient();
   return {
     // Refresh these analyses only after a baseline completes. Invalidating active queries
@@ -475,7 +476,8 @@ function useBaselineQueryOptions({ request, generation }: BaselineRevision) {
     staleTime: Infinity,
     refetchOnWindowFocus: false as const,
     refetchOnReconnect: false as const,
-    placeholderData: keepPreviousData,
+    // A failed baseline never opens the gate, so the previous plan's result would stand in forever.
+    placeholderData: failed ? undefined : keepPreviousData,
   };
 }
 
