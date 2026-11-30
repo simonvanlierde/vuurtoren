@@ -1,0 +1,11 @@
+title: Rekenvoorbeeld 2026, jaarsalaris 80.000, zonder heffingskortingen
+source: https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/prive/inkomstenbelasting/heffingskortingen_boxen_tarieven/boxen_en_tarieven/box_1/box_1
+retrieved: 2026-11-30
+tax_year: 2026
+# The only published whole-year Box 1 example for 2026. It stops before the heffingskortingen
+# (the Belastingdienst's own heading: "Rekenvoorbeeld (zonder heffingskortingen)"). Its
+# credits example (hoe_werken_heffingskortingen, taxable income 25.000, tax 9.370) is
+# marked "fictieve bedragen" and does not use the 2026 tables, so it is not a reference.
+income: "80000"
+# Published per bracket, each line rounded to whole euros; the total is their sum.
+published: {bracket_1: 13900, bracket_2: 14852, bracket_3: 779, total: 29531}
