@@ -49,7 +49,7 @@ tegenbewijs, or the assumed WWR income and loss carry. Fiscal partners share a
 calculation; other owners have separate calculations with joint balances split equally.
 The actual return for the tegenbewijs and the WWR is the investments' value change net
 of deposits and withdrawals, plus the interest on bank balances at each account's return
-assumption.
+assumption. The model omits interest paid on Box 3 debts.
 The assessment uses the model's year-end balances, not the statutory 1 January valuation.
 A projection that starts mid-year includes only its projected months.
 
