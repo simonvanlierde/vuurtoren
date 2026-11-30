@@ -196,7 +196,8 @@ class AssumptionsIn(BaseModel):
     """Economy-wide assumptions for one projection run."""
 
     # A misspelt or retired field (`aow_growth_months_per_decade`) is a 422, not a default.
-    model_config = ConfigDict(extra="forbid")
+    # A NaN or infinite rate is a 422 too: it would turn every balance into NaN.
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     inflation: float = 0.02
     swr: float = 0.04

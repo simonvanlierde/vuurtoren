@@ -5,17 +5,19 @@ from __future__ import annotations
 import asyncio
 import sqlite3
 from datetime import date
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi import FastAPI
+from fastapi.testclient import TestClient
 from mcp.server.mcpserver.exceptions import ToolError, UnexpectedToolError
 from sqlalchemy.orm import sessionmaker
 
 from vuurtoren import mcp_server
 from vuurtoren.api.deps import _engine
+from vuurtoren.api.schemas import AssumptionsIn
 from vuurtoren.db import _MIGRATIONS, make_engine
 from vuurtoren.seed import EXAMPLE_HOUSEHOLD_PATHS, load_household_spec, seed_household
 
@@ -24,6 +26,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 START = "2026-01-01"
+BASE_FI, NO_GROWTH_FI, NO_GROWTH_DELTA = "2041-06-01", "2053-03-01", 141
 
 
 @pytest.fixture(autouse=True)
@@ -76,13 +79,180 @@ def test_project_rejects_a_bad_scenario() -> None:
         mcp_server.project(start=START, scenario_id=999)
 
 
+def _save_scenario(name: str, overrides: dict[str, object]) -> int:
+    with TestClient(mcp_server.app) as client:
+        household_id = client.get("/api/households").json()[0]["id"]
+        response = client.post(
+            "/api/scenarios",
+            json={"household_id": household_id, "name": name, "overrides": overrides},
+        )
+    assert response.status_code == 201, response.text
+    return response.json()["id"]
+
+
+def _no_equity_growth() -> int:
+    with TestClient(mcp_server.app) as client:
+        equity = next(a for a in client.get("/api/accounts").json() if a["kind"] == "equity")
+    return _save_scenario(
+        "No equity growth", {"accounts": {str(equity["id"]): {"return_assumption": "0"}}}
+    )
+
+
+def test_compare_scenarios_uses_one_start_and_reports_fi_delta() -> None:
+    """Compare the base plan to a saved change in the example household."""
+    scenario_id = _no_equity_growth()
+    result = mcp_server.compare_scenarios(scenario_id, start=date.fromisoformat(START))
+    baseline = mcp_server.project(start=START)
+    scenario = mcp_server.project(start=START, scenario_id=scenario_id)
+    assert result["start"] == START
+    assert result["baseline"]["fi_date"] == baseline["fi_date"]
+    assert result["scenario"]["fi_date"] == scenario["fi_date"]
+    assert result["scenario"]["cash_shortfall"] == scenario["cash_shortfall"]
+    # Pinned for the example household, so a wrong month formula cannot agree with itself.
+    assert (baseline["fi_date"], scenario["fi_date"]) == (BASE_FI, NO_GROWTH_FI)
+    assert result["fi_months_delta"] == NO_GROWTH_DELTA
+
+
+def test_compare_scenarios_passes_both_ids_and_the_assumptions() -> None:
+    """A saved baseline and shared assumptions reach both runs."""
+    scenario_id = _no_equity_growth()
+    other_id = _save_scenario("High SWR", {"assumptions": {"swr": "0.06"}})
+    result = mcp_server.compare_scenarios(
+        scenario_id,
+        baseline_scenario_id=other_id,
+        start=date.fromisoformat(START),
+        assumptions=AssumptionsIn(inflation=0.04),
+    )
+    baseline = mcp_server.project(start=START, scenario_id=other_id, inflation=0.04)
+    scenario = mcp_server.project(start=START, scenario_id=scenario_id, inflation=0.04)
+    assert result["baseline"]["scenario_id"] == other_id
+    assert result["baseline"]["fi_date"] == baseline["fi_date"]
+    assert result["scenario"]["fi_date"] == scenario["fi_date"]
+    assert baseline["fi_date"] != mcp_server.project(start=START, inflation=0.04)["fi_date"]
+    assert (
+        scenario["fi_date"] != mcp_server.project(start=START, scenario_id=scenario_id)["fi_date"]
+    )
+
+
+def test_compare_scenarios_has_no_delta_when_fi_is_never_reached() -> None:
+    """A run that never reaches FI gives a null delta, not a number."""
+    scenario_id = _no_equity_growth()
+    result = mcp_server.compare_scenarios(
+        scenario_id, start=date.fromisoformat(START), assumptions=AssumptionsIn(swr=0.001)
+    )
+    assert result["scenario"]["fi_date"] is None
+    assert result["fi_months_delta"] is None
+
+
+def test_compare_scenarios_refuses_a_non_finite_rate_with_a_reason() -> None:
+    """NaN would turn every balance into NaN; the tool says why instead of crashing."""
+    call = mcp_server.mcp.call_tool(
+        "compare_scenarios",
+        {"scenario_id": 1, "start": START, "assumptions": {"inflation": float("nan")}},
+    )
+    with pytest.raises(ToolError) as excinfo:
+        asyncio.run(call)
+    assert not isinstance(excinfo.value, UnexpectedToolError)
+    assert "finite" in str(excinfo.value)
+
+
+def test_solve_fi_target_matches_the_app() -> None:
+    """A monthly spending target uses the same model and convergence flag as the app."""
+    result = mcp_server.solve_fi_target(2045, start=date.fromisoformat(START))
+    with TestClient(mcp_server.app) as client:
+        expected = client.post(
+            "/api/solve",
+            json={
+                "start": START,
+                "knob": "monthly_spending",
+                "goal": {"type": "fire_by", "year": 2045},
+            },
+        )
+    assert expected.status_code == 200, expected.text
+    amounts = expected.json()
+    assert result.converged
+    assert amounts["converged"]
+    # Spending is reported to the cent.
+    assert result.solved_monthly == pytest.approx(amounts["solved_monthly"], rel=0, abs=0.01)
+    unreachable = mcp_server.solve_fi_target(2025, start=date.fromisoformat(START))
+    assert not unreachable.converged
+    assert unreachable.solved_monthly is None
+
+
+@pytest.mark.parametrize("knob", ["monthly_spending", "monthly_contributions"])
+def test_solve_fi_target_passes_the_knob_and_scenario(
+    knob: Literal["monthly_spending", "monthly_contributions"],
+) -> None:
+    """The knob and the saved scenario both reach the solver."""
+    # Contributions only converge before the base plan's own FI year (2041).
+    target = 2040
+    scenario_id = _save_scenario("Higher SWR", {"assumptions": {"swr": "0.05"}})
+    start = date.fromisoformat(START)
+    for sid in (None, scenario_id):
+        with TestClient(mcp_server.app) as client:
+            expected = client.post(
+                "/api/solve",
+                json={
+                    "start": START,
+                    "scenario_id": sid,
+                    "knob": knob,
+                    "goal": {"type": "fire_by", "year": target},
+                },
+            ).json()
+        result = mcp_server.solve_fi_target(target, knob=knob, scenario_id=sid, start=start)
+        assert result.solved_monthly == pytest.approx(expected["solved_monthly"], abs=0.01)
+    base = mcp_server.solve_fi_target(target, knob=knob, start=start)
+    other = "monthly_contributions" if knob == "monthly_spending" else "monthly_spending"
+    assert (
+        base.solved_monthly
+        != mcp_server.solve_fi_target(target, knob=other, start=start).solved_monthly
+    )
+    scenario = mcp_server.solve_fi_target(target, knob=knob, scenario_id=scenario_id, start=start)
+    assert scenario.solved_monthly != base.solved_monthly
+
+
+def test_explain_tax_returns_dated_sources() -> None:
+    """The tax steps carry the provenance that the assistant needs to cite."""
+    result = mcp_server.explain_tax(2030, start=date.fromisoformat(START))
+    assert result.year == 2030
+    step = next(
+        step
+        for calculation in result.calculations
+        for step in calculation.steps
+        if step.rule == "Box 3-belasting"
+    )
+    assert all(p.source.startswith("https://") and p.verified_on for p in step.parameters.values())
+    assert step.parameters
+    with pytest.raises(ToolError, match="December"):
+        mcp_server.explain_tax(2025, start=date.fromisoformat(START))
+
+
+def test_explain_tax_applies_the_scenario() -> None:
+    """A saved tax override shows up in the explained parameters."""
+    scenario_id = _save_scenario("Box 3 at 40%", {"tax": {"NL": {"2030": {"wwr_rate": "0.40"}}}})
+    result = mcp_server.explain_tax(2030, scenario_id=scenario_id, start=date.fromisoformat(START))
+    rates = [
+        p.value
+        for calculation in result.calculations
+        for step in calculation.steps
+        for name, p in step.parameters.items()
+        if name == "wwr_rate"
+    ]
+    assert rates
+    assert all(float(r) == 0.40 for r in rates)
+
+
 def test_the_server_registers_read_tools_only() -> None:
     """Exactly the reviewed read tools: a new tool fails here until someone adds it on purpose.
 
     A prefix denylist let any `import_x` or `run_x` through.
     """
-    names = {t.name for t in mcp_server.mcp._tool_manager.list_tools()}  # noqa: SLF001
+    tools = mcp_server.mcp._tool_manager.list_tools()  # noqa: SLF001
+    assert all(t.annotations and t.annotations.read_only_hint for t in tools)
+    names = {t.name for t in tools}
     assert names == {
+        "compare_scenarios",
+        "explain_tax",
         "get_households",
         "get_people",
         "get_accounts",
@@ -91,6 +261,7 @@ def test_the_server_registers_read_tools_only() -> None:
         "get_scenarios",
         "get_tax_config",
         "project",
+        "solve_fi_target",
     }
 
 
