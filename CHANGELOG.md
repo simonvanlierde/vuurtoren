@@ -35,6 +35,9 @@ All notable changes to vuurtoren are listed here. The format follows
   change. The scenarios API returns such an amount as `{value, source_year}` rather
   than a bare number. Exports with those amounts use version 2, which v0.2.0 cannot
   import. Version 1 exports still import.
+- An absurd plan assumption, such as 1e308 inflation, is a 422 that names the field
+  instead of a server error. Rates must lie between wide bounds (inflation −50% to
+  100%, withdrawal rate 0.1% to 100%), in requests and in saved scenarios alike.
 - People born in late 1960 reach AOW at 67 in the projection.
 - Cumulative tax subtracts housing refunds, and annual explanations show the exact
   bracket contributions even when a scenario reverses the thresholds.

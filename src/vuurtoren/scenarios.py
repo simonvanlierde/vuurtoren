@@ -103,12 +103,28 @@ def _apply_cash_flows(
     return [_patch_model(f, patches[f.id]) if f.id in patches else f for f in flows]
 
 
+ASSUMPTION_RANGES: dict[str, tuple[float, float]] = {
+    "inflation": (-0.5, 1.0),
+    "swr": (0.001, 1.0),
+    "coast_return": (-0.99, 1.0),
+    "house_appreciation": (-0.99, 1.0),
+    "usd_to_eur": (0.01, 100.0),
+}
+"""Inclusive bounds on the annual rates (and the exchange rate). Wide on purpose: they
+exist to stop an absurd value (1e308) overflowing the engine, not to second-guess a plan."""
+
+
 def check_assumption_overrides(patch: dict[str, object]) -> None:
-    """Refuse an assumptions override naming a field `Assumptions` does not have."""
+    """Refuse an unknown assumption field, or a rate outside `ASSUMPTION_RANGES`."""
     unknown = set(patch) - {f.name for f in dataclasses.fields(Assumptions)}
     if unknown:
         msg = f"unknown assumptions override field(s): {sorted(unknown)}"
         raise ValueError(msg)
+    for name, (lo, hi) in ASSUMPTION_RANGES.items():
+        # `not lo <= v <= hi` also refuses NaN, which compares false to everything.
+        if name in patch and not lo <= float(str(patch[name])) <= hi:
+            msg = f"{name} must be between {lo} and {hi}, got {patch[name]}"
+            raise ValueError(msg)
 
 
 def _apply_assumptions(assumptions: Assumptions, patch: dict[str, object]) -> Assumptions:

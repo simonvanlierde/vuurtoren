@@ -144,16 +144,19 @@ def test_compare_scenarios_has_no_delta_when_fi_is_never_reached() -> None:
     assert result["fi_months_delta"] is None
 
 
-def test_compare_scenarios_refuses_a_non_finite_rate_with_a_reason() -> None:
-    """NaN would turn every balance into NaN; the tool says why instead of crashing."""
+@pytest.mark.parametrize(("inflation", "reason"), [(float("nan"), "finite"), (1e308, "between")])
+def test_compare_scenarios_refuses_an_absurd_rate_with_a_reason(
+    inflation: float, reason: str
+) -> None:
+    """NaN or an overflowing rate would wreck every balance; the tool says why instead."""
     call = mcp_server.mcp.call_tool(
         "compare_scenarios",
-        {"scenario_id": 1, "start": START, "assumptions": {"inflation": float("nan")}},
+        {"scenario_id": 1, "start": START, "assumptions": {"inflation": inflation}},
     )
     with pytest.raises(ToolError) as excinfo:
         asyncio.run(call)
     assert not isinstance(excinfo.value, UnexpectedToolError)
-    assert "finite" in str(excinfo.value)
+    assert reason in str(excinfo.value)
 
 
 def test_solve_fi_target_matches_the_app() -> None:
