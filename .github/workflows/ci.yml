@@ -99,8 +99,8 @@ jobs:
 
       # The browser (Pyodide) build's smoke: its webServer runs build:browser (uv build +
       # vite --mode pyodide) itself, then boots the demo in a real browser and checks the
-      # seeded household renders. Runs after the default suite so the static-mount rebuild
-      # doesn't collide. Downloads the pyodide runtime from the CDN, hence the longer run.
+      # seeded household renders. It runs after the default suite to avoid overlapping
+      # static builds. The smoke test fetches native Pyodide wheels from the pinned CDN path.
       - if: env.E2E == 'true'
         run: pnpm exec playwright test --config playwright.pyodide.config.ts
         working-directory: frontend
