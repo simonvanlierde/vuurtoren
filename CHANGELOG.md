@@ -14,6 +14,10 @@ All notable changes to vuurtoren are listed here. The format follows
 - Contributors can build experimental tax kernels for native Python and Pyodide,
   and compare them with Python. The app still uses the Python engine; see the
   [compiled-core development guide](CONTRIBUTING.md#compiled-core-under-development).
+- A spending guardrail in the Plan's assumptions cuts every expense by a set share
+  while your investments sit below a share of where the plan expects them at fixed
+  returns, and restores spending once they catch up. Uncertainty then reports how many
+  runs cut at least once and for how many months. It is off by default.
 
 ### Changed
 

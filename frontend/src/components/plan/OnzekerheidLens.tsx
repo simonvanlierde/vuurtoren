@@ -25,6 +25,7 @@ import { Deck } from "./Deck";
 import { FireDateHistogram } from "./FireDateHistogram";
 import type { HeadlineSlot } from "./HeadlineStrip";
 import { OutcomesPanel } from "./OutcomesPanel";
+import { SpendingCuts } from "./SpendingCuts";
 
 const RUN_OPTIONS = [1_000, 5_000, 10_000] as const;
 
@@ -198,6 +199,8 @@ export function OnzekerheidLens({
       )}
 
       {result && <FireDateHistogram fiDates={result.fire.fi_dates} />}
+
+      {result && plan.guardrail && <SpendingCuts cuts={result.spending_cuts} />}
 
       {result && (
         <OutcomesPanel

@@ -367,6 +367,18 @@ msgstr "Show in today''s euros"
 msgid "plan.assumptions.realTermsHint"
 msgstr "Deflate every chart by inflation, so amounts read in start-date purchasing power."
 
+msgid "plan.assumptions.guardrail"
+msgstr "Spending guardrail"
+
+msgid "plan.assumptions.guardrailHint"
+msgstr "Cut every expense while your investments sit below a share of where the plan expects them at fixed returns. Spending is restored once they catch up."
+
+msgid "plan.assumptions.guardrailThreshold"
+msgstr "Cut below (share of plan)"
+
+msgid "plan.assumptions.guardrailCut"
+msgstr "Cut spending by"
+
 msgid "plan.assumptions.bequestFloor"
 msgstr "Bequest floor (€)"
 
@@ -894,6 +906,15 @@ msgstr "Every start year from '{'first'}' to '{'last'}' reaches FI on this plan.
 
 msgid "plan.onzekerheid.sequential.someFail"
 msgstr "'{'count'}' of '{'total'}' start years never reach FI: '{'years'}'."
+
+msgid "plan.onzekerheid.guardrail.heading"
+msgstr "Spending guardrail"
+
+msgid "plan.onzekerheid.guardrail.sentence"
+msgstr "In '{'share'}' of runs you cut spending at least once. Those runs spend a median of '{'months'}' months cut."
+
+msgid "plan.onzekerheid.guardrail.never"
+msgstr "No run cut spending."
 
 msgid "plan.onzekerheid.run"
 msgstr "Run"

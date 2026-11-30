@@ -150,6 +150,30 @@ export function AssumptionsRail({ plan }: { plan: ReturnType<typeof usePlanState
           max={0.06}
           onChange={plan.setHouseAppreciation}
         />
+        <CheckboxField
+          label={t("plan.assumptions.guardrail")}
+          checked={plan.guardrail}
+          onChange={plan.setGuardrail}
+          hint={t("plan.assumptions.guardrailHint")}
+        />
+        {plan.guardrail && (
+          <>
+            <Assumption
+              label={t("plan.assumptions.guardrailThreshold")}
+              value={plan.guardrailThreshold}
+              min={0.5}
+              max={1}
+              onChange={plan.setGuardrailThreshold}
+            />
+            <Assumption
+              label={t("plan.assumptions.guardrailCut")}
+              value={plan.guardrailCut}
+              min={0}
+              max={0.5}
+              onChange={plan.setGuardrailCut}
+            />
+          </>
+        )}
         {!plan.assumptionsAreDefault && (
           <Button type="button" onClick={plan.resetAssumptions} variant="outline">
             {t("plan.assumptions.reset")}
