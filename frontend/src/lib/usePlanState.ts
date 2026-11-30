@@ -37,9 +37,11 @@ export function usePlanState() {
   );
   // The spending guardrail (`Assumptions.spending_rule` in `engine.py`). Off by default,
   // and an off guardrail sends nothing, so the request is the one it was before.
-  const [guardrail, setGuardrail] = useState(false);
-  const [guardrailBand, setGuardrailBand] = useState(DEFAULT_GUARDRAIL_BAND);
-  const [guardrailCut, setGuardrailCut] = useState(DEFAULT_GUARDRAIL_CUT);
+  const [guardrail, setGuardrail] = useState(shared.guardrail ?? false);
+  const [guardrailBand, setGuardrailBand] = useState(
+    shared.guardrailBand ?? DEFAULT_GUARDRAIL_BAND,
+  );
+  const [guardrailCut, setGuardrailCut] = useState(shared.guardrailCut ?? DEFAULT_GUARDRAIL_CUT);
   // NOTE: no "return" slider here — per-account `return_assumption` overrides are a
   // deferred group; only the assumptions that are global to the plan
   // (inflation, SWR, house appreciation) get a live slider in this view.
@@ -141,6 +143,9 @@ export function usePlanState() {
       inflation,
       swr,
       houseAppreciation,
+      guardrail,
+      guardrailBand,
+      guardrailCut,
       realTerms,
       minEndNetWorth,
     });
