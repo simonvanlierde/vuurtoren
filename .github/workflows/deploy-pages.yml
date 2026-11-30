@@ -1,8 +1,8 @@
 name: Deploy browser build to Pages
 
 # Publishes the static Pyodide browser build (pnpm build:browser) to GitHub Pages.
-# The site is fully static — the real engine runs in-browser, pyodide loads from jsdelivr,
-# and it seeds the fictional household.example.toml, so no real data is ever served.
+# The static site serves the Pyodide runtime and seeds the fictional household.example.toml.
+# The browser downloads native wheels from jsDelivr and checks their hashes.
 #
 # One-time setup on the repo: Settings → Pages → Source: "GitHub Actions".
 # Deploys on each published release, so the demo matches the tagged version rather than
