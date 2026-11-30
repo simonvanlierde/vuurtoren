@@ -20,12 +20,15 @@ function Assumption({
   min,
   max,
   onChange,
+  onRelease,
 }: {
   label: string;
   value: number;
   min: number;
   max: number;
   onChange: (v: number) => void;
+  /** A drag or key run ended on a different value than it began on. */
+  onRelease: () => void;
 }) {
   const id = useId();
   const [text, setText] = useState(() => percentInputText(value));
@@ -44,6 +47,10 @@ function Assumption({
   // substitution. Pointer drags clear on release; a keyboard run clears on blur, so it
   // shows the whole distance travelled rather than the last arrow press.
   const [before, setBefore] = useState<number | null>(null);
+  const release = () => {
+    if (before !== null && before !== value) onRelease();
+    setBefore(null);
+  };
 
   return (
     <div>
@@ -79,10 +86,11 @@ function Assumption({
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
         onPointerDown={() => setBefore(value)}
-        onPointerUp={() => setBefore(null)}
+        onPointerUp={release}
         onPointerCancel={() => setBefore(null)}
         onKeyDown={() => setBefore((b) => b ?? value)}
-        onBlur={() => setBefore(null)}
+        onKeyUp={release}
+        onBlur={release}
       />
       {/* Reserved, not conditional: a line appearing mid-drag would shove the slider
           under the pointer. */}
@@ -136,6 +144,7 @@ export function AssumptionsRail({ plan }: { plan: ReturnType<typeof usePlanState
           min={0}
           max={0.06}
           onChange={plan.setInflation}
+          onRelease={plan.markReleased}
         />
         <Assumption
           label={t("plan.assumptions.swr")}
@@ -143,6 +152,7 @@ export function AssumptionsRail({ plan }: { plan: ReturnType<typeof usePlanState
           min={0.02}
           max={0.08}
           onChange={plan.setSwr}
+          onRelease={plan.markReleased}
         />
         <Assumption
           label={t("plan.assumptions.houseAppreciation")}
@@ -150,6 +160,7 @@ export function AssumptionsRail({ plan }: { plan: ReturnType<typeof usePlanState
           min={0}
           max={0.06}
           onChange={plan.setHouseAppreciation}
+          onRelease={plan.markReleased}
         />
         {!plan.assumptionsAreDefault && (
           <Button type="button" onClick={plan.resetAssumptions} variant="outline">

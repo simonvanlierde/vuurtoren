@@ -42,6 +42,8 @@ export function usePlanState() {
   // Bequest floor: folded into the request, where it shapes the Monte Carlo
   // success probability only. Empty string = no floor (plain solvency).
   const [minEndNetWorth, setMinEndNetWorth] = useState(shared.minEndNetWorth ?? "");
+  // Counts finished slider adjustments (release, not drag); the chart replays its FI beam on it.
+  const [releases, setReleases] = useState(0);
   const [taxYear, setTaxYear] = useState(() => new Date().getFullYear());
   const [overrides, setOverrides] = useState<Record<number, Record<string, string>>>({});
   const [previewOverrides, setPreviewOverrides] = useState<InlineOverrides | null>(null);
@@ -135,6 +137,8 @@ export function usePlanState() {
     setInflation,
     setSwr,
     setHouseAppreciation,
+    releases,
+    markReleased: () => setReleases((n) => n + 1),
     assumptionsAreDefault,
     resetAssumptions,
     realTerms,
