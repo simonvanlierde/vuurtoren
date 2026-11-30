@@ -287,8 +287,9 @@ primary action uses a full-strength foreground border (`emphasis`) rather than a
   50 % composited to 1.7:1 on paper; opaque it clears 3:1.
 - **Error:** `aria-invalid` turns the stroke brick with a 20 % brick ring. The message
   sits under the field in `text-sm` brick. **Disabled:** 50 % opacity, not-allowed cursor.
-- **Range slider:** `accent-color` from the ring, a 24 px thumb, and `py-3.5` for a 44 px
-  hit area.
+- **Range slider:** a hairline ink rail and a 24 px ink thumb, neutral by the One Light
+  Rule; amber appears only as the opaque focus ring around the thumb. `py-3.5` gives a
+  44 px hit area.
 
 ### Navigation
 
