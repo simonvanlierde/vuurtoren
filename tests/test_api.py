@@ -342,6 +342,30 @@ def test_live_tax_overrides_with_an_unknown_field_are_a_400(client: TestClient) 
     assert "bogus" in resp.json()["detail"]
 
 
+def test_an_out_of_range_assumption_is_a_422_with_the_field_named(client: TestClient) -> None:
+    """A finite but absurd rate overflowed the engine into a bare 500."""
+    _seed_projectable_household(client)
+    resp = client.post(
+        "/api/project", json={"start": "2026-01-01", "assumptions": {"inflation": 1e308}}
+    )
+    assert resp.status_code == 422
+    assert "inflation" in str(resp.json()["detail"])
+
+
+def test_a_scenario_with_an_out_of_range_assumption_is_refused_at_save(
+    client: TestClient,
+) -> None:
+    """The same range applies to a scenario's own assumption overrides."""
+    hh_id = _make_household(client)
+    resp = client.post(
+        "/api/scenarios",
+        json={"household_id": hh_id, "name": "Wild", "overrides": {"assumptions": {"swr": 0}}},
+    )
+    assert resp.status_code == 422
+    assert "swr" in str(resp.json()["detail"])
+    assert client.get("/api/scenarios").json() == []
+
+
 def test_scenario_with_malformed_overrides_shape_is_rejected_with_422(client: TestClient) -> None:
     """A scenario override that doesn't nest per-year is rejected and never persisted."""
     hh_id = _make_household(client)

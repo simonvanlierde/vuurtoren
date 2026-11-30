@@ -211,6 +211,11 @@ class AssumptionsIn(BaseModel):
     translating income and creditable foreign taxes. Only a household with a US person
     reads it. See `Assumptions.usd_to_eur`."""
 
+    @model_validator(mode="after")
+    def _rates_in_range(self) -> AssumptionsIn:
+        check_assumption_overrides(self.model_dump())
+        return self
+
 
 _MAX_PROJECT_RUNS = 10_000
 """Each run is a full (n_months,) series per account; past this a request is a memory
