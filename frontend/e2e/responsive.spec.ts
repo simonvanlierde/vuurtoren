@@ -121,3 +121,116 @@ test("deleting an account returns keyboard focus to the main content", async ({
     await request.delete(`/api/accounts/${account.id}`);
   }
 });
+
+test("a short viewport keeps the Dutch cash-flow editor usable", async ({ browser, baseURL }) => {
+  const page = await browser.newPage({
+    baseURL,
+    locale: "nl-NL",
+    viewport: { width: 320, height: 180 },
+  });
+  try {
+    await page.goto("/#flows");
+    await page.getByRole("button", { name: "+ kasstroom", exact: true }).click();
+    const drawer = page.getByRole("dialog");
+    const label = drawer.getByRole("textbox").first();
+    await label.scrollIntoViewIfNeeded();
+    await expect(label).toBeInViewport({ ratio: 1, timeout: 2_000 });
+    const save = drawer.getByRole("button", { name: "Opslaan", exact: true });
+    await save.scrollIntoViewIfNeeded();
+    await expect(save).toBeInViewport({ ratio: 1 });
+
+    await page.setViewportSize({ width: 320, height: 800 });
+    await label.scrollIntoViewIfNeeded();
+    await expect(save).toBeInViewport({ ratio: 1 });
+  } finally {
+    await page.close();
+  }
+});
+
+test("a tall editor keeps Save pinned in view without scrolling", async ({ browser, baseURL }) => {
+  const page = await browser.newPage({ baseURL, viewport: { width: 375, height: 400 } });
+  try {
+    await page.goto("/#today");
+    await page.getByRole("button", { name: "+ account", exact: true }).click();
+    const drawer = page.getByRole("dialog");
+    // The form must overflow, or a short form would pass without a pinned footer.
+    await expect(drawer.locator("input, select").last()).not.toBeInViewport();
+    await expect(drawer.getByRole("button", { name: "Save", exact: true })).toBeInViewport({
+      ratio: 1,
+    });
+  } finally {
+    await page.close();
+  }
+});
+
+test("a phone lists each cash flow as a card with its details and Edit", async ({
+  browser,
+  request,
+  baseURL,
+}) => {
+  const [household] = await (await request.get("/api/households")).json();
+  const created = await request.post("/api/cash-flows", {
+    data: {
+      household_id: household.id,
+      label: "Card check flow",
+      amount_monthly: "125.00",
+      kind: "expense",
+      start_date: "2030-01-01",
+    },
+  });
+  expect(created.ok()).toBe(true);
+  const flow = await created.json();
+  const page = await browser.newPage({ baseURL, viewport: { width: 375, height: 800 } });
+  try {
+    await page.goto("/#flows");
+    const card = page.getByRole("listitem").filter({ hasText: "Card check flow" });
+    await expect(card.getByRole("term")).toHaveText(["Owner", "Period"]);
+    const edit = card.getByRole("button", { name: "Edit: Card check flow", exact: true });
+    await edit.scrollIntoViewIfNeeded();
+    await edit.click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+  } finally {
+    await page.close();
+    await request.delete(`/api/cash-flows/${flow.id}`);
+  }
+});
+
+test("the final age label fits the Dutch chart at 320px", async ({ browser, request, baseURL }) => {
+  const [household] = await (await request.get("/api/households")).json();
+  const page = await browser.newPage({
+    baseURL,
+    locale: "nl-NL",
+    viewport: { width: 320, height: 800 },
+  });
+  try {
+    expect(
+      (
+        await request.put(`/api/households/${household.id}`, {
+          data: { ...household, life_expectancy_age: 100 },
+        })
+      ).ok(),
+    ).toBe(true);
+    await page.clock.setFixedTime(new Date("2026-11-28T12:00:00Z"));
+    await page.goto("/#plan");
+    const chart = page.getByRole("group", { name: /^Vermogen van/ });
+    const label = chart.getByText("leeftijd 100", { exact: true });
+    await expect(label).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await expect
+      .poll(
+        async () => {
+          const bounds = await label.evaluate((el) => {
+            const svg = el.closest("svg")?.getBoundingClientRect();
+            const text = el.getBoundingClientRect();
+            return svg && text.left >= svg.left && text.right <= svg.right;
+          });
+          return bounds;
+        },
+        { timeout: 2_000 },
+      )
+      .toBe(true);
+  } finally {
+    await request.put(`/api/households/${household.id}`, { data: household });
+    await page.close();
+  }
+});
