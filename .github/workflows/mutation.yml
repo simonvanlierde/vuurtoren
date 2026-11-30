@@ -1,0 +1,50 @@
+name: mutation
+
+# A ready pull request that changes the Dutch tax code or solve.py gets the diff run:
+# only the functions it changed, compared with tests/mutation-baseline.txt. It is advisory:
+# it shows new survivors but is not a required check. The full run is `just mutation`, by
+# hand after you change the tests.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "src/vuurtoren/tax/nl/**"
+      - "src/vuurtoren/solve.py"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  diff:
+    name: "mutation: diff"
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MUTMUT_JOBS: 4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The diff recipe needs the merge base with the target branch.
+          fetch-depth: 0
+
+      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+        with:
+          enable-cache: true
+          save-cache: false
+          python-version: "3.14"
+
+      - uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
+        with:
+          tool: just@1.59.0
+          fallback: none
+
+      - run: uv sync --locked --extra mcp --group mutation
+      - run: just mutation-diff "origin/$BASE_REF"
+        env:
+          BASE_REF: ${{ github.base_ref }}

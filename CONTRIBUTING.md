@@ -45,7 +45,9 @@ Mutation testing is not a gate. `just mutation` runs mutmut over the Dutch tax c
 `solve.py` (about 8 minutes with six workers) and lists functions with more surviving mutants
 than `tests/mutation-baseline.txt` records. A new survivor is a change the tests cannot
 see: add the test that kills it, or, if the mutant changes nothing a caller can observe,
-run `just mutation-baseline` to accept it.
+run `just mutation-baseline` to accept it. `just mutation-diff` runs only the functions your
+branch changed and fails above the baseline; a pull request that touches the tax code or
+`solve.py` gets that run in CI as an advisory check, not a required one.
 
 ## What to test
 

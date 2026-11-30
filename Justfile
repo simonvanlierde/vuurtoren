@@ -77,6 +77,19 @@ mutation *mutants:
     echo "$(wc -l < reports/mutation/survivors.txt) survivors; functions above baseline:"
     cat reports/mutation/new-survivors.txt
 
+# The same run for the functions this branch changed since it split off a git ref, in
+# minutes. Unlike `mutation` it fails when a function is above the baseline; CI runs it
+# on pull requests as an advisory check. Survivors in unchanged code need the full run.
+[doc('Mutation testing over the functions changed since a git ref; fails above the baseline')]
+mutation-diff base='origin/main':
+    #!/usr/bin/env bash
+    set -euo pipefail
+    patterns=$(uv run python {{ justfile_directory() }}/scripts/mutation_diff.py "$(git merge-base {{ base }} HEAD)")
+    if [ -z "$patterns" ]; then echo "no changed function in a mutated module"; exit 0; fi
+    set -f
+    {{ just_executable() }} --justfile {{ justfile() }} mutation $patterns
+    [ ! -s reports/mutation/new-survivors.txt ]
+
 # Rebaseline after triaging survivors. Only from a full run: it replaces the whole file,
 # so a narrowed run would drop every other function.
 [doc('Rewrite tests/mutation-baseline.txt from the last full mutation run')]
