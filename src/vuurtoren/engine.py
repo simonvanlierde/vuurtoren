@@ -126,18 +126,22 @@ class Assumptions:
 
     # --- withdrawal rule (`_spending_factor`) ---
     spending_rule: Literal["fixed", "guardrail"] = "fixed"
-    """"fixed" spends every EXPENSE flow as planned. "guardrail" cuts them all by
-    `guardrail_cut` in any run whose liquid investments close a month below
-    `guardrail_threshold` times the planned portfolio, and restores them once the run
-    closes back at or above that line. The planned portfolio is the same plan's liquid
-    investments at fixed returns, month by month, so a plan that spends its portfolio
-    down on purpose is not read as a crash. The cut applies the month after the close,
-    like a flow-change milestone. All EXPENSE flows, because a flow carries no
-    discretionary flag; the mortgage is not a flow and is never cut.
+    """"fixed" spends every EXPENSE flow as planned. "guardrail" is Guyton-Klinger's
+    capital-preservation rule: it cuts them all by `guardrail_cut` in any run whose
+    withdrawal rate rises above its initial rate times `1 + guardrail_band`, and restores
+    them once the rate is back at or below the initial rate.
 
-    The fixed-return path is the mean outcome, and the median run drifts below it as a
-    plan runs on, so over a long horizon most runs cut at some point."""
-    guardrail_threshold: float = 0.8
+    The rule sleeps until drawdown: the first month whose EXPENSE flows plus housing
+    (mortgage payment and VvE) exceed income, so the portfolio funds spending. Flows and
+    housing are the same in every run, so drawdown starts in the same month in all of
+    them; the rates differ. The withdrawal rate is the trailing twelve months of that
+    funded spending, as actually spent, over the liquid investments, annualised (fewer
+    months in the window early in drawdown). The initial rate is each run's first.
+
+    Read at the close of the month before, so a cut applies the month after, like a
+    flow-change milestone. All EXPENSE flows, because a flow carries no discretionary
+    flag; the mortgage is never cut."""
+    guardrail_band: float = 0.2
     guardrail_cut: float = 0.1
 
     def __post_init__(self) -> None:
@@ -995,14 +999,18 @@ class _Run:
     """Per person, the year their one-time gift exemption was claimed in."""
     gift_annual_used: dict[tuple[int, int], Decimal] = field(default_factory=dict)
     """Gifts received per (person, year), summed against that year's exemption."""
-    planned_portfolio: np.ndarray | None = None
-    """The guardrail's line: liquid investments per record index at fixed returns, shape
-    (n_records,). None when no rule needs it."""
+    drawdown_from: int | None = None
+    """The record index of the first month the portfolio funded spending; None before."""
+    initial_rate: np.ndarray | None = None
+    """Per run, the withdrawal rate when drawdown started: the guardrail's anchor."""
+    cutting: np.ndarray = field(init=False)
+    """Per run, whether the guardrail is cutting spending this month."""
     spending_cut: np.ndarray = field(init=False)
     """See `Projection.spending_cut`."""
 
     def __post_init__(self) -> None:
         self.spending_cut = np.zeros_like(self.investment_income)
+        self.cutting = np.zeros(self.n_runs, dtype=bool)
         self.accounts_by_id = {a.id: a for a in self.plan.accounts if a.id is not None}
         self.people_by_id = {p.id: p for p in self.plan.people}
         self.derive_state_pension_dates()
@@ -1096,13 +1104,6 @@ def project(
         returns = gaussian_returns(seed) if n_runs > 1 else fixed_returns
 
     run = _open_run(plan, n_runs=n_runs, tax_overrides=tax_overrides, regime=regime)
-    # At fixed returns a run *is* the planned path, so a guardrail could never cut there;
-    # skipping it keeps the deterministic projection, and every solver bisecting on it,
-    # at one run.
-    if plan.assumptions.spending_rule == "guardrail" and returns is not fixed_returns:
-        as_planned = replace(plan, assumptions=replace(plan.assumptions, spending_rule="fixed"))
-        planned = project(as_planned, tax_overrides=tax_overrides, regime=regime)
-        run.planned_portfolio = planned.components["liquid_investments"][0]
     plan = run.plan
     # calc_months drives milestone/cash-flow matching (`when` = start of that month).
     # months is the returned, chart-facing labels: one longer, since index 0 holds the
@@ -1494,16 +1495,31 @@ def _apply_flows(run: _Run, when: date, i: int, inflation_factor: float) -> None
 def _spending_factor(run: _Run, i: int) -> np.ndarray | float:
     """The withdrawal rule: month `i`'s multiplier on every EXPENSE flow, per run.
 
-    Read off record index `i`, the close of the month before, so a rule reacts the month
-    after the portfolio moves. The one hook a new rule plugs into; see
-    `Assumptions.spending_rule`.
+    Reads record indices up to `i`, the close of the month before, so a rule reacts the
+    month after. The one hook a new rule plugs into; see `Assumptions.spending_rule`.
     """
     a = run.plan.assumptions
-    if a.spending_rule == "fixed" or run.planned_portfolio is None:
+    if a.spending_rule == "fixed":
         return 1.0
-    line = a.guardrail_threshold * run.planned_portfolio[i]
-    below = run.recorded["liquid_investments"][:, i] < line
-    return np.where(below, 1.0 - a.guardrail_cut, 1.0)
+    totals = run.flow_totals
+    if run.drawdown_from is None:
+        if i == 0 or totals["expenses"][i] + totals["housing"][i] <= totals["income"][i]:
+            return 1.0
+        run.drawdown_from = i
+    window = slice(max(run.drawdown_from, i - 11), i + 1)
+    funded = (
+        totals["expenses"][window] + totals["housing"][window] - totals["income"][window]
+    ) - run.spending_cut[:, window]
+    annual = funded.sum(axis=1) * 12.0 / (window.stop - window.start)
+    liquid = run.recorded["liquid_investments"][:, i]
+    # An empty portfolio funding spending has no finite rate; it is past any guardrail.
+    rate = np.divide(annual, liquid, out=np.full(run.n_runs, np.inf), where=liquid > 0.0)
+    if run.initial_rate is None:
+        run.initial_rate = rate
+    # Between the initial rate and the top of the band, a run keeps what it was doing.
+    above_band = rate > run.initial_rate * (1.0 + a.guardrail_band)
+    run.cutting = above_band | (run.cutting & (rate > run.initial_rate))
+    return np.where(run.cutting, 1.0 - a.guardrail_cut, 1.0)
 
 
 def _fire_milestone(run: _Run, milestone: Milestone, when: date, inflation_factor: float) -> None:

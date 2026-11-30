@@ -659,14 +659,14 @@ def test_monte_carlo_reports_how_often_the_guardrail_cut_spending(client: TestCl
     fixed = client.post("/api/project", json=req).json()
     assert fixed["spending_cuts"] == {"share_of_runs": 0.0, "median_months": None}
 
-    # A line on the plan itself: a run cuts in any month it closes behind the plan.
-    rule = {"spending_rule": "guardrail", "guardrail_threshold": 1.0, "guardrail_cut": 0.1}
+    # No band: a run cuts in any month its withdrawal rate rises above its first.
+    rule = {"spending_rule": "guardrail", "guardrail_band": 0.0, "guardrail_cut": 0.1}
     cut = client.post("/api/project", json={**req, "assumptions": rule}).json()["spending_cuts"]
     assert 0.5 < cut["share_of_runs"] <= 1.0
     assert cut["median_months"] > 0
 
-    bad = {**rule, "guardrail_cut": 2}
-    assert client.post("/api/project", json={**req, "assumptions": bad}).status_code == 422
+    for bad in ({**rule, "guardrail_cut": 2}, {**rule, "guardrail_band": 1.5}):
+        assert client.post("/api/project", json={**req, "assumptions": bad}).status_code == 422
 
 
 def test_solve_success_goal_honours_the_bequest_floor(client: TestClient) -> None:

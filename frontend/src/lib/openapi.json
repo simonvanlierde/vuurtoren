@@ -2162,10 +2162,10 @@
             "title": "Spending Rule",
             "default": "fixed"
           },
-          "guardrail_threshold": {
+          "guardrail_band": {
             "type": "number",
-            "title": "Guardrail Threshold",
-            "default": 0.8
+            "title": "Guardrail Band",
+            "default": 0.2
           },
           "guardrail_cut": {
             "type": "number",
@@ -2916,7 +2916,7 @@
               "index_tax_allowances": true,
               "usd_to_eur": "0.851",
               "spending_rule": "fixed",
-              "guardrail_threshold": 0.8,
+              "guardrail_band": 0.2,
               "guardrail_cut": 0.1
             }
           },
@@ -4512,7 +4512,7 @@
               "index_tax_allowances": true,
               "usd_to_eur": "0.851",
               "spending_rule": "fixed",
-              "guardrail_threshold": 0.8,
+              "guardrail_band": 0.2,
               "guardrail_cut": 0.1
             }
           },
@@ -4818,7 +4818,7 @@
               "index_tax_allowances": true,
               "usd_to_eur": "0.851",
               "spending_rule": "fixed",
-              "guardrail_threshold": 0.8,
+              "guardrail_band": 0.2,
               "guardrail_cut": 0.1
             }
           },
@@ -5268,7 +5268,7 @@
               "index_tax_allowances": true,
               "usd_to_eur": "0.851",
               "spending_rule": "fixed",
-              "guardrail_threshold": 0.8,
+              "guardrail_band": 0.2,
               "guardrail_cut": 0.1
             }
           },
@@ -5512,7 +5512,7 @@
               "index_tax_allowances": true,
               "usd_to_eur": "0.851",
               "spending_rule": "fixed",
-              "guardrail_threshold": 0.8,
+              "guardrail_band": 0.2,
               "guardrail_cut": 0.1
             }
           },
@@ -5669,7 +5669,7 @@
               "index_tax_allowances": true,
               "usd_to_eur": "0.851",
               "spending_rule": "fixed",
-              "guardrail_threshold": 0.8,
+              "guardrail_band": 0.2,
               "guardrail_cut": 0.1
             }
           },
@@ -5881,7 +5881,7 @@
               "index_tax_allowances": true,
               "usd_to_eur": "0.851",
               "spending_rule": "fixed",
-              "guardrail_threshold": 0.8,
+              "guardrail_band": 0.2,
               "guardrail_cut": 0.1
             }
           },

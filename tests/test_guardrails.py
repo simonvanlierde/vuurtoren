@@ -9,14 +9,13 @@ import pytest
 from test_engine import simple_plan
 from vuurtoren.domain import Account, AccountKind, CashFlow, CashFlowKind
 from vuurtoren.engine import Assumptions, PlanInput, project
-from vuurtoren.returns import fixed_returns
 from vuurtoren.scenarios import check_assumption_overrides
 
 GUARDRAIL = Assumptions(
     cash_buffer_mode="off",
     inflation=0.0,
     spending_rule="guardrail",
-    guardrail_threshold=0.8,
+    guardrail_band=0.2,
     guardrail_cut=0.1,
 )
 
@@ -37,8 +36,12 @@ def _crash_in_run_0(account: Account, month: int, n_runs: int) -> np.ndarray | f
     return r
 
 
-def _plan(assumptions: Assumptions = GUARDRAIL) -> PlanInput:
-    """10k cash and 100k equity, untaxed, spending 1000 a month, no sweep."""
+def _plan(assumptions: Assumptions = GUARDRAIL, salary: int = 0) -> PlanInput:
+    """10k cash and 100k equity, untaxed, spending 1000 a month, no sweep.
+
+    With no salary the portfolio funds spending from the first month: an initial
+    withdrawal rate of 12000 / 100000 = 12%, and a cut above 14.4%.
+    """
     accounts = [
         Account(
             id=1,
@@ -64,17 +67,28 @@ def _plan(assumptions: Assumptions = GUARDRAIL) -> PlanInput:
         amount_monthly=Decimal(1000),
         kind=CashFlowKind.EXPENSE,
     )
-    return simple_plan(accounts=accounts, cash_flows=[living], assumptions=assumptions)
+    flows = [living]
+    if salary:
+        flows.append(
+            CashFlow(
+                id=2,
+                household_id=1,
+                label="salary",
+                amount_monthly=Decimal(salary),
+                kind=CashFlowKind.INCOME,
+            )
+        )
+    return simple_plan(accounts=accounts, cash_flows=flows, assumptions=assumptions)
 
 
-def test_cuts_the_month_after_a_close_below_the_line_and_restores_after_recovery() -> None:
+def test_cuts_the_month_after_the_rate_breaks_its_band_and_restores_after_recovery() -> None:
     """Run 0 falls 30%, cuts 10% from the next month on, and spends in full again once back."""
     p = project(_plan(), n_runs=2, returns=_crash_in_run_0)
     cut = p.spending_cut[0]
-    # Month 2 closes at 70k (record index 3); month 3 (index 4) is the first cut month.
+    # Month 2 closes at 70k (record index 3): a 17% rate. Month 3 (index 4) is cut.
     assert np.all(cut[: CRASH_MONTH + 2] == 0.0)
     assert cut[CRASH_MONTH + 2 : RECOVERY_MONTH + 2] == pytest.approx(100.0)
-    # Month 10 closes at 105k, above 80% of the planned 100k: spending is back in full.
+    # Month 10 closes at 105k: 11 months, 10200 spent, an 11% rate, back under 12%.
     assert np.all(cut[RECOVERY_MONTH + 2 :] == 0.0)
     # The cut is real money: run 0's cash ends the cut stretch 800 ahead of run 1's.
     cash = p.account_balances[1]
@@ -88,18 +102,21 @@ def test_each_run_keeps_its_own_guardrail() -> None:
     assert not p.spending_cut[1].any()
 
 
-def test_a_planned_spend_down_is_not_a_crash() -> None:
-    """A run that follows the plan never cuts, however far the plan draws the portfolio down.
+def test_the_rule_sleeps_while_income_covers_spending() -> None:
+    """A working household never cuts, whatever its portfolio does.
 
-    The buffer sells equity every month to pay 1000 of spending, so the portfolio falls
-    by a fifth within two years. Returned through a wrapper, not `fixed_returns` itself,
-    so the engine does build the planned line and compare against it.
+    Run 0 crashes and recovers; the salary pays for everything, so nothing is withdrawn
+    and there is no withdrawal rate to guard.
     """
-    spend_down = replace(GUARDRAIL, cash_buffer_mode="months")
-    p = project(_plan(spend_down), returns=lambda a, m, n: fixed_returns(a, m, n))  # noqa: PLW0108  # a new object, so the planned line is built
-    equity = p.account_balances[2][0]
-    assert equity[-1] < 0.8 * equity[0]
+    p = project(_plan(salary=1500), n_runs=2, returns=_rally_or_crash)
     assert not p.spending_cut.any()
+
+
+def _rally_or_crash(account: Account, month: int, n_runs: int) -> np.ndarray | float:
+    """Run 0's equity gains 50% in `CRASH_MONTH`, run 1's loses 30%. Cash never moves."""
+    if account.kind is not AccountKind.EQUITY or month != CRASH_MONTH:
+        return 0.0
+    return np.array([0.5, -0.3])[:n_runs]
 
 
 def test_the_fixed_rule_changes_nothing() -> None:
@@ -118,3 +135,5 @@ def test_an_unknown_rule_and_an_out_of_range_cut_are_refused() -> None:
         Assumptions(spending_rule="vpw")  # ty: ignore[invalid-argument-type]
     with pytest.raises(ValueError, match="guardrail_cut"):
         check_assumption_overrides({"guardrail_cut": 1.5})
+    with pytest.raises(ValueError, match="guardrail_band"):
+        check_assumption_overrides({"guardrail_band": -0.1})

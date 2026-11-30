@@ -109,7 +109,7 @@ ASSUMPTION_RANGES: dict[str, tuple[float, float]] = {
     "coast_return": (-0.99, 1.0),
     "house_appreciation": (-0.99, 1.0),
     "usd_to_eur": (0.01, 100.0),
-    "guardrail_threshold": (0.0, 1.0),
+    "guardrail_band": (0.0, 1.0),
     "guardrail_cut": (0.0, 1.0),
 }
 """Inclusive bounds on the annual rates (and the exchange rate). Wide on purpose: they

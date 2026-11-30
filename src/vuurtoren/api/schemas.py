@@ -212,7 +212,7 @@ class AssumptionsIn(BaseModel):
     reads it. See `Assumptions.usd_to_eur`."""
     spending_rule: Literal["fixed", "guardrail"] = "fixed"
     """See `Assumptions.spending_rule`."""
-    guardrail_threshold: float = 0.8
+    guardrail_band: float = 0.2
     guardrail_cut: float = 0.1
 
     @model_validator(mode="after")

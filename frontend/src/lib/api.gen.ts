@@ -842,10 +842,10 @@ export interface components {
              */
             spending_rule?: "fixed" | "guardrail";
             /**
-             * Guardrail Threshold
-             * @default 0.8
+             * Guardrail Band
+             * @default 0.2
              */
-            guardrail_threshold?: number;
+            guardrail_band?: number;
             /**
              * Guardrail Cut
              * @default 0.1
@@ -1204,7 +1204,7 @@ export interface components {
              *       "index_tax_allowances": true,
              *       "usd_to_eur": "0.851",
              *       "spending_rule": "fixed",
-             *       "guardrail_threshold": 0.8,
+             *       "guardrail_band": 0.2,
              *       "guardrail_cut": 0.1
              *     }
              */
@@ -1823,7 +1823,7 @@ export interface components {
              *       "index_tax_allowances": true,
              *       "usd_to_eur": "0.851",
              *       "spending_rule": "fixed",
-             *       "guardrail_threshold": 0.8,
+             *       "guardrail_band": 0.2,
              *       "guardrail_cut": 0.1
              *     }
              */
@@ -1949,7 +1949,7 @@ export interface components {
              *       "index_tax_allowances": true,
              *       "usd_to_eur": "0.851",
              *       "spending_rule": "fixed",
-             *       "guardrail_threshold": 0.8,
+             *       "guardrail_band": 0.2,
              *       "guardrail_cut": 0.1
              *     }
              */
@@ -2236,7 +2236,7 @@ export interface components {
              *       "index_tax_allowances": true,
              *       "usd_to_eur": "0.851",
              *       "spending_rule": "fixed",
-             *       "guardrail_threshold": 0.8,
+             *       "guardrail_band": 0.2,
              *       "guardrail_cut": 0.1
              *     }
              */
@@ -2336,7 +2336,7 @@ export interface components {
              *       "index_tax_allowances": true,
              *       "usd_to_eur": "0.851",
              *       "spending_rule": "fixed",
-             *       "guardrail_threshold": 0.8,
+             *       "guardrail_band": 0.2,
              *       "guardrail_cut": 0.1
              *     }
              */
@@ -2410,7 +2410,7 @@ export interface components {
              *       "index_tax_allowances": true,
              *       "usd_to_eur": "0.851",
              *       "spending_rule": "fixed",
-             *       "guardrail_threshold": 0.8,
+             *       "guardrail_band": 0.2,
              *       "guardrail_cut": 0.1
              *     }
              */
@@ -2510,7 +2510,7 @@ export interface components {
              *       "index_tax_allowances": true,
              *       "usd_to_eur": "0.851",
              *       "spending_rule": "fixed",
-             *       "guardrail_threshold": 0.8,
+             *       "guardrail_band": 0.2,
              *       "guardrail_cut": 0.1
              *     }
              */
