@@ -137,6 +137,9 @@ class Assumptions:
     them; the rates differ. The withdrawal rate is the trailing twelve months of that
     funded spending, as actually spent, over the liquid investments, annualised (fewer
     months in the window early in drawdown). The initial rate is each run's first.
+    Twelve months in a row of income covering spending end the spell (a career break
+    followed by work), and the next shortfall starts a new one with its own initial
+    rate; a shorter stretch of income inside drawdown changes nothing.
 
     Read at the close of the month before, so a cut applies the month after, like a
     flow-change milestone. All EXPENSE flows, because a flow carries no discretionary
@@ -1003,6 +1006,8 @@ class _Run:
     """The record index of the first month the portfolio funded spending; None before."""
     initial_rate: np.ndarray | None = None
     """Per run, the withdrawal rate when drawdown started: the guardrail's anchor."""
+    covered_months: int = 0
+    """Consecutive months in drawdown that income covered spending; twelve end the spell."""
     cutting: np.ndarray = field(init=False)
     """Per run, whether the guardrail is cutting spending this month."""
     spending_cut: np.ndarray = field(init=False)
@@ -1492,6 +1497,9 @@ def _apply_flows(run: _Run, when: date, i: int, inflation_factor: float) -> None
                 run.deposit(flow.target_account_id, amount)
 
 
+_SPELL_END_MONTHS = 12
+
+
 def _spending_factor(run: _Run, i: int) -> np.ndarray | float:
     """The withdrawal rule: month `i`'s multiplier on every EXPENSE flow, per run.
 
@@ -1502,10 +1510,23 @@ def _spending_factor(run: _Run, i: int) -> np.ndarray | float:
     if a.spending_rule == "fixed":
         return 1.0
     totals = run.flow_totals
+    shortfall = i > 0 and totals["expenses"][i] + totals["housing"][i] > totals["income"][i]
     if run.drawdown_from is None:
-        if i == 0 or totals["expenses"][i] + totals["housing"][i] <= totals["income"][i]:
+        if not shortfall:
             return 1.0
         run.drawdown_from = i
+    elif shortfall:
+        run.covered_months = 0
+    else:
+        run.covered_months += 1
+        if run.covered_months == _SPELL_END_MONTHS:
+            # A year of income paying for everything ends the spell: the next shortfall
+            # (retirement after a career break) measures its own initial rate.
+            run.drawdown_from = None
+            run.initial_rate = None
+            run.cutting = np.zeros(run.n_runs, dtype=bool)
+            run.covered_months = 0
+            return 1.0
     window = slice(max(run.drawdown_from, i - 11), i + 1)
     funded = (
         totals["expenses"][window] + totals["housing"][window] - totals["income"][window]

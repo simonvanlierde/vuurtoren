@@ -1,7 +1,9 @@
 """The spending guardrail: the first withdrawal rule behind `Assumptions.spending_rule`."""
 
 from dataclasses import replace
+from datetime import date
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pytest
@@ -10,6 +12,9 @@ from test_engine import simple_plan
 from vuurtoren.domain import Account, AccountKind, CashFlow, CashFlowKind
 from vuurtoren.engine import Assumptions, PlanInput, project
 from vuurtoren.scenarios import check_assumption_overrides
+
+if TYPE_CHECKING:
+    from vuurtoren.returns import ReturnsProvider
 
 GUARDRAIL = Assumptions(
     cash_buffer_mode="off",
@@ -36,11 +41,21 @@ def _crash_in_run_0(account: Account, month: int, n_runs: int) -> np.ndarray | f
     return r
 
 
-def _plan(assumptions: Assumptions = GUARDRAIL, salary: int = 0) -> PlanInput:
+def _month(m: int) -> date:
+    """The first day of projection month `m` (`simple_plan` starts in January 2026)."""
+    return date(2026 + m // 12, 1 + m % 12, 1)
+
+
+def _plan(
+    assumptions: Assumptions = GUARDRAIL,
+    salary: int = 0,
+    salary_months: tuple[int, int] | None = None,
+) -> PlanInput:
     """10k cash and 100k equity, untaxed, spending 1000 a month, no sweep.
 
     With no salary the portfolio funds spending from the first month: an initial
-    withdrawal rate of 12000 / 100000 = 12%, and a cut above 14.4%.
+    withdrawal rate of 12000 / 100000 = 12%, and a cut above 14.4%. `salary_months`
+    limits the salary to that inclusive range of month indices.
     """
     accounts = [
         Account(
@@ -76,6 +91,8 @@ def _plan(assumptions: Assumptions = GUARDRAIL, salary: int = 0) -> PlanInput:
                 label="salary",
                 amount_monthly=Decimal(salary),
                 kind=CashFlowKind.INCOME,
+                start_date=_month(salary_months[0]) if salary_months else None,
+                end_date=_month(salary_months[1]) if salary_months else None,
             )
         )
     return simple_plan(accounts=accounts, cash_flows=flows, assumptions=assumptions)
@@ -117,6 +134,44 @@ def _rally_or_crash(account: Account, month: int, n_runs: int) -> np.ndarray | f
     if account.kind is not AccountKind.EQUITY or month != CRASH_MONTH:
         return 0.0
     return np.array([0.5, -0.3])[:n_runs]
+
+
+def _equity_moves(moves: dict[int, float]) -> ReturnsProvider:
+    """Run 0's equity returns `moves[month]` in those months; all else is flat."""
+
+    def returns(account: Account, month: int, n_runs: int) -> np.ndarray | float:
+        if account.kind is not AccountKind.EQUITY or month not in moves:
+            return 0.0
+        r = np.zeros(n_runs)
+        r[0] = moves[month]
+        return r
+
+    return returns
+
+
+def test_a_year_of_work_ends_the_spell_and_retirement_sets_its_own_initial_rate() -> None:
+    """A career break, two years of work, then retirement: two spells, two anchors.
+
+    The break (months 0-23) draws at 12000 / 100000 = 12%. Run 0 halves in month 40,
+    while working, so retirement (month 48 on) draws at 12000 / 50000 = 24% from the
+    start and holds there. Anchored at the break's 12%, that is far past the band and
+    spending would be cut; anchored at retirement, nothing moved, so nothing is cut.
+    """
+    plan = _plan(salary=1500, salary_months=(24, 47))
+    p = project(plan, n_runs=2, returns=_equity_moves({40: -0.5}))
+    assert not p.spending_cut.any()
+
+
+def test_a_short_stretch_of_income_inside_drawdown_keeps_the_initial_rate() -> None:
+    """One month of income in retirement neither ends the spell nor re-anchors it.
+
+    Run 0 doubles in month 3 (a 6% rate against the 12% anchor), earns enough in month 6
+    to cover spending, then falls 20% in month 9: about 7.5%, still under the 12% anchor.
+    Re-anchored at the 6% after the income month, the band would end at 7.2% and cut.
+    """
+    plan = _plan(salary=1500, salary_months=(6, 6))
+    p = project(plan, n_runs=2, returns=_equity_moves({3: 1.0, 9: -0.2}))
+    assert not p.spending_cut.any()
 
 
 def test_the_fixed_rule_changes_nothing() -> None:
