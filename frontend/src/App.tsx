@@ -75,30 +75,30 @@ export function App() {
         <p className="font-display text-lg font-bold tracking-tight">vuurtoren</p>
       </header>
       {!dismissed && showBanner && (
-        <div className="mx-4 mt-2 flex items-center justify-between gap-3 rounded bg-ink-navy/5 px-3 py-2 text-sm dark:bg-paper/10">
+        <div className="mx-4 mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded bg-ink-navy/5 px-3 py-2 text-sm dark:bg-paper/10">
           <span>
-            {exampleData && (
-              <>
-                {t("demo.exampleData")}{" "}
-                {/* Lands on the Start-empty button itself, not just the Settings page. */}
-                <a
-                  href="#settings/start-empty"
-                  className="inline-flex min-h-11 items-center underline underline-offset-4"
-                >
-                  {t("demo.exampleData.replace")}
-                </a>{" "}
-              </>
-            )}
+            {exampleData && `${t("demo.exampleData")} `}
             {PYODIDE && `${t("demo.banner")} ${t("demo.banner.reload")}`}
           </span>
-          <Button
-            type="button"
-            onClick={() => setDismissed(true)}
-            variant="link"
-            className="shrink-0"
-          >
-            {t("demo.banner.dismiss")}
-          </Button>
+          <span className="flex shrink-0 items-center gap-2">
+            {/* The way forward is the primary action; dismissing only hides the strip. The
+                link lands on the Start-empty button itself, not just the Settings page. */}
+            {exampleData && (
+              <Button asChild variant="emphasis">
+                <a href="#settings/start-empty" className="px-3">
+                  {t("demo.exampleData.replace")}
+                </a>
+              </Button>
+            )}
+            <Button
+              type="button"
+              onClick={() => setDismissed(true)}
+              variant="ghost"
+              className="px-3 text-foreground/70"
+            >
+              {t("demo.banner.dismiss")}
+            </Button>
+          </span>
         </div>
       )}
       <Tabs active={view} onSelect={navigate} />
