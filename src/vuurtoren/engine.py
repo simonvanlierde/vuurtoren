@@ -1719,9 +1719,15 @@ def _investment_drag(run: _Run, s: YearState, invested: np.ndarray) -> np.ndarra
     still-accumulating pot below the allowance reads ~0.
     """
     actual = run.regime.actual_return_treatments()
-    # The residence half only: the metric is a residence one, "the 4 % after Box 3".
+    # The residence half only: the metric is a residence one, "the 4 % after Box 3". Bank
+    # growth goes with the bank balances, or a regime that counts interest in the actual
+    # return would credit the portfolio with it.
     inv_only = {
-        owner: replace(maps, balances={k: v for k, v in maps.balances.items() if k in actual})
+        owner: replace(
+            maps,
+            balances={k: v for k, v in maps.balances.items() if k in actual},
+            value_growth={k: v for k, v in maps.value_growth.items() if k in actual},
+        )
         for owner, maps in s.by_owner.items()
     }
     tax_inv = run.regime.residence.annual_investment_tax(

@@ -289,6 +289,18 @@ def test_allowance_per_person_applies_the_tegenbewijs_to_each_own_return() -> No
     assert got[0] == pytest.approx(360.00 + 12.07, abs=0.005)
 
 
+def test_the_tegenbewijs_counts_bank_interest_for_each_taxpayer() -> None:
+    """The joint bank's 300 interest is half each non-partner's, and all of the partners'."""
+    s = _two_person_state(fiscal_partners=False, gains=(1000.0, 5000.0))
+    s.by_owner[None].value_growth[BANK] = np.array([300.0])
+    # Alex: 1000 + 150 = 1150 < forfaitair 2552.09 -> 414.00; Sam keeps 12.07.
+    got = NLTaxRegime().annual_investment_tax(s, CFG)
+    assert got[0] == pytest.approx(414.00 + 12.07, abs=0.005)
+    # Partners with a flat investment year: the 300 interest is the actual return, x 36%.
+    partners = replace(s, fiscal_partners=True, investment_gain=np.array([0.0]))
+    assert NLTaxRegime().annual_investment_tax(partners, CFG)[0] == pytest.approx(108.00)
+
+
 def test_allowance_per_person_under_the_wwr_does_not_net_one_loss_against_another_gain() -> None:
     """Under the WWR each non-partner gets their own allowance and keeps their own loss."""
     # Alex: (5000 - 1800) * 0.36 = 1152.00; Sam's 2000 loss offsets nothing of Alex's gain.

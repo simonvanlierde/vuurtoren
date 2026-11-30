@@ -130,29 +130,39 @@ def test_box1_and_box3_for_a_lijfrente_year_of_a_saver() -> None:
     assert float(run.tax_paid["investment_tax"][0, 0]) == 0.0
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Engine 0.00 against the Belastingdienst's 417 (1.160 voordeel). With no shares the "
-        "projection still hands the regime an actual investment return of 0 (a proven flat "
-        "year), so the tegenbewijs is elected and a savings-only household pays no Box 3. "
-        "Bank interest is left out of the actual return on purpose (regime.py "
-        "_ACTUAL_RETURN_TREATMENTS), so the 0 is 'unknown' rather than 'proven'. "
-        "tests/golden/box3 calls box3_tax_array with actual_return=None and so never sees it."
-    ),
-)
 def test_a_savings_only_year_is_taxed_like_the_belastingdienst_example() -> None:
-    """150.000 of savings owes 417 in 2026: the Belastingdienst's own example, via the engine.
+    """150.000 of savings paying 1,5% interest: the Belastingdienst's own example, via the engine.
 
     https://www.belastingdienst.nl/wps/wcm/connect/nl/box-3/content/berekening-box-3-inkomen-2026
-    (tests/golden/box3/2026-savings-single.yaml). 150.000 x 1,28% = 1.920; share
-    (150.000 - 59.357) / 150.000 = 60,429%; voordeel 1.160; 36% = 417.
+    (tests/golden/box3/2026-savings-single.yaml) on the 1 January balance: 150.000 x 1,28%
+    = 1.920; share (150.000 - 59.357) / 150.000 = 60,429%; voordeel 1.160; 36% = 417.
+    The engine assesses the 31 December balance, 150.000 x (1 + 0,015/12)^12 = 152.265,53:
+      rendement  = 152.265,53 x 1,28% = 1.949,00
+      share      = (152.265,53 - 59.357) / 152.265,53 = 61,017%
+      voordeel   = 1.949,00 x 0,61017 = 1.189,22
+    The interest, 2.265,53, is above the voordeel, so the tegenbewijs cannot lower it.
+      tax        = 1.189,22 x 36% = 428,12
     """
+    plan = simple_plan(
+        start=START,
+        assumptions=Assumptions(cash_buffer_mode="off"),
+        people=[ALEX],
+        accounts=[
+            _account(
+                1, "Savings", AccountKind.CASH, "nl.box3_bank", 150000, return_assumption=0.015
+            )
+        ],
+    )
+    run = project(plan)
+    assert float(run.tax_paid["investment_tax"][0, 0]) == pytest.approx(428.12, abs=0.05)
+
+
+def test_savings_that_earn_nothing_owe_nothing_under_the_tegenbewijs() -> None:
+    """150.000 of savings at 0% interest: a proven actual return of 0, so no Box 3."""
     plan = simple_plan(
         start=START,
         assumptions=Assumptions(cash_buffer_mode="off"),
         people=[ALEX],
         accounts=[_account(1, "Savings", AccountKind.CASH, "nl.box3_bank", 150000)],
     )
-    run = project(plan)
-    assert float(run.tax_paid["investment_tax"][0, 0]) == pytest.approx(417.0, abs=1.0)
+    assert float(project(plan).tax_paid["investment_tax"][0, 0]) == 0.0
