@@ -1,13 +1,14 @@
 """The spending guardrail: the first withdrawal rule behind `Assumptions.spending_rule`."""
 
 from dataclasses import replace
+from datetime import date
 from decimal import Decimal
 
 import numpy as np
 import pytest
 
 from test_engine import simple_plan
-from vuurtoren.domain import Account, AccountKind, CashFlow, CashFlowKind
+from vuurtoren.domain import Account, AccountKind, CashFlow, CashFlowKind, LumpSumIn, Milestone
 from vuurtoren.engine import Assumptions, PlanInput, project
 from vuurtoren.scenarios import check_assumption_overrides
 
@@ -39,8 +40,8 @@ def _crash_in_run_0(account: Account, month: int, n_runs: int) -> np.ndarray | f
 def _plan(assumptions: Assumptions = GUARDRAIL, salary: int = 0) -> PlanInput:
     """10k cash and 100k equity, untaxed, spending 1000 a month, no sweep.
 
-    With no salary the portfolio funds spending from the first month: an initial
-    withdrawal rate of 12000 / 100000 = 12%, and a cut above 14.4%.
+    The first month closes with 9k cash and 100k equity. The starting withdrawal rate
+    is 12000 / 109000, and a cut starts above 1.2 times that rate.
     """
     accounts = [
         Account(
@@ -81,15 +82,53 @@ def _plan(assumptions: Assumptions = GUARDRAIL, salary: int = 0) -> PlanInput:
     return simple_plan(accounts=accounts, cash_flows=flows, assumptions=assumptions)
 
 
+def _cash_only_plan(amount: int) -> PlanInput:
+    plan = _plan()
+    cash = plan.accounts[0].model_copy(update={"manual_value": Decimal(amount)})
+    return replace(plan, accounts=[cash])
+
+
+def test_cash_only_drawdown_cuts_before_the_balance_runs_out() -> None:
+    """The fifth month closes below 23k / 1.2, so the cut starts in the sixth month."""
+    p = project(_cash_only_plan(24000))
+    assert np.flatnonzero(p.spending_cut[0])[:1].tolist() == [6]
+    assert p.spending_cut[0, 6] == pytest.approx(100.0, abs=0.01)
+
+
+def test_replenishing_an_empty_portfolio_gives_the_guardrail_a_starting_rate() -> None:
+    """A windfall lets spending recover and the band apply to the replenished balance."""
+    windfall = Milestone(
+        id=1,
+        household_id=1,
+        label="Windfall",
+        on_date=date(2026, 3, 1),
+        params=LumpSumIn(amount=Decimal(24000)),
+    )
+    p = project(replace(_cash_only_plan(0), milestones=[windfall]))
+    cut = p.spending_cut[0]
+    # Cut from February, then restore in April, after March's windfall.
+    assert cut[1:5] == pytest.approx([0.0, 100.0, 100.0, 0.0], abs=0.01)
+    # A finite starting rate lets the band trigger again before the cash runs out.
+    assert np.any((cut[5:] > 0) & (p.account_balances[1][0, 5:] > 0))
+
+
+def test_an_empty_portfolio_keeps_cutting_while_planned_spending_exceeds_income() -> None:
+    """A full cut stays active after the last actual withdrawal leaves the rate window."""
+    plan = _cash_only_plan(0)
+    plan = replace(plan, assumptions=replace(GUARDRAIL, guardrail_cut=1.0))
+    p = project(plan)
+    assert p.spending_cut[0, 2:16] == pytest.approx(1000.0, abs=0.01)
+
+
 def test_cuts_the_month_after_the_rate_breaks_its_band_and_restores_after_recovery() -> None:
     """Run 0 falls 30%, cuts 10% from the next month on, and spends in full again once back."""
     p = project(_plan(), n_runs=2, returns=_crash_in_run_0)
     cut = p.spending_cut[0]
-    # Month 2 closes at 70k (record index 3): a 17% rate. Month 3 (index 4) is cut.
+    # The crash leaves 77k spendable at record 3. The next month's expenses are cut.
     assert np.all(cut[: CRASH_MONTH + 2] == 0.0)
     assert cut[CRASH_MONTH + 2 : RECOVERY_MONTH + 2] == pytest.approx(100.0)
-    # Month 10 closes at 105k: 11 months, 10200 spent, an 11% rate, back under 12%.
-    assert np.all(cut[RECOVERY_MONTH + 2 :] == 0.0)
+    # At recovery, 10200 spent over 11 months is back below the starting rate.
+    assert cut[RECOVERY_MONTH + 2] == pytest.approx(0.0, abs=0.01)
     # The cut is real money: run 0's cash ends the cut stretch 800 ahead of run 1's.
     cash = p.account_balances[1]
     assert cash[0, RECOVERY_MONTH + 1] - cash[1, RECOVERY_MONTH + 1] == pytest.approx(800.0)
@@ -98,8 +137,9 @@ def test_cuts_the_month_after_the_rate_breaks_its_band_and_restores_after_recove
 def test_each_run_keeps_its_own_guardrail() -> None:
     """Run 0's crash cuts run 0 only: the state is per run, not shared."""
     p = project(_plan(), n_runs=2, returns=_crash_in_run_0)
-    assert p.spending_cut[0].any()
-    assert not p.spending_cut[1].any()
+    during_crash = p.spending_cut[:, CRASH_MONTH + 2 : RECOVERY_MONTH + 2]
+    assert during_crash[0].any()
+    assert not during_crash[1].any()
 
 
 def test_the_rule_sleeps_while_income_covers_spending() -> None:

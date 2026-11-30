@@ -134,9 +134,11 @@ class Assumptions:
     The rule sleeps until drawdown: the first month whose EXPENSE flows plus housing
     (mortgage payment and VvE) exceed income, so the portfolio funds spending. Flows and
     housing are the same in every run, so drawdown starts in the same month in all of
-    them; the rates differ. The withdrawal rate is the trailing twelve months of that
-    funded spending, as actually spent, over the liquid investments, annualised (fewer
-    months in the window early in drawdown). The initial rate is each run's first.
+    them; the rates differ. The withdrawal rate uses up to twelve months of funded
+    spending, annualised and divided by cash plus liquid investments at month-end.
+    Each run starts from its first finite positive rate with a positive balance.
+    A run also cuts when that balance is exhausted and planned expenses plus housing
+    still exceed income.
 
     Read at the close of the month before, so a cut applies the month after, like a
     flow-change milestone. All EXPENSE flows, because a flow carries no discretionary
@@ -1000,9 +1002,9 @@ class _Run:
     gift_annual_used: dict[tuple[int, int], Decimal] = field(default_factory=dict)
     """Gifts received per (person, year), summed against that year's exemption."""
     drawdown_from: int | None = None
-    """The record index of the first month the portfolio funded spending; None before."""
+    """The record index of the first month planned expenses plus housing exceed income."""
     initial_rate: np.ndarray | None = None
-    """Per run, the withdrawal rate when drawdown started: the guardrail's anchor."""
+    """Each run's starting withdrawal rate. Zero until the run has a finite positive rate."""
     cutting: np.ndarray = field(init=False)
     """Per run, whether the guardrail is cutting spending this month."""
     spending_cut: np.ndarray = field(init=False)
@@ -1502,8 +1504,9 @@ def _spending_factor(run: _Run, i: int) -> np.ndarray | float:
     if a.spending_rule == "fixed":
         return 1.0
     totals = run.flow_totals
+    planned_gap = totals["expenses"][i] + totals["housing"][i] - totals["income"][i]
     if run.drawdown_from is None:
-        if i == 0 or totals["expenses"][i] + totals["housing"][i] <= totals["income"][i]:
+        if planned_gap <= 0.0:
             return 1.0
         run.drawdown_from = i
     window = slice(max(run.drawdown_from, i - 11), i + 1)
@@ -1511,14 +1514,18 @@ def _spending_factor(run: _Run, i: int) -> np.ndarray | float:
         totals["expenses"][window] + totals["housing"][window] - totals["income"][window]
     ) - run.spending_cut[:, window]
     annual = funded.sum(axis=1) * 12.0 / (window.stop - window.start)
-    liquid = run.recorded["liquid_investments"][:, i]
-    # An empty portfolio funding spending has no finite rate; it is past any guardrail.
-    rate = np.divide(annual, liquid, out=np.full(run.n_runs, np.inf), where=liquid > 0.0)
+    spendable = run.recorded["cash"][:, i] + run.recorded["liquid_investments"][:, i]
+    has_balance = spendable > 0.0
+    rate = np.divide(annual, spendable, out=np.zeros(run.n_runs), where=has_balance)
     if run.initial_rate is None:
-        run.initial_rate = rate
+        run.initial_rate = np.zeros(run.n_runs)
+    establish_rate = (run.initial_rate == 0.0) & (rate > 0.0) & np.isfinite(rate)
+    np.copyto(run.initial_rate, rate, where=establish_rate)
+    # Use the planned gap so a full cut cannot switch itself off while money is still needed.
+    exhausted = ~has_balance & (planned_gap > 0.0)
     # Between the initial rate and the top of the band, a run keeps what it was doing.
     above_band = rate > run.initial_rate * (1.0 + a.guardrail_band)
-    run.cutting = above_band | (run.cutting & (rate > run.initial_rate))
+    run.cutting = exhausted | above_band | (run.cutting & (rate > run.initial_rate))
     return np.where(run.cutting, 1.0 - a.guardrail_cut, 1.0)
 
 

@@ -371,7 +371,7 @@ msgid "plan.assumptions.guardrail"
 msgstr "Spending guardrail"
 
 msgid "plan.assumptions.guardrailHint"
-msgstr "From the month your investments start paying for spending, cut every expense while the withdrawal rate is more than this share above where it started. Spending is restored once the rate is back."
+msgstr "The guardrail uses cash and liquid investments to calculate your withdrawal rate. It cuts spending when the rate exceeds its starting rate by more than the band below and restores spending when the rate recovers. It also cuts when your balance runs out and income falls short."
 
 msgid "plan.assumptions.guardrailBand"
 msgstr "Cut when the withdrawal rate rises by"
