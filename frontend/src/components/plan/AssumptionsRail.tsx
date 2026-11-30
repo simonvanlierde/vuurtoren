@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 /** The Plan canvas's assumption rail: the three live assumptions plus the display
  * knobs, beside the chart from `lg` up and a collapsed sticky strip below it.
  *
@@ -172,10 +173,11 @@ export function AssumptionsRail({ plan }: { plan: ReturnType<typeof usePlanState
         <details
           open={more}
           onToggle={(e) => setMore(e.currentTarget.open)}
-          className="space-y-3 border-t border-ink-navy/10 pt-3 dark:border-paper/10"
+          className="group space-y-3 border-t border-ink-navy/10 pt-3 dark:border-paper/10"
         >
-          <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-sm font-medium [&::-webkit-details-marker]:hidden">
             {t("plan.assumptions.more")}
+            <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open:rotate-180" />
           </summary>
           <CheckboxField
             label={t("plan.assumptions.realTerms")}
