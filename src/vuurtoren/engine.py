@@ -124,6 +124,22 @@ class Assumptions:
     over rounding. Selling has no deadband: the target is a hard floor."""
     cash_sweep_order: SweepOrder = "pro_rata"
 
+    # --- withdrawal rule (`_spending_factor`) ---
+    spending_rule: Literal["fixed", "guardrail"] = "fixed"
+    """"fixed" spends every EXPENSE flow as planned. "guardrail" cuts them all by
+    `guardrail_cut` in any run whose liquid investments close a month below
+    `guardrail_threshold` times the planned portfolio, and restores them once the run
+    closes back at or above that line. The planned portfolio is the same plan's liquid
+    investments at fixed returns, month by month, so a plan that spends its portfolio
+    down on purpose is not read as a crash. The cut applies the month after the close,
+    like a flow-change milestone. All EXPENSE flows, because a flow carries no
+    discretionary flag; the mortgage is not a flow and is never cut.
+
+    The fixed-return path is the mean outcome, and the median run drifts below it as a
+    plan runs on, so over a long horizon most runs cut at some point."""
+    guardrail_threshold: float = 0.8
+    guardrail_cut: float = 0.1
+
     def __post_init__(self) -> None:
         # Validated here because `ScenarioOverrides.assumptions` is `dict[str, object]`,
         # so a typo'd mode or a nonsense number arrives from the API as an ordinary
@@ -135,6 +151,9 @@ class Assumptions:
             raise ValueError(msg)
         if self.cash_sweep_order not in ("pro_rata", "safest_first", "riskiest_first"):
             msg = f"unknown cash_sweep_order {self.cash_sweep_order!r}"
+            raise ValueError(msg)
+        if self.spending_rule not in ("fixed", "guardrail"):
+            msg = f"unknown spending_rule {self.spending_rule!r}"
             raise ValueError(msg)
         if self.cash_buffer_deadband < 1.0:
             msg = f"cash_buffer_deadband must be >= 1, got {self.cash_buffer_deadband}"
@@ -239,6 +258,10 @@ class Projection:
     eligible investments ran dry too, and every figure after it describes a household
     that is genuinely insolvent rather than one the engine simply never rebalanced.
     """
+    spending_cut: np.ndarray
+    """Per run, the euros of EXPENSE flows the withdrawal rule held back each month, shape
+    (n_runs, n_records). All zero under the fixed rule. `flow_totals["expenses"]` stays
+    the planned spending, so actual spending is that minus this."""
 
     def success_probability(self, min_end_net_worth: float | None = None) -> float:
         """Fraction of runs that never ran the cash account dry.
@@ -972,8 +995,14 @@ class _Run:
     """Per person, the year their one-time gift exemption was claimed in."""
     gift_annual_used: dict[tuple[int, int], Decimal] = field(default_factory=dict)
     """Gifts received per (person, year), summed against that year's exemption."""
+    planned_portfolio: np.ndarray | None = None
+    """The guardrail's line: liquid investments per record index at fixed returns, shape
+    (n_records,). None when no rule needs it."""
+    spending_cut: np.ndarray = field(init=False)
+    """See `Projection.spending_cut`."""
 
     def __post_init__(self) -> None:
+        self.spending_cut = np.zeros_like(self.investment_income)
         self.accounts_by_id = {a.id: a for a in self.plan.accounts if a.id is not None}
         self.people_by_id = {p.id: p for p in self.plan.people}
         self.derive_state_pension_dates()
@@ -1067,6 +1096,13 @@ def project(
         returns = gaussian_returns(seed) if n_runs > 1 else fixed_returns
 
     run = _open_run(plan, n_runs=n_runs, tax_overrides=tax_overrides, regime=regime)
+    # At fixed returns a run *is* the planned path, so a guardrail could never cut there;
+    # skipping it keeps the deterministic projection, and every solver bisecting on it,
+    # at one run.
+    if plan.assumptions.spending_rule == "guardrail" and returns is not fixed_returns:
+        as_planned = replace(plan, assumptions=replace(plan.assumptions, spending_rule="fixed"))
+        planned = project(as_planned, tax_overrides=tax_overrides, regime=regime)
+        run.planned_portfolio = planned.components["liquid_investments"][0]
     plan = run.plan
     # calc_months drives milestone/cash-flow matching (`when` = start of that month).
     # months is the returned, chart-facing labels: one longer, since index 0 holds the
@@ -1141,6 +1177,7 @@ def project(
         fire=fire,
         account_balances=run.history,
         cash_shortfall=_first_hit(run.history[run.cash_id] < 0, months),
+        spending_cut=run.spending_cut,
     )
 
 
@@ -1433,6 +1470,7 @@ def _apply_flows(run: _Run, when: date, i: int, inflation_factor: float) -> None
     Change and retire milestones from earlier months are therefore in force.
     """
     balances, cash_id = run.balances, run.cash_id
+    factor = _spending_factor(run, i)
     for flow in run.plan.cash_flows:
         if not flow_active(flow, when):
             continue
@@ -1442,13 +1480,30 @@ def _apply_flows(run: _Run, when: date, i: int, inflation_factor: float) -> None
             run.flow_totals["income"][i + 1] += amount
             run.tax_year.earn(flow.owner_person_id, amount)
         elif flow.kind is CashFlowKind.EXPENSE:
-            balances[cash_id] -= amount
+            spent = amount * factor
+            balances[cash_id] -= spent
             run.flow_totals["expenses"][i + 1] += amount
+            run.spending_cut[:, i + 1] += amount - spent
         elif flow.kind is CashFlowKind.CONTRIBUTION:
             balances[cash_id] -= amount
             run.flow_totals["contributions"][i + 1] += amount
             if flow.target_account_id is not None:
                 run.deposit(flow.target_account_id, amount)
+
+
+def _spending_factor(run: _Run, i: int) -> np.ndarray | float:
+    """The withdrawal rule: month `i`'s multiplier on every EXPENSE flow, per run.
+
+    Read off record index `i`, the close of the month before, so a rule reacts the month
+    after the portfolio moves. The one hook a new rule plugs into; see
+    `Assumptions.spending_rule`.
+    """
+    a = run.plan.assumptions
+    if a.spending_rule == "fixed" or run.planned_portfolio is None:
+        return 1.0
+    line = a.guardrail_threshold * run.planned_portfolio[i]
+    below = run.recorded["liquid_investments"][:, i] < line
+    return np.where(below, 1.0 - a.guardrail_cut, 1.0)
 
 
 def _fire_milestone(run: _Run, milestone: Milestone, when: date, inflation_factor: float) -> None:

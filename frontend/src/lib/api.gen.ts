@@ -835,6 +835,22 @@ export interface components {
              * @default 0.851
              */
             usd_to_eur?: number | string;
+            /**
+             * Spending Rule
+             * @default fixed
+             * @enum {string}
+             */
+            spending_rule?: "fixed" | "guardrail";
+            /**
+             * Guardrail Threshold
+             * @default 0.8
+             */
+            guardrail_threshold?: number;
+            /**
+             * Guardrail Cut
+             * @default 0.1
+             */
+            guardrail_cut?: number;
         };
         /**
          * BandsOut
@@ -1186,7 +1202,10 @@ export interface components {
              *       "house_appreciation": 0.02,
              *       "state_pension_growth_months_per_decade": 3,
              *       "index_tax_allowances": true,
-             *       "usd_to_eur": "0.851"
+             *       "usd_to_eur": "0.851",
+             *       "spending_rule": "fixed",
+             *       "guardrail_threshold": 0.8,
+             *       "guardrail_cut": 0.1
              *     }
              */
             assumptions?: components["schemas"]["AssumptionsIn"];
@@ -1591,6 +1610,7 @@ export interface components {
             survival: number[];
             flow_totals: components["schemas"]["FlowTotalsOut"];
             fire: components["schemas"]["MonteCarloFireOut"];
+            spending_cuts: components["schemas"]["SpendingCutsOut"];
         };
         /**
          * Person
@@ -1801,7 +1821,10 @@ export interface components {
              *       "house_appreciation": 0.02,
              *       "state_pension_growth_months_per_decade": 3,
              *       "index_tax_allowances": true,
-             *       "usd_to_eur": "0.851"
+             *       "usd_to_eur": "0.851",
+             *       "spending_rule": "fixed",
+             *       "guardrail_threshold": 0.8,
+             *       "guardrail_cut": 0.1
              *     }
              */
             assumptions?: components["schemas"]["AssumptionsIn"];
@@ -1924,7 +1947,10 @@ export interface components {
              *       "house_appreciation": 0.02,
              *       "state_pension_growth_months_per_decade": 3,
              *       "index_tax_allowances": true,
-             *       "usd_to_eur": "0.851"
+             *       "usd_to_eur": "0.851",
+             *       "spending_rule": "fixed",
+             *       "guardrail_threshold": 0.8,
+             *       "guardrail_cut": 0.1
              *     }
              */
             assumptions?: components["schemas"]["AssumptionsIn"];
@@ -2208,7 +2234,10 @@ export interface components {
              *       "house_appreciation": 0.02,
              *       "state_pension_growth_months_per_decade": 3,
              *       "index_tax_allowances": true,
-             *       "usd_to_eur": "0.851"
+             *       "usd_to_eur": "0.851",
+             *       "spending_rule": "fixed",
+             *       "guardrail_threshold": 0.8,
+             *       "guardrail_cut": 0.1
              *     }
              */
             assumptions?: components["schemas"]["AssumptionsIn"];
@@ -2305,7 +2334,10 @@ export interface components {
              *       "house_appreciation": 0.02,
              *       "state_pension_growth_months_per_decade": 3,
              *       "index_tax_allowances": true,
-             *       "usd_to_eur": "0.851"
+             *       "usd_to_eur": "0.851",
+             *       "spending_rule": "fixed",
+             *       "guardrail_threshold": 0.8,
+             *       "guardrail_cut": 0.1
              *     }
              */
             assumptions?: components["schemas"]["AssumptionsIn"];
@@ -2316,6 +2348,16 @@ export interface components {
              */
             knob: "monthly_spending" | "monthly_contributions";
             goal: components["schemas"]["SolveGoal"];
+        };
+        /**
+         * SpendingCutsOut
+         * @description How often the withdrawal rule cut spending across the Monte Carlo runs.
+         */
+        SpendingCutsOut: {
+            /** Share Of Runs */
+            share_of_runs: number;
+            /** Median Months */
+            median_months: number | null;
         };
         /**
          * SweepOut
@@ -2366,7 +2408,10 @@ export interface components {
              *       "house_appreciation": 0.02,
              *       "state_pension_growth_months_per_decade": 3,
              *       "index_tax_allowances": true,
-             *       "usd_to_eur": "0.851"
+             *       "usd_to_eur": "0.851",
+             *       "spending_rule": "fixed",
+             *       "guardrail_threshold": 0.8,
+             *       "guardrail_cut": 0.1
              *     }
              */
             assumptions?: components["schemas"]["AssumptionsIn"];
@@ -2463,7 +2508,10 @@ export interface components {
              *       "house_appreciation": 0.02,
              *       "state_pension_growth_months_per_decade": 3,
              *       "index_tax_allowances": true,
-             *       "usd_to_eur": "0.851"
+             *       "usd_to_eur": "0.851",
+             *       "spending_rule": "fixed",
+             *       "guardrail_threshold": 0.8,
+             *       "guardrail_cut": 0.1
              *     }
              */
             assumptions?: components["schemas"]["AssumptionsIn"];

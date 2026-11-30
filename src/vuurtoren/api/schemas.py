@@ -210,6 +210,10 @@ class AssumptionsIn(BaseModel):
     """Euros per dollar, the assumed yearly average — the rate the IRS mandates for
     translating income and creditable foreign taxes. Only a household with a US person
     reads it. See `Assumptions.usd_to_eur`."""
+    spending_rule: Literal["fixed", "guardrail"] = "fixed"
+    """See `Assumptions.spending_rule`."""
+    guardrail_threshold: float = 0.8
+    guardrail_cut: float = 0.1
 
     @model_validator(mode="after")
     def _rates_in_range(self) -> AssumptionsIn:
@@ -526,6 +530,15 @@ class MonteCarloFireOut(BaseModel):
     net_swr: float
 
 
+class SpendingCutsOut(BaseModel):
+    """How often the withdrawal rule cut spending across the Monte Carlo runs."""
+
+    share_of_runs: float
+    """Fraction of runs that cut spending in at least one month. 0 under the fixed rule."""
+    median_months: float | None
+    """Among the runs that cut, the median number of months spent cut. None if none did."""
+
+
 class MonteCarloOut(BaseModel):
     """/api/project at n_runs > 1: percentile bands, not n_runs x n_months of JSON."""
 
@@ -545,6 +558,7 @@ class MonteCarloOut(BaseModel):
     """P(at least one person alive) per month, from the CBS life table."""
     flow_totals: FlowTotalsOut
     fire: MonteCarloFireOut
+    spending_cuts: SpendingCutsOut
 
 
 class SolveOut(BaseModel):

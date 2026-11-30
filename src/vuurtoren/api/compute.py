@@ -98,6 +98,16 @@ def _household_survival(p: Projection, people: list[domain.Person], start: date)
     return household_survival(ages, len(p.months)).tolist()
 
 
+def _spending_cuts(p: Projection) -> dict[str, float | None]:
+    """The adaptation the withdrawal rule asked for: how many runs cut, and for how long."""
+    months_cut = (p.spending_cut > 0).sum(axis=1)
+    cut = months_cut[months_cut > 0]
+    return {
+        "share_of_runs": float(np.mean(months_cut > 0)),
+        "median_months": float(np.median(cut)) if cut.size else None,
+    }
+
+
 def _serialize_projection(
     p: Projection,
     *,
@@ -138,6 +148,7 @@ def _serialize_projection(
                 "fi_dates": [d.isoformat() if d else None for d in p.fire.fi_dates],
                 "net_swr": p.fire.net_swr,
             },
+            "spending_cuts": _spending_cuts(p),
         }
     return {
         "months": [m.isoformat() for m in p.months],
