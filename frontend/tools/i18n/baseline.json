@@ -608,7 +608,8 @@
     "demo.banner.dismiss": "Dismiss",
     "demo.prices": "Latest price: {date}. Live prices need the self-hosted version.",
     "plan.calculating": "calculating…",
-    "today.noDelta": "Record prices to see the monthly change"
+    "today.noDelta": "Record prices to see the monthly change",
+    "plan.assumptions.more": "Display and sharing"
   },
   "nl": {
     "app.loading": "Laden…",
@@ -1219,6 +1220,7 @@
     "demo.banner.dismiss": "Sluiten",
     "demo.prices": "Laatste koers: {date}. Live koersen vereisen de zelfgehoste versie.",
     "plan.calculating": "berekenen…",
-    "today.noDelta": "Leg koersen vast om de maandverandering te zien"
+    "today.noDelta": "Leg koersen vast om de maandverandering te zien",
+    "plan.assumptions.more": "Weergave en delen"
   }
 }

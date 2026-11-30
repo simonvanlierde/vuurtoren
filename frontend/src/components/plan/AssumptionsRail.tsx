@@ -100,6 +100,7 @@ export function AssumptionsRail({ plan }: { plan: ReturnType<typeof usePlanState
   // A `<details>` cannot be forced open by CSS, so `lg` is read as a value here rather
   // than as a class. Below it the strip is collapsed and user-toggleable.
   const wide = useMediaQuery(FROM_LG);
+  const [more, setMore] = useState(plan.realTerms || plan.minEndNetWorth !== "");
 
   return (
     <details
@@ -155,21 +156,32 @@ export function AssumptionsRail({ plan }: { plan: ReturnType<typeof usePlanState
             {t("plan.assumptions.reset")}
           </Button>
         )}
-        <CheckboxField
-          label={t("plan.assumptions.realTerms")}
-          checked={plan.realTerms}
-          onChange={plan.setRealTerms}
-          hint={t("plan.assumptions.realTermsHint")}
-        />
-        <Field
-          kind="number"
-          label={t("plan.assumptions.bequestFloor")}
-          value={plan.minEndNetWorth}
-          onChange={plan.setMinEndNetWorth}
-          step="10000"
-          hint={t("plan.assumptions.bequestFloorHint")}
-        />
-        <ShareButton plan={plan} />
+        {/* Set once and left alone, unlike the three sliders above: folded away so the rail
+            asks for three decisions, and open from the start when one is already set. */}
+        <details
+          open={more}
+          onToggle={(e) => setMore(e.currentTarget.open)}
+          className="space-y-3 border-t border-ink-navy/10 pt-3 dark:border-paper/10"
+        >
+          <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">
+            {t("plan.assumptions.more")}
+          </summary>
+          <CheckboxField
+            label={t("plan.assumptions.realTerms")}
+            checked={plan.realTerms}
+            onChange={plan.setRealTerms}
+            hint={t("plan.assumptions.realTermsHint")}
+          />
+          <Field
+            kind="number"
+            label={t("plan.assumptions.bequestFloor")}
+            value={plan.minEndNetWorth}
+            onChange={plan.setMinEndNetWorth}
+            step="10000"
+            hint={t("plan.assumptions.bequestFloorHint")}
+          />
+          <ShareButton plan={plan} />
+        </details>
       </section>
     </details>
   );

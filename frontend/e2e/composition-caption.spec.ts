@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
 
-for (const { locale, name, floor, solvency, both } of [
+for (const { locale, name, more, floor, solvency, both } of [
   {
     locale: "en-US",
     name: /^Net worth from/,
+    more: "Display and sharing",
     floor: "Bequest floor (€)",
     solvency: /cash lasts to the end/,
     both: /In 0% of 750 runs, the plan stays solvent and meets the bequest floor/,
@@ -11,6 +12,7 @@ for (const { locale, name, floor, solvency, both } of [
   {
     locale: "nl-NL",
     name: /^Vermogen van/,
+    more: "Weergave en delen",
     floor: "Nalatenschapsdrempel (€)",
     solvency: /ontstaat geen kastekort/,
     both: /In 0% van de 750 paden blijft het plan solvabel en haalt het de nalatenschapsdrempel/,
@@ -22,6 +24,7 @@ for (const { locale, name, floor, solvency, both } of [
       await page.goto("/#plan");
       const chart = page.getByRole("group", { name });
       await expect(chart).toHaveAccessibleName(solvency);
+      await page.getByText(more, { exact: true }).click();
       await page.getByLabel(floor, { exact: true }).fill("1000000000");
       await expect(chart).toHaveAccessibleName(both);
       await page.getByLabel(floor, { exact: true }).fill("");
