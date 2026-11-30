@@ -11,6 +11,9 @@ export interface ShareState {
   houseAppreciation?: number;
   realTerms?: boolean;
   minEndNetWorth?: string;
+  guardrail?: boolean;
+  guardrailBand?: number;
+  guardrailCut?: number;
 }
 
 export function encodeShareState(s: ShareState): string {
@@ -20,6 +23,12 @@ export function encodeShareState(s: ShareState): string {
   if (s.houseAppreciation != null) p.set("house", String(s.houseAppreciation));
   if (s.realTerms) p.set("real", "1");
   if (s.minEndNetWorth) p.set("floor", s.minEndNetWorth);
+  // The band and cut mean nothing with the guardrail off, so an off link carries neither.
+  if (s.guardrail) {
+    p.set("guardrail", "1");
+    if (s.guardrailBand != null) p.set("gband", String(s.guardrailBand));
+    if (s.guardrailCut != null) p.set("gcut", String(s.guardrailCut));
+  }
   return p.toString();
 }
 
@@ -27,10 +36,10 @@ export function decodeShareState(hash: string): ShareState {
   const p = new URLSearchParams(hash.replace(/^#/, ""));
   const out: ShareState = {};
   // A malformed number in a hand-edited link is dropped, not applied as NaN.
-  const num = (key: string): number | undefined => {
+  const num = (key: string, lo = -Infinity, hi = Infinity): number | undefined => {
     if (!p.has(key)) return undefined;
     const n = Number(p.get(key));
-    return Number.isFinite(n) ? n : undefined;
+    return Number.isFinite(n) && lo <= n && n <= hi ? n : undefined;
   };
   const inflation = num("inflation");
   if (inflation != null) out.inflation = inflation;
@@ -41,5 +50,13 @@ export function decodeShareState(hash: string): ShareState {
   if (p.get("real") === "1") out.realTerms = true;
   const floor = p.get("floor");
   if (floor && Number.isFinite(Number(floor))) out.minEndNetWorth = floor;
+  if (p.get("guardrail") === "1") {
+    out.guardrail = true;
+    // `ASSUMPTION_RANGES` in `scenarios.py`: outside it the API refuses every request.
+    const band = num("gband", 0, 1);
+    if (band != null) out.guardrailBand = band;
+    const cut = num("gcut", 0, 1);
+    if (cut != null) out.guardrailCut = cut;
+  }
   return out;
 }
