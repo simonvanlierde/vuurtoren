@@ -143,11 +143,11 @@ export function usePlanState() {
       inflation,
       swr,
       houseAppreciation,
-      realTerms,
-      minEndNetWorth,
       guardrail,
       guardrailBand,
       guardrailCut,
+      realTerms,
+      minEndNetWorth,
     });
     const { origin, pathname } = window.location;
     return hash ? `${origin}${pathname}#${hash}` : `${origin}${pathname}`;

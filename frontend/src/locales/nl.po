@@ -371,7 +371,7 @@ msgid "plan.assumptions.guardrail"
 msgstr "Uitgavenvangrail"
 
 msgid "plan.assumptions.guardrailHint"
-msgstr "Vanaf de maand dat je beleggingen je uitgaven betalen, verlaag je alle uitgaven zolang het opnamepercentage meer dan dit deel boven het beginpercentage ligt. Is het percentage terug, dan geef je weer het volle bedrag uit."
+msgstr "De uitgavenrem gebruikt spaargeld en liquide beleggingen om je opnamepercentage te berekenen. Je verlaagt je uitgaven als het percentage meer dan dit deel boven het beginpercentage stijgt. Zodra het percentage terug is op het beginniveau, geef je weer het volle bedrag uit. Je verlaagt je uitgaven ook als je saldo op is en je inkomen tekortschiet."
 
 msgid "plan.assumptions.guardrailBand"
 msgstr "Verlaag als het opnamepercentage stijgt met"

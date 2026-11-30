@@ -15,10 +15,11 @@ All notable changes to vuurtoren are listed here. The format follows
   and compare them with Python. The app still uses the Python engine; see the
   [compiled-core development guide](CONTRIBUTING.md#compiled-core-under-development).
 - A spending guardrail in the Plan's assumptions (Guyton-Klinger's capital-preservation
-  rule). From the month your investments start paying for spending, it cuts every
-  expense by a set share while the withdrawal rate is more than a set band above where
-  it started, and restores spending once the rate is back. Uncertainty then reports
-  how many runs cut and for how many months. It is off by default.
+  rule). It uses cash and liquid investments to calculate the withdrawal rate. It cuts
+  expenses when the rate rises past the band or the balance runs out while income falls
+  short. A year of income covering spending ends a drawdown, so retirement after a
+  career break starts from its own rate. Uncertainty shows how many runs cut spending
+  and for how many months. The rule is off by default.
 
 ### Changed
 

@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from test_engine import simple_plan
-from vuurtoren.domain import Account, AccountKind, CashFlow, CashFlowKind
+from vuurtoren.domain import Account, AccountKind, CashFlow, CashFlowKind, LumpSumIn, Milestone
 from vuurtoren.engine import Assumptions, PlanInput, project
 from vuurtoren.scenarios import check_assumption_overrides
 
@@ -53,8 +53,8 @@ def _plan(
 ) -> PlanInput:
     """10k cash and 100k equity, untaxed, spending 1000 a month, no sweep.
 
-    With no salary the portfolio funds spending from the first month: an initial
-    withdrawal rate of 12000 / 100000 = 12%, and a cut above 14.4%. `salary_months`
+    The first month closes with 9k cash and 100k equity. The starting withdrawal rate
+    is 12000 / 109000, and a cut starts above 1.2 times that rate. `salary_months`
     limits the salary to that inclusive range of month indices.
     """
     accounts = [
@@ -98,15 +98,53 @@ def _plan(
     return simple_plan(accounts=accounts, cash_flows=flows, assumptions=assumptions)
 
 
+def _cash_only_plan(amount: int) -> PlanInput:
+    plan = _plan()
+    cash = plan.accounts[0].model_copy(update={"manual_value": Decimal(amount)})
+    return replace(plan, accounts=[cash])
+
+
+def test_cash_only_drawdown_cuts_before_the_balance_runs_out() -> None:
+    """The fifth month closes below 23k / 1.2, so the cut starts in the sixth month."""
+    p = project(_cash_only_plan(24000))
+    assert np.flatnonzero(p.spending_cut[0])[:1].tolist() == [6]
+    assert p.spending_cut[0, 6] == pytest.approx(100.0, abs=0.01)
+
+
+def test_replenishing_an_empty_portfolio_gives_the_guardrail_a_starting_rate() -> None:
+    """A windfall lets spending recover and the band apply to the replenished balance."""
+    windfall = Milestone(
+        id=1,
+        household_id=1,
+        label="Windfall",
+        on_date=date(2026, 3, 1),
+        params=LumpSumIn(amount=Decimal(24000)),
+    )
+    p = project(replace(_cash_only_plan(0), milestones=[windfall]))
+    cut = p.spending_cut[0]
+    # Cut from February, then restore in April, after March's windfall.
+    assert cut[1:5] == pytest.approx([0.0, 100.0, 100.0, 0.0], abs=0.01)
+    # A finite starting rate lets the band trigger again before the cash runs out.
+    assert np.any((cut[5:] > 0) & (p.account_balances[1][0, 5:] > 0))
+
+
+def test_an_empty_portfolio_keeps_cutting_while_planned_spending_exceeds_income() -> None:
+    """A full cut stays active after the last actual withdrawal leaves the rate window."""
+    plan = _cash_only_plan(0)
+    plan = replace(plan, assumptions=replace(GUARDRAIL, guardrail_cut=1.0))
+    p = project(plan)
+    assert p.spending_cut[0, 2:16] == pytest.approx(1000.0, abs=0.01)
+
+
 def test_cuts_the_month_after_the_rate_breaks_its_band_and_restores_after_recovery() -> None:
     """Run 0 falls 30%, cuts 10% from the next month on, and spends in full again once back."""
     p = project(_plan(), n_runs=2, returns=_crash_in_run_0)
     cut = p.spending_cut[0]
-    # Month 2 closes at 70k (record index 3): a 17% rate. Month 3 (index 4) is cut.
+    # The crash leaves 77k spendable at record 3. The next month's expenses are cut.
     assert np.all(cut[: CRASH_MONTH + 2] == 0.0)
     assert cut[CRASH_MONTH + 2 : RECOVERY_MONTH + 2] == pytest.approx(100.0)
-    # Month 10 closes at 105k: 11 months, 10200 spent, an 11% rate, back under 12%.
-    assert np.all(cut[RECOVERY_MONTH + 2 :] == 0.0)
+    # At recovery, 10200 spent over 11 months is back below the starting rate.
+    assert cut[RECOVERY_MONTH + 2] == pytest.approx(0.0, abs=0.01)
     # The cut is real money: run 0's cash ends the cut stretch 800 ahead of run 1's.
     cash = p.account_balances[1]
     assert cash[0, RECOVERY_MONTH + 1] - cash[1, RECOVERY_MONTH + 1] == pytest.approx(800.0)
@@ -115,8 +153,9 @@ def test_cuts_the_month_after_the_rate_breaks_its_band_and_restores_after_recove
 def test_each_run_keeps_its_own_guardrail() -> None:
     """Run 0's crash cuts run 0 only: the state is per run, not shared."""
     p = project(_plan(), n_runs=2, returns=_crash_in_run_0)
-    assert p.spending_cut[0].any()
-    assert not p.spending_cut[1].any()
+    during_crash = p.spending_cut[:, CRASH_MONTH + 2 : RECOVERY_MONTH + 2]
+    assert during_crash[0].any()
+    assert not during_crash[1].any()
 
 
 def test_the_rule_sleeps_while_income_covers_spending() -> None:
@@ -149,29 +188,42 @@ def _equity_moves(moves: dict[int, float]) -> ReturnsProvider:
     return returns
 
 
+def _with_equity(plan: PlanInput, amount: int) -> PlanInput:
+    cash, equity = plan.accounts
+    return replace(
+        plan, accounts=[cash, equity.model_copy(update={"manual_value": Decimal(amount)})]
+    )
+
+
+RETIRE = 48
+"""In the career-break plan: months 0-23 off, 24-47 working, retired from here."""
+
+
 def test_a_year_of_work_ends_the_spell_and_retirement_sets_its_own_initial_rate() -> None:
     """A career break, two years of work, then retirement: two spells, two anchors.
 
-    The break (months 0-23) draws at 12000 / 100000 = 12%. Run 0 halves in month 40,
-    while working, so retirement (month 48 on) draws at 12000 / 50000 = 24% from the
-    start and holds there. Anchored at the break's 12%, that is far past the band and
-    spending would be cut; anchored at retirement, nothing moved, so nothing is cut.
+    The break draws 12000 a year from about 410k: about 3%. Run 0 halves in month 40,
+    while working, so retirement starts near 200k and about 6%, drifting up only as
+    the balance drains. Anchored at the break's 3%, the band ends near 3.5% and
+    retirement is cut within a year; anchored at retirement, two years pass uncut.
     """
-    plan = _plan(salary=1500, salary_months=(24, 47))
+    plan = _with_equity(_plan(salary=1500, salary_months=(24, RETIRE - 1)), 400000)
     p = project(plan, n_runs=2, returns=_equity_moves({40: -0.5}))
-    assert not p.spending_cut.any()
+    assert not p.spending_cut[:, : RETIRE + 24].any()
 
 
 def test_a_short_stretch_of_income_inside_drawdown_keeps_the_initial_rate() -> None:
     """One month of income in retirement neither ends the spell nor re-anchors it.
 
-    Run 0 doubles in month 3 (a 6% rate against the 12% anchor), earns enough in month 6
-    to cover spending, then falls 20% in month 9: about 7.5%, still under the 12% anchor.
-    Re-anchored at the 6% after the income month, the band would end at 7.2% and cut.
+    Drawdown starts at 12000 / 109000, about 11%. Run 0 doubles in month 3 (under 6%),
+    earns enough in month 6 to cover spending, then falls 30% in month 9: about 8%,
+    still well under the 11% anchor. Re-anchored after the income month, at under 6%,
+    the band would end near 7% and cut.
     """
     plan = _plan(salary=1500, salary_months=(6, 6))
-    p = project(plan, n_runs=2, returns=_equity_moves({3: 1.0, 9: -0.2}))
-    assert not p.spending_cut.any()
+    p = project(plan, n_runs=2, returns=_equity_moves({3: 1.0, 9: -0.3}))
+    # Spending draining the balance alone takes the flat run 1 past its band in month 22.
+    assert not p.spending_cut[:, :18].any()
 
 
 def test_the_fixed_rule_changes_nothing() -> None:
