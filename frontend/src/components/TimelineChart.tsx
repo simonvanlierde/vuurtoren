@@ -1,5 +1,5 @@
 // biome-ignore-all lint/a11y/useSemanticElements: this file is one hand-drawn SVG, and the SVG content model has no <button> — role + tabIndex is the only way to make a marker operable.
-import { type KeyboardEvent, type PointerEvent, useId, useState } from "react";
+import { type CSSProperties, type KeyboardEvent, type PointerEvent, useId, useState } from "react";
 import { BEAM, SERIES } from "../lib/chartColors";
 import { useT } from "../lib/i18n";
 import { formatEuroTick } from "../lib/money";
@@ -46,6 +46,12 @@ interface Props {
   selectedId: number | null;
   onSelect: (id: number) => void;
   caption: string;
+  /** The FI date as a (fractional) month index, or null when FI is not reached. Drawn as
+   * one amber rule; it sweeps in from today whenever `sweepKey` changes. */
+  fiIndex?: number | null;
+  /** Changing it replays the sweep. The parent holds it still during a drag and across
+   * re-renders, so a re-render alone never restarts the beam. */
+  sweepKey?: number;
 }
 
 /** The drawing box, which is also the type scale: the SVG is scaled to its container, so
@@ -79,6 +85,8 @@ export function TimelineChart({
   selectedId,
   onSelect,
   caption,
+  fiIndex = null,
+  sweepKey = 0,
 }: Props) {
   const t = useT();
   const uid = useId();
@@ -146,6 +154,7 @@ export function TimelineChart({
   const gradId = `beam-grad-${uid}`;
   const glowId = `beam-glow-${uid}`;
   const clipId = `beam-clip-${uid}`;
+  const fiGradId = `fi-grad-${uid}`;
   const underId = `under-curve-${uid}`;
 
   const activate = (id: number) => (e: KeyboardEvent) => {
@@ -180,6 +189,11 @@ export function TimelineChart({
         .vt-beam-reveal { transform-box: fill-box; transform-origin: left center; animation: vt-beam-grow 1.1s ease-out both; }
         @keyframes vt-beam-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
         @media (prefers-reduced-motion: reduce) { .vt-beam-reveal { animation: none; transform: none; } }
+        .vt-fi-sweep { animation: vt-fi-sweep 1.4s cubic-bezier(.3,.1,.2,1) both; }
+        .vt-fi-trail { opacity: 0; animation: vt-fi-trail 1.4s ease-out both; }
+        @keyframes vt-fi-sweep { from { transform: translateX(var(--vt-fi-from)); } to { transform: none; } }
+        @keyframes vt-fi-trail { 0% { opacity: 0; } 25% { opacity: 1; } 100% { opacity: 0; } }
+        @media (prefers-reduced-motion: reduce) { .vt-fi-sweep, .vt-fi-trail { animation: none; } }
       `}</style>
         <defs>
           <linearGradient
@@ -196,6 +210,10 @@ export function TimelineChart({
           <filter id={glowId} x="-20%" y="-20%" width="140%" height="140%">
             <feGaussianBlur stdDeviation="3" />
           </filter>
+          <linearGradient id={fiGradId} x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stopColor={BEAM.fill} stopOpacity="0" />
+            <stop offset="1" stopColor={BEAM.fill} stopOpacity="0.55" />
+          </linearGradient>
           <clipPath id={clipId}>
             <rect className="vt-beam-reveal" x={PAD.left} y={0} width={W - PAD.left} height={H} />
           </clipPath>
@@ -276,6 +294,35 @@ export function TimelineChart({
           strokeWidth="2.5"
           strokeLinejoin="round"
         />
+        {/* THE BEAM MOMENT — the FI date. Decorative (aria-hidden): the date itself is the
+            headline's, and the rule is static once the sweep ends or under reduced motion.
+            Keyed on `sweepKey` so only a new key restarts the animation. */}
+        {fiIndex != null && (
+          // biome-ignore lint/a11y/noAriaHiddenOnFocusable: a decorative <g>, never focusable
+          <g
+            key={sweepKey}
+            aria-hidden="true"
+            className="vt-fi-sweep pointer-events-none"
+            style={{ "--vt-fi-from": `${x(0) - x(fiIndex)}px` } as CSSProperties}
+          >
+            <rect
+              className="vt-fi-trail"
+              x={x(fiIndex) - 90}
+              y={PAD.top}
+              width={90}
+              height={H - PAD.top - PAD.bottom}
+              fill={`url(#${fiGradId})`}
+            />
+            <line
+              x1={x(fiIndex)}
+              x2={x(fiIndex)}
+              y1={PAD.top}
+              y2={H - PAD.bottom}
+              stroke={BEAM.line}
+              strokeWidth="2"
+            />
+          </g>
+        )}
         {median && (
           <path
             d={buildLinePath(pts(median))}

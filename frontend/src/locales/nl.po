@@ -352,6 +352,9 @@ msgstr "Aannames"
 msgid "plan.assumptions.reset"
 msgstr "Terug naar standaard"
 
+msgid "plan.assumptions.more"
+msgstr "Weergave en delen"
+
 msgid "plan.assumptions.inflation"
 msgstr "Inflatie"
 

@@ -352,6 +352,9 @@ msgstr "Assumptions"
 msgid "plan.assumptions.reset"
 msgstr "Reset to defaults"
 
+msgid "plan.assumptions.more"
+msgstr "Display and sharing"
+
 msgid "plan.assumptions.inflation"
 msgstr "Inflation"
 

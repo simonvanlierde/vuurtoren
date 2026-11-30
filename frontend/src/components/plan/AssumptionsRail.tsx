@@ -1,10 +1,11 @@
+import { ChevronDown } from "lucide-react";
 /** The Plan canvas's assumption rail: the three live assumptions plus the display
  * knobs, beside the chart from `lg` up and a collapsed sticky strip below it.
  *
  * Moving an assumption and watching the beam move is the product's core loop, so the
  * sliders sit beside the chart they drive rather than a fold below it.
  */
-import { useEffect, useId, useState } from "react";
+import { createContext, useContext, useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useT } from "../../lib/i18n";
@@ -13,6 +14,8 @@ import { FROM_LG, useMediaQuery } from "../../lib/useMediaQuery";
 import type { usePlanState } from "../../lib/usePlanState";
 import { CheckboxField, Field } from "../editor/fields";
 import { ShareButton } from "./ShareButton";
+
+const SliderReleaseContext = createContext<(() => void) | null>(null);
 
 function Assumption({
   label,
@@ -27,6 +30,7 @@ function Assumption({
   max: number;
   onChange: (v: number) => void;
 }) {
+  const onRelease = useContext(SliderReleaseContext);
   const id = useId();
   const [text, setText] = useState(() => percentInputText(value));
   // Reformat only when the value has moved somewhere the typed text does not already
@@ -44,6 +48,10 @@ function Assumption({
   // substitution. Pointer drags clear on release; a keyboard run clears on blur, so it
   // shows the whole distance travelled rather than the last arrow press.
   const [before, setBefore] = useState<number | null>(null);
+  const release = () => {
+    if (before !== null && before !== value) onRelease?.();
+    setBefore(null);
+  };
 
   return (
     <div>
@@ -79,10 +87,11 @@ function Assumption({
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
         onPointerDown={() => setBefore(value)}
-        onPointerUp={() => setBefore(null)}
+        onPointerUp={release}
         onPointerCancel={() => setBefore(null)}
         onKeyDown={() => setBefore((b) => b ?? value)}
-        onBlur={() => setBefore(null)}
+        onKeyUp={release}
+        onBlur={release}
       />
       {/* Reserved, not conditional: a line appearing mid-drag would shove the slider
           under the pointer. */}
@@ -100,8 +109,9 @@ export function AssumptionsRail({ plan }: { plan: ReturnType<typeof usePlanState
   // A `<details>` cannot be forced open by CSS, so `lg` is read as a value here rather
   // than as a class. Below it the strip is collapsed and user-toggleable.
   const wide = useMediaQuery(FROM_LG);
+  const [more, setMore] = useState(plan.realTerms || plan.minEndNetWorth !== "");
 
-  return (
+  const rail = (
     <details
       open={wide || undefined}
       className="sticky top-0 z-20 order-first bg-paper px-4 lg:top-6 lg:order-last lg:w-72 lg:shrink-0 lg:pr-8 lg:pl-0 dark:bg-night-sea"
@@ -155,22 +165,35 @@ export function AssumptionsRail({ plan }: { plan: ReturnType<typeof usePlanState
             {t("plan.assumptions.reset")}
           </Button>
         )}
-        <CheckboxField
-          label={t("plan.assumptions.realTerms")}
-          checked={plan.realTerms}
-          onChange={plan.setRealTerms}
-          hint={t("plan.assumptions.realTermsHint")}
-        />
-        <Field
-          kind="number"
-          label={t("plan.assumptions.bequestFloor")}
-          value={plan.minEndNetWorth}
-          onChange={plan.setMinEndNetWorth}
-          step="10000"
-          hint={t("plan.assumptions.bequestFloorHint")}
-        />
-        <ShareButton plan={plan} />
+        {/* Set once and left alone, unlike the three sliders above: folded away so the rail
+            asks for three decisions, and open from the start when one is already set. */}
+        <details
+          open={more}
+          onToggle={(e) => setMore(e.currentTarget.open)}
+          className="group space-y-3 border-t border-ink-navy/10 pt-3 dark:border-paper/10"
+        >
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-sm font-medium [&::-webkit-details-marker]:hidden">
+            {t("plan.assumptions.more")}
+            <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open:rotate-180" />
+          </summary>
+          <CheckboxField
+            label={t("plan.assumptions.realTerms")}
+            checked={plan.realTerms}
+            onChange={plan.setRealTerms}
+            hint={t("plan.assumptions.realTermsHint")}
+          />
+          <Field
+            kind="number"
+            label={t("plan.assumptions.bequestFloor")}
+            value={plan.minEndNetWorth}
+            onChange={plan.setMinEndNetWorth}
+            step="10000"
+            hint={t("plan.assumptions.bequestFloorHint")}
+          />
+          <ShareButton plan={plan} />
+        </details>
       </section>
     </details>
   );
+  return <SliderReleaseContext value={plan.markReleased}>{rail}</SliderReleaseContext>;
 }

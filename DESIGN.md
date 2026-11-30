@@ -287,8 +287,9 @@ primary action uses a full-strength foreground border (`emphasis`) rather than a
   50 % composited to 1.7:1 on paper; opaque it clears 3:1.
 - **Error:** `aria-invalid` turns the stroke brick with a 20 % brick ring. The message
   sits under the field in `text-sm` brick. **Disabled:** 50 % opacity, not-allowed cursor.
-- **Range slider:** `accent-color` from the ring, a 24 px thumb, and `py-3.5` for a 44 px
-  hit area.
+- **Range slider:** a hairline ink rail and a 24 px ink thumb, neutral by the One Light
+  Rule; amber appears only as the opaque focus ring around the thumb. `py-3.5` gives a
+  44 px hit area.
 
 ### Navigation
 
@@ -302,7 +303,9 @@ primary action uses a full-strength foreground border (`emphasis`) rather than a
 
 The timeline draws its uncertainty band as a translucent amber beam: a headline amber fill
 with a bright `beam-core` centre. On first render it grows from left to right over 1.1 s,
-and `prefers-reduced-motion` turns that off. It is the lighthouse built into the
+and `prefers-reduced-motion` turns that off. On the Composition chart the same amber draws
+one rule at the FI date, sweeping in from today on first load and after a slider release (never
+mid-drag), and static under reduced motion. It is the lighthouse built into the
 structure, and the one place the brand is allowed to be a picture.
 
 ### Interpretive sentence (signature)

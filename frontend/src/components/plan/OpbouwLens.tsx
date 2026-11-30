@@ -249,6 +249,13 @@ export function OpbouwLens({
   const bands = useProjectionBands(baselineRevision);
 
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  // The beam replays once a slider release has produced a settled projection, so the sweep
+  // lands on the new FI date instead of the stale one.
+  const [sweepKey, setSweepKey] = useState(plan.releases);
+  const settled = baselineRevision.generation !== null && !plan.isCalculating;
+  useEffect(() => {
+    if (settled && sweepKey !== plan.releases) setSweepKey(plan.releases);
+  }, [settled, sweepKey, plan.releases]);
 
   const household = households.data?.[0];
   const primaryBirth = people.data?.[0]?.birth_date ?? null;
@@ -282,6 +289,8 @@ export function OpbouwLens({
     monthIndex: r.monthIndex,
     type: r.milestone.params.type,
   }));
+
+  const fiDate = projection.data?.fire.fi_dates[0] ?? null;
 
   const ticks = useMemo(() => yearTicks(months, primaryBirth), [months, primaryBirth]);
 
@@ -388,6 +397,8 @@ export function OpbouwLens({
         }}
         median={simulation?.band.p50}
         caption={caption}
+        fiIndex={fiDate ? dateToMonthIndex(fiDate, months) : null}
+        sweepKey={sweepKey}
       />
 
       <ChartLegend
