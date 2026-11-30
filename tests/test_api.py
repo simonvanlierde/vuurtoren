@@ -998,6 +998,10 @@ def test_saved_tax_allowance_keeps_its_original_price_year(tmp_path: Path, origi
 
         source_year = 2027 if origin == "new_scenario" else 2026
         expected = Decimal(60000) if source_year == 2027 else Decimal(61200)
+        listed = client.get("/api/scenarios").json()[0]["overrides"]["tax"]["NL"]["2027"]
+        assert listed["box3_allowance_per_person"]["source_year"] == source_year
+        panel = client.get("/api/tax-config", params={"year": 2027, "scenario_id": 1}).json()
+        assert panel["fields"]["box3_allowance_per_person"]["source_year"] == source_year
         doc = client.get("/api/export").json()
         stored = doc["scenarios"][0]["overrides"]["tax"]["NL"]["2027"]
         assert stored["box3_allowance_per_person"] == {"value": "60000", "source_year": source_year}
@@ -1024,16 +1028,25 @@ def test_saved_tax_allowance_keeps_its_original_price_year(tmp_path: Path, origi
         app.dependency_overrides.clear()
 
 
-@pytest.mark.parametrize(("version", "price_year"), [(1, 2026), (2, 2028)])
+@pytest.mark.parametrize(
+    ("version", "country", "field", "price_year"),
+    [
+        (1, "NL", "box3_allowance_per_person", 2026),
+        (2, "NL", "box3_allowance_per_person", 2028),
+        (2, "NL", "box3_allowance_per_person", 2025),
+        (2, "NL", "box3_rate", 2026),
+        (2, "XX", "box3_allowance_per_person", 2026),
+    ],
+)
 def test_import_rejects_bad_tax_price_years(
-    client: TestClient, version: int, price_year: int
+    client: TestClient, version: int, country: str, field: str, price_year: int
 ) -> None:
     """An invalid price year is refused before writing any household rows."""
     hh_id = _seed_rich_household(client)
     doc = client.get("/api/export").json()
     doc["version"] = version
     doc["scenarios"][0]["overrides"]["tax"] = {
-        "NL": {"2027": {"box3_allowance_per_person": {"value": "60000", "source_year": price_year}}}
+        country: {"2027": {field: {"value": "60000", "source_year": price_year}}}
     }
     assert client.delete(f"/api/households/{hh_id}/all").status_code == 204
     assert client.post("/api/import", json=doc).status_code == 422

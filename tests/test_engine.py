@@ -1898,10 +1898,9 @@ def test_a_withdrawal_is_taxed_against_that_years_indexed_config() -> None:
     )
     assert unlock.year in indexed.seen
     assert indexed.seen[unlock.year] > frozen.seen[unlock.year]
-    cfg = defaults_for("NL", unlock.year, expect=NLTaxConfig)
-    source_year = cfg.source_years["box3_allowance_per_person"]
+    # The allowance is quoted in 2027 prices, the latest dated figure.
     assert indexed.seen[unlock.year] == pytest.approx(
-        frozen.seen[unlock.year] * 1.02 ** (unlock.year - source_year), rel=1e-9
+        frozen.seen[unlock.year] * 1.02 ** (unlock.year - 2027), rel=1e-9
     )
 
 

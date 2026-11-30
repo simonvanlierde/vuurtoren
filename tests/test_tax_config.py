@@ -8,12 +8,13 @@ from decimal import Decimal
 import pytest
 from pydantic import Field, ValidationError
 
-from vuurtoren.domain import ScenarioOverrides
+from vuurtoren.domain import ScenarioOverrides, TaxMoneyOverride
 from vuurtoren.tax.config import (
     FixedMoney,
     Money,
     TaxConfigBase,
     Unit,
+    pin_tax_override_source_years,
     resolve_indexed_tax_config,
 )
 from vuurtoren.tax.nl.config import (
@@ -575,3 +576,26 @@ def test_fourth_note_publishes_2027_brackets_without_reindexing_2026() -> None:
         assert cfg.provenance[field].status == "proposed"
         assert cfg.provenance[field].verified_on == date(2026, 11, 14)
         assert "vn2ick2zbyx0.pdf" in cfg.provenance[field].source
+
+
+# v0.2.0's NL parameters dated only these two money figures 2027; every other amount, including
+# box1_bracket_1_to (dated 2027 only after that release), used 2026 prices.
+@pytest.mark.parametrize(
+    ("field", "year", "source_year"),
+    [
+        ("box1_bracket_2_to", 2027, 2027),
+        ("box1_bracket_2_to", 2030, 2027),
+        ("box1_bracket_2_to", 2026, 2026),
+        ("starter_exemption_value_cap", 2027, 2027),
+        ("starter_exemption_value_cap", 2026, 2026),
+        ("box1_bracket_1_to", 2027, 2026),
+        ("box3_allowance_per_person", 2027, 2026),
+    ],
+)
+def test_legacy_overrides_get_the_v0_2_0_price_year(
+    field: str, year: int, source_year: int
+) -> None:
+    """A scalar amount saved before price years existed keeps the basis v0.2.0 indexed it from."""
+    overrides = ScenarioOverrides(tax={"NL": {year: {field: Decimal(1000)}}})
+    pinned = pin_tax_override_source_years(overrides, legacy=True).tax["NL"][year][field]
+    assert pinned == TaxMoneyOverride(value=Decimal(1000), source_year=source_year)
