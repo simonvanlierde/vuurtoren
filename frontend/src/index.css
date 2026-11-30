@@ -86,6 +86,13 @@
     box-shadow: 0 0 0 3px var(--ring);
   }
 
+  @media (forced-colors: active) {
+    .slider:focus-visible {
+      outline: 2px solid Highlight;
+      outline-offset: 2px;
+    }
+  }
+
   /* Scrolling-shadow hint for a horizontally overflowing tab strip (the deck at 390px
    * held 726px of tabs in a 358px viewport with nothing saying more exist). Classic
    * background-attachment trick: the muted covers scroll with the content and slide off

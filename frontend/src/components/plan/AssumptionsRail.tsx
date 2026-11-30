@@ -5,7 +5,7 @@ import { ChevronDown } from "lucide-react";
  * Moving an assumption and watching the beam move is the product's core loop, so the
  * sliders sit beside the chart they drive rather than a fold below it.
  */
-import { useEffect, useId, useState } from "react";
+import { createContext, useContext, useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useT } from "../../lib/i18n";
@@ -15,22 +15,22 @@ import type { usePlanState } from "../../lib/usePlanState";
 import { CheckboxField, Field } from "../editor/fields";
 import { ShareButton } from "./ShareButton";
 
+const SliderReleaseContext = createContext<(() => void) | null>(null);
+
 function Assumption({
   label,
   value,
   min,
   max,
   onChange,
-  onRelease,
 }: {
   label: string;
   value: number;
   min: number;
   max: number;
   onChange: (v: number) => void;
-  /** A drag or key run ended on a different value than it began on. */
-  onRelease: () => void;
 }) {
+  const onRelease = useContext(SliderReleaseContext);
   const id = useId();
   const [text, setText] = useState(() => percentInputText(value));
   // Reformat only when the value has moved somewhere the typed text does not already
@@ -49,7 +49,7 @@ function Assumption({
   // shows the whole distance travelled rather than the last arrow press.
   const [before, setBefore] = useState<number | null>(null);
   const release = () => {
-    if (before !== null && before !== value) onRelease();
+    if (before !== null && before !== value) onRelease?.();
     setBefore(null);
   };
 
@@ -111,7 +111,7 @@ export function AssumptionsRail({ plan }: { plan: ReturnType<typeof usePlanState
   const wide = useMediaQuery(FROM_LG);
   const [more, setMore] = useState(plan.realTerms || plan.minEndNetWorth !== "");
 
-  return (
+  const rail = (
     <details
       open={wide || undefined}
       className="sticky top-0 z-20 order-first bg-paper px-4 lg:top-6 lg:order-last lg:w-72 lg:shrink-0 lg:pr-8 lg:pl-0 dark:bg-night-sea"
@@ -145,7 +145,6 @@ export function AssumptionsRail({ plan }: { plan: ReturnType<typeof usePlanState
           min={0}
           max={0.06}
           onChange={plan.setInflation}
-          onRelease={plan.markReleased}
         />
         <Assumption
           label={t("plan.assumptions.swr")}
@@ -153,7 +152,6 @@ export function AssumptionsRail({ plan }: { plan: ReturnType<typeof usePlanState
           min={0.02}
           max={0.08}
           onChange={plan.setSwr}
-          onRelease={plan.markReleased}
         />
         <Assumption
           label={t("plan.assumptions.houseAppreciation")}
@@ -161,7 +159,6 @@ export function AssumptionsRail({ plan }: { plan: ReturnType<typeof usePlanState
           min={0}
           max={0.06}
           onChange={plan.setHouseAppreciation}
-          onRelease={plan.markReleased}
         />
         {!plan.assumptionsAreDefault && (
           <Button type="button" onClick={plan.resetAssumptions} variant="outline">
@@ -198,4 +195,5 @@ export function AssumptionsRail({ plan }: { plan: ReturnType<typeof usePlanState
       </section>
     </details>
   );
+  return <SliderReleaseContext value={plan.markReleased}>{rail}</SliderReleaseContext>;
 }

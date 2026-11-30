@@ -96,3 +96,14 @@ test.describe("Accessibility (axe) — Dutch", () => {
     await expectNoViolations(page);
   });
 });
+
+test("the inflation slider shows keyboard focus in forced colors", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.goto("/#plan");
+  const slider = page.getByRole("slider", { name: "Inflation" });
+  await slider.focus();
+  await slider.press("ArrowRight");
+  await expect(slider).toBeFocused();
+  await expect(slider).toHaveCSS("outline-style", "solid");
+  await expect(slider).toHaveCSS("outline-width", "2px");
+});

@@ -137,8 +137,6 @@ export function usePlanState() {
     setInflation,
     setSwr,
     setHouseAppreciation,
-    releases,
-    markReleased: () => setReleases((n) => n + 1),
     assumptionsAreDefault,
     resetAssumptions,
     realTerms,
@@ -162,5 +160,7 @@ export function usePlanState() {
     setPreviewOverrides,
     milestoneEditor,
     setMilestoneEditor,
+    releases,
+    markReleased: () => setReleases((n) => n + 1),
   };
 }
