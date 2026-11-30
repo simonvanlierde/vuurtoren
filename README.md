@@ -27,8 +27,9 @@ See [tax coverage and assumptions](docs/tax-coverage.md).
 Your plan lives in a SQLite file on your machine. There is no account, no cloud and no
 subscription. The same Python engine also compiles to WebAssembly, so there is a
 zero-install browser build that runs entirely client-side: your household numbers never
-leave the page. Its only outside request is the Pyodide Python runtime, downloaded once
-from cdn.jsdelivr.net; the engine and its dependencies come from the site itself. You keep
+leave the page. Its only outside requests are Python's compiled packages (numpy, pydantic, pyyaml),
+downloaded once from cdn.jsdelivr.net and checked against pinned hashes; the Python runtime,
+the engine and its other dependencies come from the site itself. You keep
 your work by exporting a JSON file and importing it back. Live price refresh is the one
 thing it can't do without a server.
 

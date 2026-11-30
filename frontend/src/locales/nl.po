@@ -1808,7 +1808,7 @@ msgid "demo.gate.lede"
 msgstr "Een FIRE-planner voor Nederlandse huishoudens: hij rekent je vermogen en belastingen maand voor maand door, tot de datum waarop je kunt stoppen met werken."
 
 msgid "demo.gate.body"
-msgstr "Dit draait de hele planner in je browser, en je gegevens verlaten die nooit. De eerste start downloadt ongeveer 20 MB, waarvan de helft de Pyodide-Python-runtime van cdn.jsdelivr.net (een paar seconden op wifi, tot een minuut of twee op mobiel), en de browser bewaart die in de cache. Al het andere komt van deze site. Open je Netwerk-tab en kijk: dat zijn de enige verzoeken, en geen ervan bevat je cijfers."
+msgstr "Dit draait de hele planner in je browser, en je gegevens verlaten die nooit. De eerste start downloadt ongeveer 20 MB, waaronder de gecompileerde Python-pakketten van cdn.jsdelivr.net (een paar seconden op wifi, tot een minuut of twee op mobiel), en de browser bewaart die in de cache. Al het andere komt van deze site. Open je Netwerk-tab en kijk: dat zijn de enige verzoeken, en geen ervan bevat je cijfers."
 
 msgid "demo.gate.start"
 msgstr "Start de demo"
@@ -1826,7 +1826,7 @@ msgid "demo.gate.loading.seed"
 msgstr "Voorbeeldhuishouden voorbereiden…"
 
 msgid "demo.gate.error"
-msgstr "De demo kon niet starten. De Python-runtime komt van cdn.jsdelivr.net: controleer je verbinding en probeer het opnieuw."
+msgstr "De demo kon niet starten. De gecompileerde Python-pakketten komen van cdn.jsdelivr.net: controleer je verbinding en probeer het opnieuw."
 
 msgid "demo.gate.retry"
 msgstr "Opnieuw proberen"
@@ -1841,7 +1841,7 @@ msgid "demo.banner.reload"
 msgstr "Herladen gooit je wijzigingen weg, dus exporteer ze eerst via Instellingen."
 
 msgid "demo.banner"
-msgstr "Je gegevens verlaten deze browser nooit: de Netwerk-tab toont alleen deze site en de runtime van cdn.jsdelivr.net."
+msgstr "Je gegevens verlaten deze browser nooit: de Netwerk-tab toont alleen deze site en de gecompileerde Python-pakketten van cdn.jsdelivr.net."
 
 msgid "demo.banner.dismiss"
 msgstr "Sluiten"

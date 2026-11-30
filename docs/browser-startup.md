@@ -2,8 +2,13 @@
 
 The browser build runs the real FastAPI app in a Pyodide worker. The worker reads the
 site's manifest and lockfile, then preloads their packages while Python starts.
-The lockfile preserves the staged wheels' versions and SHA-256 hashes. Native packages
-come from the installed Pyodide release on jsDelivr; pure Python wheels come from the site.
+The site serves the Pyodide runtime and pure Python wheels. The worker downloads native
+wheels from the pinned Pyodide release on jsDelivr and checks their SHA-256 hashes against
+the site's lockfile.
+
+The page's Content Security Policy pins its CDN allowlist to that release. The module
+worker gets its policy from its own HTTP response. The boot test checks which URLs the
+worker requests, and the wheel hashes verify the files it receives.
 
 ## Record the boot stages
 
@@ -39,7 +44,7 @@ come from the installed Pyodide release on jsDelivr; pure Python wheels come fro
    also needs those requests and its React chunks, so record that separately.
 4. Reload and repeat the console setup for each warm run. Keep the browser context and
    cache. A fresh context measures the first visit instead. Check that network requests
-   reach only the site and `cdn.jsdelivr.net`.
+   reach only the site and the wheel path on `cdn.jsdelivr.net`.
 
 Compare builds in alternating order within one browser context. Discard the first pair
 when reporting warm starts. Run the privacy and wheel-integrity tests after changing boot:

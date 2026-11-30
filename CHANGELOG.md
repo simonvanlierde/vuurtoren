@@ -36,6 +36,9 @@ All notable changes to vuurtoren are listed here. The format follows
 
 ### Fixed
 
+- `just mutation-diff` no longer fails a pull request that changes only functions mutmut makes
+  no mutants for (a decorated function, a `pass` body): it printed their patterns, and
+  `mutmut run` stopped with "Filtered for specific mutants, but nothing matches".
 - Saved scenario tax amounts retain their original price year when default figures
   change. The scenarios API returns such an amount as `{value, source_year}` rather
   than a bare number. Exports with those amounts use version 2, which v0.2.0 cannot
