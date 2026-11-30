@@ -98,43 +98,43 @@ def _call(method: str, path: str, **kwargs: Any) -> Any:  # noqa: ANN401 -- JSON
     return resp.json()
 
 
-@mcp.tool()
+@mcp.tool(annotations=_READ_ONLY)
 def get_households() -> list[dict[str, Any]]:
     """The household: name, tax country, fiscal partners, life expectancy."""
     return _call("GET", "/api/households")
 
 
-@mcp.tool()
+@mcp.tool(annotations=_READ_ONLY)
 def get_people() -> list[dict[str, Any]]:
     """The people in the household, with birth dates and retirement settings."""
     return _call("GET", "/api/people")
 
 
-@mcp.tool()
+@mcp.tool(annotations=_READ_ONLY)
 def get_accounts() -> list[dict[str, Any]]:
     """Accounts with kind, tax treatment, value and assumed return."""
     return _call("GET", "/api/accounts")
 
 
-@mcp.tool()
+@mcp.tool(annotations=_READ_ONLY)
 def get_cash_flows() -> list[dict[str, Any]]:
     """Income and expense flows."""
     return _call("GET", "/api/cash-flows")
 
 
-@mcp.tool()
+@mcp.tool(annotations=_READ_ONLY)
 def get_milestones() -> list[dict[str, Any]]:
     """Dated life events (retire, buy a house, gifts, extra repayments)."""
     return _call("GET", "/api/milestones")
 
 
-@mcp.tool()
+@mcp.tool(annotations=_READ_ONLY)
 def get_scenarios() -> list[dict[str, Any]]:
     """Saved scenarios and their overrides; pass an id to `project`."""
     return _call("GET", "/api/scenarios")
 
 
-@mcp.tool()
+@mcp.tool(annotations=_READ_ONLY)
 def get_tax_config(year: int, country: str | None = None) -> dict[str, Any]:
     """The resolved tax figures for a year, each with its source and verification date.
 
@@ -146,7 +146,7 @@ def get_tax_config(year: int, country: str | None = None) -> dict[str, Any]:
     return _call("GET", "/api/tax-config", params=params)
 
 
-@mcp.tool()
+@mcp.tool(annotations=_READ_ONLY)
 def project(
     start: str | None = None,
     inflation: float | None = None,
@@ -230,7 +230,8 @@ def compare_scenarios(
     """Compare a saved scenario with the base plan or another saved scenario.
 
     Use get_scenarios to find IDs. Omit baseline_scenario_id for the base plan.
-    Both runs use the same start (default: first of this month) and assumptions.
+    Both runs use the same start (default: first of this month) and assumptions;
+    a saved scenario's own assumption overrides win over them.
     Annual rates are fractions (0.03 is 3%).
     A positive FI delta means the scenario reaches FI later.
     The delta is null if either run never reaches FI.

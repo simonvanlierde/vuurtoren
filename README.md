@@ -64,7 +64,8 @@ uv run python -m vuurtoren.seed
 A read-only [MCP](https://modelcontextprotocol.io/) server lets your assistant ask questions
 about your plan. It runs over stdio on the machine with the app's SQLite file
 (`VUURTOREN_DB`, default `data/vuurtoren.db`). Open the app before connecting and again after
-an update so it can create or migrate the database. MCP tools leave the plan as saved.
+an update so it can create or migrate the database. MCP tools leave the plan as saved,
+though opening the file does switch it to WAL mode.
 
 A hosted assistant can send tool results to its model provider, including names, birth dates
 and balances if it calls the household data tools.
