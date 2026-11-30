@@ -1,20 +1,26 @@
 import { expect, test } from "@playwright/test";
 
-// The gate names exactly what the boot fetches: the Pyodide runtime from jsDelivr.
-// Everything else, the engine's wheels included, is served by the site itself.
+// The gate names exactly what the boot fetches: the compiled wheels of this Pyodide release
+// from jsDelivr, each checked against the site lockfile's sha256. Everything else, the
+// runtime and the engine's wheels included, is served by the site itself.
 test("the boot fetches only from this site and cdn.jsdelivr.net", async ({ page, baseURL }) => {
   test.setTimeout(180_000);
   const hosts = new Set<string>();
+  const cdnUrls: string[] = [];
   // BrowserContext includes package downloads made by the worker.
   page.context().on("request", (r) => {
     const url = new URL(r.url());
     if (url.protocol.startsWith("http")) hosts.add(url.host);
+    if (url.host === "cdn.jsdelivr.net") cdnUrls.push(url.pathname);
   });
   await page.goto("/");
   await page.getByRole("button", { name: /start the demo/i }).click();
   await expect(page.getByText(/\d+ tax figures with source/i).first()).toBeVisible({
     timeout: 150_000,
   });
+  const { version } = (await import("pyodide/package.json", { with: { type: "json" } })).default;
+  expect(cdnUrls.length).toBeGreaterThan(0);
+  for (const p of cdnUrls) expect(p).toMatch(new RegExp(`^/pyodide/v${version}/full/[^/]+\\.whl$`));
   expect([...hosts].sort()).toEqual([new URL(baseURL ?? "").host, "cdn.jsdelivr.net"].sort());
 });
 

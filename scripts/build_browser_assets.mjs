@@ -1,6 +1,7 @@
 // Build the vuurtoren wheel and stage the browser build's runtime assets: that wheel, the
 // example household, and the pure-Python wheels the worker installs that this Pyodide
-// release does not bundle, so the boot fetches nothing but the runtime from jsDelivr.
+// release does not bundle, and the runtime itself (loader, wasm, stdlib), so the boot
+// fetches only the compiled wheels from jsDelivr, each checked against the lockfile's sha256.
 //   node scripts/build_browser_assets.mjs
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -69,6 +70,9 @@ for (const [name, version] of Object.entries(pins.pypi)) {
 // A site lockfile lets the loader fetch wheels during bootstrap without resolving
 // dependencies at runtime. Bundled native wheels keep the release's CDN URLs.
 const pyodideDir = join(REPO, "frontend/node_modules/pyodide");
+for (const f of ["pyodide.asm.mjs", "pyodide.asm.wasm", "python_stdlib.zip"]) {
+  copyFileSync(join(pyodideDir, f), join(OUT, f));
+}
 const pyodideVersion = JSON.parse(readFileSync(join(pyodideDir, "package.json"))).version;
 const lockfile = JSON.parse(readFileSync(join(pyodideDir, "pyodide-lock.json")));
 for (const pkg of Object.values(lockfile.packages)) {

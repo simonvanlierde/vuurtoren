@@ -25,9 +25,19 @@ const ogCardVersion: Plugin = {
   transformIndexHtml: (html: string) => html.replace('/og.png"', `/og.png?v=${ogVersion}"`),
 };
 
+// The CSP in index.html allows the compiled wheels only from this release's CDN path; the
+// version comes from the installed package, the same source the build script stages from.
+const pyodideVersion = JSON.parse(
+  readFileSync("node_modules/pyodide/package.json", "utf8"),
+).version;
+const pyodideCsp: Plugin = {
+  name: "pyodide-csp-version",
+  transformIndexHtml: (html: string) => html.replaceAll("__PYODIDE_VERSION__", pyodideVersion),
+};
+
 export default defineConfig({
   base,
-  plugins: [react(), tailwindcss(), ogCardVersion],
+  plugins: [react(), tailwindcss(), ogCardVersion, pyodideCsp],
   resolve: {
     alias: { "@": path.resolve(import.meta.dirname, "./src") },
   },
