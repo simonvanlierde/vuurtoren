@@ -1784,7 +1784,7 @@ msgid "demo.gate.lede"
 msgstr "A FIRE planner for Dutch households: it projects your net worth and taxes month by month, to the date you can stop working."
 
 msgid "demo.gate.body"
-msgstr "This runs the whole planner in your browser, and your data never leaves it. The first start downloads about 20 MB, half of it the Pyodide Python runtime from cdn.jsdelivr.net (a few seconds on wifi, up to a minute or two on mobile data), and the browser caches it. Everything else comes from this site. Open your Network tab and check: those are the only requests, and none of them carries your numbers."
+msgstr "This runs the whole planner in your browser, and your data never leaves it. The first start downloads about 20 MB, including the compiled Python packages from cdn.jsdelivr.net (a few seconds on wifi, up to a minute or two on mobile data), and the browser caches it. Everything else comes from this site. Open your Network tab and check: those are the only requests, and none of them carries your numbers."
 
 msgid "demo.gate.start"
 msgstr "Start the demo"
@@ -1802,7 +1802,7 @@ msgid "demo.gate.loading.seed"
 msgstr "Preparing the example household…"
 
 msgid "demo.gate.error"
-msgstr "Could not start the demo. The Python runtime downloads from cdn.jsdelivr.net, so check your connection, then try again."
+msgstr "Could not start the demo. The compiled Python packages download from cdn.jsdelivr.net, so check your connection, then try again."
 
 msgid "demo.gate.retry"
 msgstr "Try again"
@@ -1817,7 +1817,7 @@ msgid "demo.banner.reload"
 msgstr "A reload discards your edits, so export them from Settings first."
 
 msgid "demo.banner"
-msgstr "Your data never leaves this browser: the Network tab shows only this site and the runtime from cdn.jsdelivr.net."
+msgstr "Your data never leaves this browser: the Network tab shows only this site and the compiled Python packages from cdn.jsdelivr.net."
 
 msgid "demo.banner.dismiss"
 msgstr "Dismiss"
