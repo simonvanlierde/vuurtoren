@@ -22,6 +22,9 @@ export interface DataColumn<T> {
   title?: boolean;
   /** Card only: full width with no label, below the pairs — the row's actions. */
   full?: boolean;
+  /** Table only: space before a left-aligned column that follows a right-aligned one, so
+   * the two do not read as one run of text. */
+  gapBefore?: boolean;
   /** Header text is for screen readers only (an actions column). */
   headerHidden?: boolean;
 }
@@ -59,7 +62,7 @@ export function DataTable<T>({
                 <th
                   key={column.header}
                   scope="col"
-                  className={`py-1 font-medium ${column.numeric ? "text-right" : ""}`}
+                  className={`py-1 font-medium ${column.numeric ? "text-right" : ""} ${column.gapBefore ? "pl-6" : ""}`}
                 >
                   {column.headerHidden ? (
                     <span className="sr-only">{column.header}</span>
@@ -76,7 +79,7 @@ export function DataTable<T>({
                 {columns.map((column) => (
                   <td
                     key={column.header}
-                    className={`py-1 ${column.numeric ? "text-right tabular-nums" : ""}`}
+                    className={`py-1 ${column.numeric ? "text-right tabular-nums" : ""} ${column.gapBefore ? "pl-6" : ""}`}
                   >
                     {column.cell(row)}
                   </td>

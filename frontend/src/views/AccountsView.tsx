@@ -349,10 +349,18 @@ export function AccountsView() {
                   cell: (account) => formatShare(account.cents, total),
                 },
                 {
+                  // A date or a label, not a quantity: left-aligned, with the figures
+                  // still tabular.
                   header: t("today.table.updated"),
-                  numeric: true,
-                  cell: (account) =>
-                    latestByAccount.get(account.id)?.date ?? t("today.manualEntry"),
+                  gapBefore: true,
+                  cell: (account) => {
+                    const date = latestByAccount.get(account.id)?.date;
+                    return date ? (
+                      <span className="tabular-nums">{date}</span>
+                    ) : (
+                      t("today.manualEntry")
+                    );
+                  },
                 },
                 {
                   header: t("today.actions"),
@@ -363,13 +371,13 @@ export function AccountsView() {
                     const row = accountsById.get(account.id);
                     if (!row) return null;
                     return (
-                      // -my-2 keeps the 44px touch height from stretching the desktop row.
-                      <div className="-my-2 flex gap-1 sm:justify-end">
+                      <div className="flex gap-2 py-1 sm:justify-end">
                         <Button
                           type="button"
                           onClick={() => setEditing({ account: row })}
                           aria-label={`${t("today.edit")}: ${account.name}`}
-                          variant="link"
+                          variant="outline"
+                          className="px-3"
                         >
                           {t("today.edit")}
                         </Button>
@@ -377,7 +385,8 @@ export function AccountsView() {
                           type="button"
                           onClick={() => setPricing(row)}
                           aria-label={`${t("today.recordPrice")}: ${account.name}`}
-                          variant="link"
+                          variant="outline"
+                          className="px-3"
                         >
                           {t("today.recordPrice")}
                         </Button>
