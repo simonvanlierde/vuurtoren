@@ -13,7 +13,7 @@ flowchart LR
 ```
 
 The server stores SQLite on disk. The browser worker stores it in memory; export JSON keeps a plan between visits.
-Only the server refreshes live prices. The browser downloads its Python runtime from jsDelivr and its other assets from the site.
+Only the server refreshes live prices. The browser downloads Python's compiled packages from jsDelivr and everything else, the Python runtime included, from the site.
 The browser client queues requests because the worker runs Python on one thread.
 
 `domain.py` holds the engine input and has no storage dependencies.
