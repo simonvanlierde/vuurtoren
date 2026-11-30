@@ -17,8 +17,8 @@ const wrap = (node: React.ReactNode) => renderToStaticMarkup(<I18nProvider>{node
 describe("SpendingCuts", () => {
   it("states the share of runs that cut and for how long", () => {
     const html = wrap(<SpendingCuts cuts={{ share_of_runs: 0.3, median_months: 13.5 }} />);
-    expect(html).toContain(`In ${formatPercent(0.3)} of runs you cut spending at least once`);
-    expect(html).toContain("median of 14 months");
+    expect(html).toContain(`<strong>${formatPercent(0.3)}</strong> of runs cut spending`);
+    expect(html).toContain("a median of <strong>14 months</strong> each");
   });
 
   it("says so when no run cut", () => {
@@ -34,7 +34,7 @@ describe("AssumptionsRail guardrail", () => {
       swr: 0.04,
       houseAppreciation: 0.02,
       guardrail,
-      guardrailThreshold: 0.8,
+      guardrailBand: 0.2,
       guardrailCut: 0.1,
       assumptionsAreDefault: !guardrail,
       realTerms: false,
@@ -47,7 +47,7 @@ describe("AssumptionsRail guardrail", () => {
     expect(off).not.toContain("Cut spending by");
 
     const on = wrap(<AssumptionsRail plan={plan(true)} />);
-    expect(on).toContain("Cut below (share of plan)");
+    expect(on).toContain("Cut when the withdrawal rate rises by");
     expect(on).toContain("Cut spending by");
   });
 });

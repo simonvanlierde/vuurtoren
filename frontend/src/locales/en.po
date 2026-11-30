@@ -371,10 +371,10 @@ msgid "plan.assumptions.guardrail"
 msgstr "Spending guardrail"
 
 msgid "plan.assumptions.guardrailHint"
-msgstr "Cut every expense while your investments sit below a share of where the plan expects them at fixed returns. Spending is restored once they catch up."
+msgstr "From the month your investments start paying for spending, cut every expense while the withdrawal rate is more than this share above where it started. Spending is restored once the rate is back."
 
-msgid "plan.assumptions.guardrailThreshold"
-msgstr "Cut below (share of plan)"
+msgid "plan.assumptions.guardrailBand"
+msgstr "Cut when the withdrawal rate rises by"
 
 msgid "plan.assumptions.guardrailCut"
 msgstr "Cut spending by"
@@ -911,7 +911,10 @@ msgid "plan.onzekerheid.guardrail.heading"
 msgstr "Spending guardrail"
 
 msgid "plan.onzekerheid.guardrail.sentence"
-msgstr "In '{'share'}' of runs you cut spending at least once. Those runs spend a median of '{'months'}' months cut."
+msgstr "'{'share'}' of runs cut spending, for a median of '{'months'}' each."
+
+msgid "plan.onzekerheid.guardrail.months"
+msgstr "'{'n'}' months"
 
 msgid "plan.onzekerheid.guardrail.never"
 msgstr "No run cut spending."

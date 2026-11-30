@@ -159,11 +159,11 @@ export function AssumptionsRail({ plan }: { plan: ReturnType<typeof usePlanState
         {plan.guardrail && (
           <>
             <Assumption
-              label={t("plan.assumptions.guardrailThreshold")}
-              value={plan.guardrailThreshold}
-              min={0.5}
+              label={t("plan.assumptions.guardrailBand")}
+              value={plan.guardrailBand}
+              min={0}
               max={1}
-              onChange={plan.setGuardrailThreshold}
+              onChange={plan.setGuardrailBand}
             />
             <Assumption
               label={t("plan.assumptions.guardrailCut")}

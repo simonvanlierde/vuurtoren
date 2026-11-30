@@ -371,10 +371,10 @@ msgid "plan.assumptions.guardrail"
 msgstr "Uitgavenvangrail"
 
 msgid "plan.assumptions.guardrailHint"
-msgstr "Verlaag alle uitgaven zolang je beleggingen onder een deel staan van waar het plan ze bij vaste rendementen verwacht. Zodra ze dat weer inhalen, geef je weer het volle bedrag uit."
+msgstr "Vanaf de maand dat je beleggingen je uitgaven betalen, verlaag je alle uitgaven zolang het opnamepercentage meer dan dit deel boven het beginpercentage ligt. Is het percentage terug, dan geef je weer het volle bedrag uit."
 
-msgid "plan.assumptions.guardrailThreshold"
-msgstr "Verlaag onder (deel van het plan)"
+msgid "plan.assumptions.guardrailBand"
+msgstr "Verlaag als het opnamepercentage stijgt met"
 
 msgid "plan.assumptions.guardrailCut"
 msgstr "Verlaag uitgaven met"
@@ -911,7 +911,10 @@ msgid "plan.onzekerheid.guardrail.heading"
 msgstr "Uitgavenvangrail"
 
 msgid "plan.onzekerheid.guardrail.sentence"
-msgstr "In '{'share'}' van de runs verlaag je je uitgaven minstens één keer. Die runs zitten mediaan '{'months'}' maanden op het lagere bedrag."
+msgstr "'{'share'}' van de runs verlaagt de uitgaven, mediaan '{'months'}' per run."
+
+msgid "plan.onzekerheid.guardrail.months"
+msgstr "'{'n'}' maanden"
 
 msgid "plan.onzekerheid.guardrail.never"
 msgstr "Geen enkele run verlaagde de uitgaven."

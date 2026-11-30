@@ -14,10 +14,11 @@ All notable changes to vuurtoren are listed here. The format follows
 - Contributors can build experimental tax kernels for native Python and Pyodide,
   and compare them with Python. The app still uses the Python engine; see the
   [compiled-core development guide](CONTRIBUTING.md#compiled-core-under-development).
-- A spending guardrail in the Plan's assumptions cuts every expense by a set share
-  while your investments sit below a share of where the plan expects them at fixed
-  returns, and restores spending once they catch up. Uncertainty then reports how many
-  runs cut at least once and for how many months. It is off by default.
+- A spending guardrail in the Plan's assumptions (Guyton-Klinger's capital-preservation
+  rule). From the month your investments start paying for spending, it cuts every
+  expense by a set share while the withdrawal rate is more than a set band above where
+  it started, and restores spending once the rate is back. Uncertainty then reports
+  how many runs cut and for how many months. It is off by default.
 
 ### Changed
 

@@ -17,7 +17,7 @@ import { useDebouncedValue } from "./useDebouncedValue";
 const DEFAULT_INFLATION = 0.02;
 const DEFAULT_SWR = 0.04;
 const DEFAULT_HOUSE_APPRECIATION = 0.02;
-const DEFAULT_GUARDRAIL_THRESHOLD = 0.8;
+const DEFAULT_GUARDRAIL_BAND = 0.2;
 const DEFAULT_GUARDRAIL_CUT = 0.1;
 
 export function usePlanState() {
@@ -38,7 +38,7 @@ export function usePlanState() {
   // The spending guardrail (`Assumptions.spending_rule` in `engine.py`). Off by default,
   // and an off guardrail sends nothing, so the request is the one it was before.
   const [guardrail, setGuardrail] = useState(false);
-  const [guardrailThreshold, setGuardrailThreshold] = useState(DEFAULT_GUARDRAIL_THRESHOLD);
+  const [guardrailBand, setGuardrailBand] = useState(DEFAULT_GUARDRAIL_BAND);
   const [guardrailCut, setGuardrailCut] = useState(DEFAULT_GUARDRAIL_CUT);
   // NOTE: no "return" slider here — per-account `return_assumption` overrides are a
   // deferred group; only the assumptions that are global to the plan
@@ -68,7 +68,7 @@ export function usePlanState() {
     setSwr(DEFAULT_SWR);
     setHouseAppreciation(DEFAULT_HOUSE_APPRECIATION);
     setGuardrail(false);
-    setGuardrailThreshold(DEFAULT_GUARDRAIL_THRESHOLD);
+    setGuardrailBand(DEFAULT_GUARDRAIL_BAND);
     setGuardrailCut(DEFAULT_GUARDRAIL_CUT);
   }
 
@@ -83,7 +83,7 @@ export function usePlanState() {
         house_appreciation: houseAppreciation,
         ...(guardrail && {
           spending_rule: "guardrail",
-          guardrail_threshold: guardrailThreshold,
+          guardrail_band: guardrailBand,
           guardrail_cut: guardrailCut,
         }),
       },
@@ -103,7 +103,7 @@ export function usePlanState() {
     swr,
     houseAppreciation,
     guardrail,
-    guardrailThreshold,
+    guardrailBand,
     guardrailCut,
     overrides,
     hasEdits,
@@ -169,8 +169,8 @@ export function usePlanState() {
     setHouseAppreciation,
     guardrail,
     setGuardrail,
-    guardrailThreshold,
-    setGuardrailThreshold,
+    guardrailBand,
+    setGuardrailBand,
     guardrailCut,
     setGuardrailCut,
     assumptionsAreDefault,
