@@ -7,11 +7,28 @@ years ahead, so the projection treats it as an assumption rather than a constant
 from calendar import monthrange
 from datetime import date
 
-# The statutory cohorts cover the projection years from 2025 through 2032.
-# https://www.svb.nl/nl/aow/aow-leeftijd/uw-aow-leeftijd
-# https://www.rijksoverheid.nl/actueel/nieuws/2026/11/13/aow-leeftijd-stijgt-niet-in-2032
-# Verified 2026-11-28.
-_FIRST_COHORT_AGED_67_AND_3_MONTHS = date(1961, 1, 1)
+# The statutory cohorts, as (first birth date, AOW age in months); born before the first
+# row, 65 years. Each row is everyone reaching AOW age in one year, 2013 through 2032.
+# From 1956-06-01: https://www.svb.nl/nl/aow/aow-leeftijd/uw-aow-leeftijd and
+# https://www.rijksoverheid.nl/actueel/nieuws/2026/11/13/aow-leeftijd-stijgt-niet-in-2032,
+# verified 2026-11-28. Before that, the Belastingdienst's table, now offline, read from
+# the Internet Archive on 2026-11-30 (the 2018-03-11 capture for births before 1953, the
+# 2020-02-28 capture, after the 2019 slowdown, for 1953 to 1956):
+# https://web.archive.org/web/20200228222047/https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/prive/werk_en_inkomen/pensioen_en_andere_uitkeringen/wanneer_bereikt_u_de_aow_leeftijd/wanneer_bereikt_u_de_aow_leeftijd
+_AGE_BEFORE_THE_COHORTS = 780
+_COHORTS = (
+    (date(1948, 1, 1), 781),
+    (date(1948, 12, 1), 782),
+    (date(1949, 11, 1), 783),
+    (date(1950, 10, 1), 786),
+    (date(1951, 7, 1), 789),
+    (date(1952, 4, 1), 792),
+    (date(1953, 1, 1), 796),
+    (date(1955, 9, 1), 799),
+    (date(1956, 6, 1), 802),
+    (date(1957, 3, 1), 804),
+    (date(1961, 1, 1), 807),
+)
 _FIRST_UNSCHEDULED_COHORT = date(1965, 10, 1)
 _LAST_SCHEDULED_YEAR = 2032
 _LAST_SCHEDULED_AGE = 807
@@ -35,10 +52,11 @@ def aow_age_months(birth_date: date, *, growth_months_per_decade: int = 3) -> in
     if growth_months_per_decade < 0:
         msg = f"growth_months_per_decade must be non-negative, got {growth_months_per_decade}"
         raise ValueError(msg)
-    if birth_date < _FIRST_COHORT_AGED_67_AND_3_MONTHS:
-        return 804
     if birth_date < _FIRST_UNSCHEDULED_COHORT:
-        return _LAST_SCHEDULED_AGE
+        return max(
+            (months for first, months in _COHORTS if birth_date >= first),
+            default=_AGE_BEFORE_THE_COHORTS,
+        )
 
     # Future growth depends on the year the person reaches the estimated age.
     age = _LAST_SCHEDULED_AGE

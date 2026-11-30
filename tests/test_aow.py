@@ -88,53 +88,48 @@ def test_the_extrapolation_counts_whole_decades_past_the_schedule() -> None:
     assert aow_date(date(1975, 1, 1)) == date(2042, 7, 1)
 
 
-def test_a_birth_year_before_the_schedule_takes_its_first_age() -> None:
-    """Someone already past AOW age before 2025 gets the schedule's first entry, not an error."""
-    assert aow_age_months(date(1950, 1, 1)) == 804
-
-
-# Outside reference: the SVB's table "Geboortedata en vastgestelde AOW-leeftijden" (born
-# before 1 October 1965, set in law) and "Geboortedata en verwachte AOW-leeftijd" (born
-# 1 October 1965 to 31 December 2000, CBS life-expectancy estimate), read from
+# Outside reference: the AOW ages set in law, by birth date. From 1956-06-01 the SVB's table
+# "Geboortedata en vastgestelde AOW-leeftijden", read from
 # https://www.svb.nl/nl/aow/aow-leeftijd/uw-aow-leeftijd on 2026-11-30 (page: "Laatste
-# check: 1 oktober 2026"). Rows used, as (birth from, to, age):
-#   1956-06-01..1957-02-28  66y10m   1957-03-01..1960-12-31  67y
-#   1961-01-01..1965-09-30  67y3m    1965-10-01..1966-09-30  67y3m
-#   1966-10-01..1970-06-30  67y6m    1989-01-01..1991-09-30  69y3m
-#   1999-04-01..2000-12-31  70y
-_BELOW_THE_TABLE = (
-    "The engine returns 67y0m for everyone born before 1961-01-01; the SVB table has 66y10m "
-    "for 1956-06-01..1957-02-28. Only people aged 69 or more in 2026 are affected."
-)
-_BEYOND_THE_SCHEDULE = (
-    "The SVB's expected age for cohorts born on or after 1966-10-01 follows the CBS "
-    "life-expectancy estimate to 2070; the engine instead adds the plan's "
-    "`growth_months_per_decade` (default 3) to 67y3m. A different assumption, not a bug: "
-    "the SVB marks these ages as expected, not set."
-)
-
-
-def _row(birth: date, svb_months: int, xfail: str | None = None) -> object:
-    marks = [pytest.mark.xfail(reason=xfail, strict=True)] if xfail else []
-    return pytest.param(birth, svb_months, id=birth.isoformat(), marks=marks)
-
-
+# check: 1 oktober 2026"). Before that the Belastingdienst's table "Wanneer bereikt u de
+# AOW-leeftijd?", which has since gone offline, read from the Internet Archive on
+# 2026-11-30: the 2018-03-11 capture for births before 1953 and the 2020-02-28 capture
+# (after the 2019 slowdown) for 1953 to 1956.
+# https://web.archive.org/web/20180311163329/https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/prive/werk_en_inkomen/pensioen_en_andere_uitkeringen/wanneer_bereikt_u_de_aow_leeftijd/wanneer_bereikt_u_de_aow_leeftijd
+# https://web.archive.org/web/20200228222047/https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/prive/werk_en_inkomen/pensioen_en_andere_uitkeringen/wanneer_bereikt_u_de_aow_leeftijd/wanneer_bereikt_u_de_aow_leeftijd
+# Ages the SVB lists as expected (born on or after 1966-10-01) follow a CBS forecast, not
+# the law, and are not checked here.
 @pytest.mark.parametrize(
-    ("birth", "svb_months"),
+    ("birth", "law_months"),
     [
-        _row(date(1956, 6, 1), 802, _BELOW_THE_TABLE),
-        _row(date(1957, 2, 28), 802, _BELOW_THE_TABLE),
-        _row(date(1957, 3, 1), 804),
-        _row(date(1960, 12, 31), 804),
-        _row(date(1961, 1, 1), 807),
-        _row(date(1965, 9, 30), 807),
-        _row(date(1965, 10, 1), 807),
-        _row(date(1966, 9, 30), 807),
-        _row(date(1966, 10, 1), 810, _BEYOND_THE_SCHEDULE),
-        _row(date(1990, 1, 1), 831, _BEYOND_THE_SCHEDULE),
-        _row(date(2000, 12, 31), 840, _BEYOND_THE_SCHEDULE),
+        (date(1947, 12, 31), 780),
+        (date(1948, 1, 1), 781),
+        (date(1948, 11, 30), 781),
+        (date(1948, 12, 1), 782),
+        (date(1949, 10, 31), 782),
+        (date(1949, 11, 1), 783),
+        (date(1950, 9, 30), 783),
+        (date(1950, 10, 1), 786),
+        (date(1951, 6, 30), 786),
+        (date(1951, 7, 1), 789),
+        (date(1952, 3, 31), 789),
+        (date(1952, 4, 1), 792),
+        (date(1952, 12, 31), 792),
+        (date(1953, 1, 1), 796),
+        (date(1955, 8, 31), 796),
+        (date(1955, 9, 1), 799),
+        (date(1956, 5, 31), 799),
+        (date(1956, 6, 1), 802),
+        (date(1957, 2, 28), 802),
+        (date(1957, 3, 1), 804),
+        (date(1960, 12, 31), 804),
+        (date(1961, 1, 1), 807),
+        (date(1965, 9, 30), 807),
+        (date(1965, 10, 1), 807),
+        (date(1966, 9, 30), 807),
     ],
+    ids=lambda v: v.isoformat() if isinstance(v, date) else str(v),
 )
-def test_aow_age_matches_the_svb_table(birth: date, svb_months: int) -> None:
-    """Made-up birth dates at the SVB table's row edges, against the SVB's own ages."""
-    assert aow_age_months(birth) == svb_months
+def test_aow_age_matches_the_law(birth: date, law_months: int) -> None:
+    """Made-up birth dates at each statutory cohort's edges, against the published ages."""
+    assert aow_age_months(birth) == law_months
