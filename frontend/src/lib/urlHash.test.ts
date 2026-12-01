@@ -7,6 +7,9 @@ describe("share-state hash round-trip", () => {
       inflation: 0.03,
       swr: 0.035,
       houseAppreciation: 0.02,
+      guardrail: true,
+      guardrailBand: 0,
+      guardrailCut: 0.25,
       realTerms: true,
       minEndNetWorth: "100000",
     };
@@ -21,8 +24,20 @@ describe("share-state hash round-trip", () => {
     expect(decodeShareState("#inflation=notanumber&swr=0.04")).toEqual({ swr: 0.04 });
   });
 
+  it("ignores guardrail settings when disabled or outside the slider bounds", () => {
+    expect(decodeShareState("#guardrail=0&band=0.25&cut=0.1")).toEqual({});
+    expect(decodeShareState("#guardrail=1&band=-1&cut=0.7")).toEqual({ guardrail: true });
+    expect(encodeShareState({ guardrail: false, guardrailBand: 0.25, guardrailCut: 0.1 })).toBe("");
+  });
+
   it("treats real=1 as the only truthy form and ignores anything else", () => {
     expect(decodeShareState("#real=0").realTerms).toBeUndefined();
     expect(decodeShareState("#real=1").realTerms).toBe(true);
+  });
+
+  it("decodes a link from before the guardrail with the guardrail off", () => {
+    const old = decodeShareState("#inflation=0.03&swr=0.04&real=1");
+    expect(old).toEqual({ inflation: 0.03, swr: 0.04, realTerms: true });
+    expect(old.guardrail).toBeUndefined();
   });
 });

@@ -9,6 +9,9 @@ export interface ShareState {
   inflation?: number;
   swr?: number;
   houseAppreciation?: number;
+  guardrail?: boolean;
+  guardrailBand?: number;
+  guardrailCut?: number;
   realTerms?: boolean;
   minEndNetWorth?: string;
 }
@@ -18,6 +21,11 @@ export function encodeShareState(s: ShareState): string {
   if (s.inflation != null) p.set("inflation", String(s.inflation));
   if (s.swr != null) p.set("swr", String(s.swr));
   if (s.houseAppreciation != null) p.set("house", String(s.houseAppreciation));
+  if (s.guardrail) {
+    p.set("guardrail", "1");
+    if (s.guardrailBand != null) p.set("band", String(s.guardrailBand));
+    if (s.guardrailCut != null) p.set("cut", String(s.guardrailCut));
+  }
   if (s.realTerms) p.set("real", "1");
   if (s.minEndNetWorth) p.set("floor", s.minEndNetWorth);
   return p.toString();
@@ -28,8 +36,9 @@ export function decodeShareState(hash: string): ShareState {
   const out: ShareState = {};
   // A malformed number in a hand-edited link is dropped, not applied as NaN.
   const num = (key: string): number | undefined => {
-    if (!p.has(key)) return undefined;
-    const n = Number(p.get(key));
+    const value = p.get(key);
+    if (!value?.trim()) return undefined;
+    const n = Number(value);
     return Number.isFinite(n) ? n : undefined;
   };
   const inflation = num("inflation");
@@ -38,6 +47,13 @@ export function decodeShareState(hash: string): ShareState {
   if (swr != null) out.swr = swr;
   const house = num("house");
   if (house != null) out.houseAppreciation = house;
+  if (p.get("guardrail") === "1") {
+    out.guardrail = true;
+    const band = num("band");
+    if (band != null && band >= 0 && band <= 1) out.guardrailBand = band;
+    const cut = num("cut");
+    if (cut != null && cut >= 0 && cut <= 0.5) out.guardrailCut = cut;
+  }
   if (p.get("real") === "1") out.realTerms = true;
   const floor = p.get("floor");
   if (floor && Number.isFinite(Number(floor))) out.minEndNetWorth = floor;

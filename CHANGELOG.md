@@ -14,6 +14,12 @@ All notable changes to vuurtoren are listed here. The format follows
 - Contributors can build experimental tax kernels for native Python and Pyodide,
   and compare them with Python. The app still uses the Python engine; see the
   [compiled-core development guide](CONTRIBUTING.md#compiled-core-under-development).
+- A spending guardrail in the Plan's assumptions (Guyton-Klinger's capital-preservation
+  rule). It uses cash and liquid investments to calculate the withdrawal rate. It cuts
+  expenses when the rate rises past the band or the balance runs out while income falls
+  short. A year of income covering spending ends a drawdown, so retirement after a
+  career break starts from its own rate. Uncertainty shows how many runs cut spending
+  and for how many months. The rule is off by default.
 
 ### Changed
 

@@ -124,6 +124,31 @@ class Assumptions:
     over rounding. Selling has no deadband: the target is a hard floor."""
     cash_sweep_order: SweepOrder = "pro_rata"
 
+    # --- withdrawal rule (`_spending_factor`) ---
+    spending_rule: Literal["fixed", "guardrail"] = "fixed"
+    """"fixed" spends every EXPENSE flow as planned. "guardrail" is Guyton-Klinger's
+    capital-preservation rule: it cuts them all by `guardrail_cut` in any run whose
+    withdrawal rate rises above its initial rate times `1 + guardrail_band`, and restores
+    them once the rate is back at or below the initial rate.
+
+    The rule sleeps until drawdown: the first month whose EXPENSE flows plus housing
+    (mortgage payment and VvE) exceed income, so the portfolio funds spending. Flows and
+    housing are the same in every run, so drawdown starts in the same month in all of
+    them; the rates differ. The withdrawal rate uses up to twelve months of funded
+    spending, annualised and divided by cash plus liquid investments at month-end.
+    Each run starts from its first finite positive rate with a positive balance.
+    A run also cuts when that balance is exhausted and planned expenses plus housing
+    still exceed income. Twelve months in a row of income covering spending end the
+    spell (a career break followed by work), and the next shortfall starts a new one
+    with its own starting rate; a shorter stretch of income inside drawdown changes
+    nothing.
+
+    Read at the close of the month before, so a cut applies the month after, like a
+    flow-change milestone. All EXPENSE flows, because a flow carries no discretionary
+    flag; the mortgage is never cut."""
+    guardrail_band: float = 0.2
+    guardrail_cut: float = 0.1
+
     def __post_init__(self) -> None:
         # Validated here because `ScenarioOverrides.assumptions` is `dict[str, object]`,
         # so a typo'd mode or a nonsense number arrives from the API as an ordinary
@@ -135,6 +160,9 @@ class Assumptions:
             raise ValueError(msg)
         if self.cash_sweep_order not in ("pro_rata", "safest_first", "riskiest_first"):
             msg = f"unknown cash_sweep_order {self.cash_sweep_order!r}"
+            raise ValueError(msg)
+        if self.spending_rule not in ("fixed", "guardrail"):
+            msg = f"unknown spending_rule {self.spending_rule!r}"
             raise ValueError(msg)
         if self.cash_buffer_deadband < 1.0:
             msg = f"cash_buffer_deadband must be >= 1, got {self.cash_buffer_deadband}"
@@ -239,6 +267,10 @@ class Projection:
     eligible investments ran dry too, and every figure after it describes a household
     that is genuinely insolvent rather than one the engine simply never rebalanced.
     """
+    spending_cut: np.ndarray
+    """Per run, the euros of EXPENSE flows the withdrawal rule held back each month, shape
+    (n_runs, n_records). All zero under the fixed rule. `flow_totals["expenses"]` stays
+    the planned spending, so actual spending is that minus this."""
 
     def success_probability(self, min_end_net_worth: float | None = None) -> float:
         """Fraction of runs that never ran the cash account dry.
@@ -972,8 +1004,20 @@ class _Run:
     """Per person, the year their one-time gift exemption was claimed in."""
     gift_annual_used: dict[tuple[int, int], Decimal] = field(default_factory=dict)
     """Gifts received per (person, year), summed against that year's exemption."""
+    drawdown_from: int | None = None
+    """The record index of the first month planned expenses plus housing exceed income."""
+    initial_rate: np.ndarray | None = None
+    """Each run's starting withdrawal rate. Zero until the run has a finite positive rate."""
+    covered_months: int = 0
+    """Consecutive months in drawdown that income covered spending; twelve end the spell."""
+    cutting: np.ndarray = field(init=False)
+    """Per run, whether the guardrail is cutting spending this month."""
+    spending_cut: np.ndarray = field(init=False)
+    """See `Projection.spending_cut`."""
 
     def __post_init__(self) -> None:
+        self.spending_cut = np.zeros_like(self.investment_income)
+        self.cutting = np.zeros(self.n_runs, dtype=bool)
         self.accounts_by_id = {a.id: a for a in self.plan.accounts if a.id is not None}
         self.people_by_id = {p.id: p for p in self.plan.people}
         self.derive_state_pension_dates()
@@ -1141,6 +1185,7 @@ def project(
         fire=fire,
         account_balances=run.history,
         cash_shortfall=_first_hit(run.history[run.cash_id] < 0, months),
+        spending_cut=run.spending_cut,
     )
 
 
@@ -1433,6 +1478,7 @@ def _apply_flows(run: _Run, when: date, i: int, inflation_factor: float) -> None
     Change and retire milestones from earlier months are therefore in force.
     """
     balances, cash_id = run.balances, run.cash_id
+    factor = _spending_factor(run, i)
     for flow in run.plan.cash_flows:
         if not flow_active(flow, when):
             continue
@@ -1442,13 +1488,65 @@ def _apply_flows(run: _Run, when: date, i: int, inflation_factor: float) -> None
             run.flow_totals["income"][i + 1] += amount
             run.tax_year.earn(flow.owner_person_id, amount)
         elif flow.kind is CashFlowKind.EXPENSE:
-            balances[cash_id] -= amount
+            spent = amount * factor
+            balances[cash_id] -= spent
             run.flow_totals["expenses"][i + 1] += amount
+            run.spending_cut[:, i + 1] += amount - spent
         elif flow.kind is CashFlowKind.CONTRIBUTION:
             balances[cash_id] -= amount
             run.flow_totals["contributions"][i + 1] += amount
             if flow.target_account_id is not None:
                 run.deposit(flow.target_account_id, amount)
+
+
+_SPELL_END_MONTHS = 12
+
+
+def _spending_factor(run: _Run, i: int) -> np.ndarray | float:
+    """The withdrawal rule: month `i`'s multiplier on every EXPENSE flow, per run.
+
+    Reads record indices up to `i`, the close of the month before, so a rule reacts the
+    month after. The one hook a new rule plugs into; see `Assumptions.spending_rule`.
+    """
+    a = run.plan.assumptions
+    if a.spending_rule == "fixed":
+        return 1.0
+    totals = run.flow_totals
+    planned_gap = totals["expenses"][i] + totals["housing"][i] - totals["income"][i]
+    if run.drawdown_from is None:
+        if planned_gap <= 0.0:
+            return 1.0
+        run.drawdown_from = i
+    elif planned_gap > 0.0:
+        run.covered_months = 0
+    else:
+        run.covered_months += 1
+        if run.covered_months == _SPELL_END_MONTHS:
+            # A year of income paying for everything ends the spell: the next shortfall
+            # (retirement after a career break) measures its own initial rate.
+            run.drawdown_from = None
+            run.initial_rate = None
+            run.cutting = np.zeros(run.n_runs, dtype=bool)
+            run.covered_months = 0
+            return 1.0
+    window = slice(max(run.drawdown_from, i - 11), i + 1)
+    funded = (
+        totals["expenses"][window] + totals["housing"][window] - totals["income"][window]
+    ) - run.spending_cut[:, window]
+    annual = funded.sum(axis=1) * 12.0 / (window.stop - window.start)
+    spendable = run.recorded["cash"][:, i] + run.recorded["liquid_investments"][:, i]
+    has_balance = spendable > 0.0
+    rate = np.divide(annual, spendable, out=np.zeros(run.n_runs), where=has_balance)
+    if run.initial_rate is None:
+        run.initial_rate = np.zeros(run.n_runs)
+    establish_rate = (run.initial_rate == 0.0) & (rate > 0.0) & np.isfinite(rate)
+    np.copyto(run.initial_rate, rate, where=establish_rate)
+    # Use the planned gap so a full cut cannot switch itself off while money is still needed.
+    exhausted = ~has_balance & (planned_gap > 0.0)
+    # Between the initial rate and the top of the band, a run keeps what it was doing.
+    above_band = rate > run.initial_rate * (1.0 + a.guardrail_band)
+    run.cutting = exhausted | above_band | (run.cutting & (rate > run.initial_rate))
+    return np.where(run.cutting, 1.0 - a.guardrail_cut, 1.0)
 
 
 def _fire_milestone(run: _Run, milestone: Milestone, when: date, inflation_factor: float) -> None:

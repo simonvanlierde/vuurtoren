@@ -7,6 +7,11 @@ describe("viewFromHash", () => {
     expect(viewFromHash("#")).toBe("today");
   });
 
+  it("opens shared assumptions on the plan", () => {
+    expect(viewFromHash("#inflation=0.03&swr=0.04")).toBe("plan");
+    expect(viewFromHash("#guardrail=1&band=0.25&cut=0.15")).toBe("plan");
+  });
+
   it("passes the four surfaces through", () => {
     for (const v of ["today", "plan", "flows", "settings"]) {
       expect(viewFromHash(`#${v}`)).toBe(v);

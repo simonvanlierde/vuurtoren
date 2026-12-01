@@ -370,6 +370,18 @@ msgstr "Show in today''s euros"
 msgid "plan.assumptions.realTermsHint"
 msgstr "Deflate every chart by inflation, so amounts read in start-date purchasing power."
 
+msgid "plan.assumptions.guardrail"
+msgstr "Spending guardrail"
+
+msgid "plan.assumptions.guardrailHint"
+msgstr "The guardrail uses cash and liquid investments to calculate your withdrawal rate. It cuts spending when the rate exceeds its starting rate by more than the band below and restores spending when the rate recovers. It also cuts when your balance runs out and income falls short."
+
+msgid "plan.assumptions.guardrailBand"
+msgstr "Cut when the withdrawal rate rises by"
+
+msgid "plan.assumptions.guardrailCut"
+msgstr "Cut spending by"
+
 msgid "plan.assumptions.bequestFloor"
 msgstr "Bequest floor (€)"
 
@@ -897,6 +909,18 @@ msgstr "Every start year from '{'first'}' to '{'last'}' reaches FI on this plan.
 
 msgid "plan.onzekerheid.sequential.someFail"
 msgstr "'{'count'}' of '{'total'}' start years never reach FI: '{'years'}'."
+
+msgid "plan.onzekerheid.guardrail.heading"
+msgstr "Spending guardrail"
+
+msgid "plan.onzekerheid.guardrail.sentence"
+msgstr "'{'share'}' of runs cut spending, for a median of '{'months'}' each."
+
+msgid "plan.onzekerheid.guardrail.months"
+msgstr "'{'n'}' months"
+
+msgid "plan.onzekerheid.guardrail.never"
+msgstr "No run cut spending."
 
 msgid "plan.onzekerheid.run"
 msgstr "Run"

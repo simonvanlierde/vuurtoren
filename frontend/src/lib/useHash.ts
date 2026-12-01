@@ -17,7 +17,7 @@ const LEGACY: Record<string, string> = {
 
 function resolve(hash: string): string {
   const raw = hash.replace(/^#/, "") || DEFAULT_VIEW;
-  return LEGACY[raw] ?? raw;
+  return raw.includes("=") ? "plan" : (LEGACY[raw] ?? raw);
 }
 
 /** Pure: extracted so it's testable without touching `window`. */

@@ -370,6 +370,18 @@ msgstr "In euro''s van nu"
 msgid "plan.assumptions.realTermsHint"
 msgstr "Corrigeer elke grafiek voor inflatie, zodat bedragen in koopkracht van de startdatum staan."
 
+msgid "plan.assumptions.guardrail"
+msgstr "Uitgavenvangrail"
+
+msgid "plan.assumptions.guardrailHint"
+msgstr "De uitgavenrem gebruikt spaargeld en liquide beleggingen om je opnamepercentage te berekenen. Je verlaagt je uitgaven als het percentage meer dan dit deel boven het beginpercentage stijgt. Zodra het percentage terug is op het beginniveau, geef je weer het volle bedrag uit. Je verlaagt je uitgaven ook als je saldo op is en je inkomen tekortschiet."
+
+msgid "plan.assumptions.guardrailBand"
+msgstr "Verlaag als het opnamepercentage stijgt met"
+
+msgid "plan.assumptions.guardrailCut"
+msgstr "Verlaag uitgaven met"
+
 msgid "plan.assumptions.bequestFloor"
 msgstr "Nalatenschapsdrempel (€)"
 
@@ -897,6 +909,18 @@ msgstr "Elk startjaar van '{'first'}' tot '{'last'}' bereikt FI met dit plan."
 
 msgid "plan.onzekerheid.sequential.someFail"
 msgstr "'{'count'}' van de '{'total'}' startjaren bereiken nooit FI: '{'years'}'."
+
+msgid "plan.onzekerheid.guardrail.heading"
+msgstr "Uitgavenvangrail"
+
+msgid "plan.onzekerheid.guardrail.sentence"
+msgstr "'{'share'}' van de runs verlaagt de uitgaven, mediaan '{'months'}' per run."
+
+msgid "plan.onzekerheid.guardrail.months"
+msgstr "'{'n'}' maanden"
+
+msgid "plan.onzekerheid.guardrail.never"
+msgstr "Geen enkele run verlaagde de uitgaven."
 
 msgid "plan.onzekerheid.run"
 msgstr "Uitvoeren"

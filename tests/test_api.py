@@ -632,6 +632,43 @@ def test_bequest_floor_lowers_success_probability(client: TestClient) -> None:
     assert floored["success_probability"] <= base["success_probability"]
 
 
+def test_monte_carlo_reports_how_often_the_guardrail_cut_spending(client: TestClient) -> None:
+    """The share of runs that cut and their median months cut; a bad cut is a 422."""
+    hh_id = _seed_projectable_household(client)
+    client.post(
+        "/api/accounts",
+        json={
+            "household_id": hh_id,
+            "name": "Volatile equity",
+            "kind": "equity",
+            "tax_treatment": "nl.box3_investment",
+            "manual_value": "200000.00",
+            "volatility_assumption": 0.2,
+        },
+    )
+    client.post(
+        "/api/cash-flows",
+        json={
+            "household_id": hh_id,
+            "label": "Living",
+            "amount_monthly": "1500",
+            "kind": "expense",
+        },
+    )
+    req = {"start": "2026-01-01", "n_runs": 64, "seed": 42}
+    fixed = client.post("/api/project", json=req).json()
+    assert fixed["spending_cuts"] == {"share_of_runs": 0.0, "median_months": None}
+
+    # No band: a run cuts in any month its withdrawal rate rises above its first.
+    rule = {"spending_rule": "guardrail", "guardrail_band": 0.0, "guardrail_cut": 0.1}
+    cut = client.post("/api/project", json={**req, "assumptions": rule}).json()["spending_cuts"]
+    assert 0.5 < cut["share_of_runs"] <= 1.0
+    assert cut["median_months"] > 0
+
+    for bad in ({**rule, "guardrail_cut": 2}, {**rule, "guardrail_band": 1.5}):
+        assert client.post("/api/project", json={**req, "assumptions": bad}).status_code == 422
+
+
 def test_solve_success_goal_honours_the_bequest_floor(client: TestClient) -> None:
     """The success goal counts the floor the way /api/project does."""
     hh_id = _seed_projectable_household(client)

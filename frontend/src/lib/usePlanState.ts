@@ -17,6 +17,8 @@ import { useDebouncedValue } from "./useDebouncedValue";
 const DEFAULT_INFLATION = 0.02;
 const DEFAULT_SWR = 0.04;
 const DEFAULT_HOUSE_APPRECIATION = 0.02;
+const DEFAULT_GUARDRAIL_BAND = 0.2;
+const DEFAULT_GUARDRAIL_CUT = 0.1;
 
 export function usePlanState() {
   const households = useHouseholds();
@@ -33,6 +35,13 @@ export function usePlanState() {
   const [houseAppreciation, setHouseAppreciation] = useState(
     shared.houseAppreciation ?? DEFAULT_HOUSE_APPRECIATION,
   );
+  // The spending guardrail (`Assumptions.spending_rule` in `engine.py`). Off by default,
+  // and an off guardrail sends nothing, so the request is the one it was before.
+  const [guardrail, setGuardrail] = useState(shared.guardrail ?? false);
+  const [guardrailBand, setGuardrailBand] = useState(
+    shared.guardrailBand ?? DEFAULT_GUARDRAIL_BAND,
+  );
+  const [guardrailCut, setGuardrailCut] = useState(shared.guardrailCut ?? DEFAULT_GUARDRAIL_CUT);
   // NOTE: no "return" slider here — per-account `return_assumption` overrides are a
   // deferred group; only the assumptions that are global to the plan
   // (inflation, SWR, house appreciation) get a live slider in this view.
@@ -55,12 +64,16 @@ export function usePlanState() {
   const assumptionsAreDefault =
     inflation === DEFAULT_INFLATION &&
     swr === DEFAULT_SWR &&
-    houseAppreciation === DEFAULT_HOUSE_APPRECIATION;
+    houseAppreciation === DEFAULT_HOUSE_APPRECIATION &&
+    !guardrail;
 
   function resetAssumptions() {
     setInflation(DEFAULT_INFLATION);
     setSwr(DEFAULT_SWR);
     setHouseAppreciation(DEFAULT_HOUSE_APPRECIATION);
+    setGuardrail(false);
+    setGuardrailBand(DEFAULT_GUARDRAIL_BAND);
+    setGuardrailCut(DEFAULT_GUARDRAIL_CUT);
   }
 
   // The plan every analysis runs on: Solve, Sweep and Early retirement send it with their
@@ -68,7 +81,16 @@ export function usePlanState() {
   const analysisBase: PlanRequestBody = useMemo(() => {
     const body: PlanRequestBody = {
       start,
-      assumptions: { inflation, swr, house_appreciation: houseAppreciation },
+      assumptions: {
+        inflation,
+        swr,
+        house_appreciation: houseAppreciation,
+        ...(guardrail && {
+          spending_rule: "guardrail",
+          guardrail_band: guardrailBand,
+          guardrail_cut: guardrailCut,
+        }),
+      },
     };
     // A drawer preview and live tax edits travel together as one unsaved scenario.
     if (previewOverrides) body.overrides = previewOverrides;
@@ -79,7 +101,19 @@ export function usePlanState() {
       body.overrides = { ...body.overrides, tax: { [household.tax_country]: byYear } };
     }
     return body;
-  }, [start, inflation, swr, houseAppreciation, overrides, hasEdits, household, previewOverrides]);
+  }, [
+    start,
+    inflation,
+    swr,
+    houseAppreciation,
+    guardrail,
+    guardrailBand,
+    guardrailCut,
+    overrides,
+    hasEdits,
+    household,
+    previewOverrides,
+  ]);
 
   // The bequest floor as a number, or undefined for none (plain solvency).
   const parsedFloor = Number(minEndNetWorth);
@@ -111,6 +145,9 @@ export function usePlanState() {
       inflation,
       swr,
       houseAppreciation,
+      guardrail,
+      guardrailBand,
+      guardrailCut,
       realTerms,
       minEndNetWorth,
     });
@@ -137,6 +174,12 @@ export function usePlanState() {
     setInflation,
     setSwr,
     setHouseAppreciation,
+    guardrail,
+    setGuardrail,
+    guardrailBand,
+    setGuardrailBand,
+    guardrailCut,
+    setGuardrailCut,
     assumptionsAreDefault,
     resetAssumptions,
     realTerms,

@@ -2152,6 +2152,25 @@
             ],
             "title": "Usd To Eur",
             "default": "0.851"
+          },
+          "spending_rule": {
+            "type": "string",
+            "enum": [
+              "fixed",
+              "guardrail"
+            ],
+            "title": "Spending Rule",
+            "default": "fixed"
+          },
+          "guardrail_band": {
+            "type": "number",
+            "title": "Guardrail Band",
+            "default": 0.2
+          },
+          "guardrail_cut": {
+            "type": "number",
+            "title": "Guardrail Cut",
+            "default": 0.1
           }
         },
         "additionalProperties": false,
@@ -2895,7 +2914,10 @@
               "house_appreciation": 0.02,
               "state_pension_growth_months_per_decade": 3,
               "index_tax_allowances": true,
-              "usd_to_eur": "0.851"
+              "usd_to_eur": "0.851",
+              "spending_rule": "fixed",
+              "guardrail_band": 0.2,
+              "guardrail_cut": 0.1
             }
           },
           "overrides": {
@@ -3953,6 +3975,9 @@
           },
           "fire": {
             "$ref": "#/components/schemas/MonteCarloFireOut"
+          },
+          "spending_cuts": {
+            "$ref": "#/components/schemas/SpendingCutsOut"
           }
         },
         "type": "object",
@@ -3968,7 +3993,8 @@
           "solvent_fraction",
           "survival",
           "flow_totals",
-          "fire"
+          "fire",
+          "spending_cuts"
         ],
         "title": "MonteCarloOut",
         "description": "/api/project at n_runs > 1: percentile bands, not n_runs x n_months of JSON."
@@ -4484,7 +4510,10 @@
               "house_appreciation": 0.02,
               "state_pension_growth_months_per_decade": 3,
               "index_tax_allowances": true,
-              "usd_to_eur": "0.851"
+              "usd_to_eur": "0.851",
+              "spending_rule": "fixed",
+              "guardrail_band": 0.2,
+              "guardrail_cut": 0.1
             }
           },
           "overrides": {
@@ -4787,7 +4816,10 @@
               "house_appreciation": 0.02,
               "state_pension_growth_months_per_decade": 3,
               "index_tax_allowances": true,
-              "usd_to_eur": "0.851"
+              "usd_to_eur": "0.851",
+              "spending_rule": "fixed",
+              "guardrail_band": 0.2,
+              "guardrail_cut": 0.1
             }
           },
           "overrides": {
@@ -5234,7 +5266,10 @@
               "house_appreciation": 0.02,
               "state_pension_growth_months_per_decade": 3,
               "index_tax_allowances": true,
-              "usd_to_eur": "0.851"
+              "usd_to_eur": "0.851",
+              "spending_rule": "fixed",
+              "guardrail_band": 0.2,
+              "guardrail_cut": 0.1
             }
           },
           "overrides": {
@@ -5475,7 +5510,10 @@
               "house_appreciation": 0.02,
               "state_pension_growth_months_per_decade": 3,
               "index_tax_allowances": true,
-              "usd_to_eur": "0.851"
+              "usd_to_eur": "0.851",
+              "spending_rule": "fixed",
+              "guardrail_band": 0.2,
+              "guardrail_cut": 0.1
             }
           },
           "overrides": {
@@ -5509,6 +5547,32 @@
         ],
         "title": "SolveRequest",
         "description": "Request body for /api/solve — the plan-assembly half of ProjectRequest plus a knob.\n\nCarries the knob to bisect and the goal to hit. No n_runs/seed/mode here: the\ndeterministic goals run at n_runs=1 and success_at_least carries its own n_runs."
+      },
+      "SpendingCutsOut": {
+        "properties": {
+          "share_of_runs": {
+            "type": "number",
+            "title": "Share Of Runs"
+          },
+          "median_months": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Months"
+          }
+        },
+        "type": "object",
+        "required": [
+          "share_of_runs",
+          "median_months"
+        ],
+        "title": "SpendingCutsOut",
+        "description": "How often the withdrawal rule cut spending across the Monte Carlo runs."
       },
       "SweepOut": {
         "properties": {
@@ -5603,7 +5667,10 @@
               "house_appreciation": 0.02,
               "state_pension_growth_months_per_decade": 3,
               "index_tax_allowances": true,
-              "usd_to_eur": "0.851"
+              "usd_to_eur": "0.851",
+              "spending_rule": "fixed",
+              "guardrail_band": 0.2,
+              "guardrail_cut": 0.1
             }
           },
           "overrides": {
@@ -5812,7 +5879,10 @@
               "house_appreciation": 0.02,
               "state_pension_growth_months_per_decade": 3,
               "index_tax_allowances": true,
-              "usd_to_eur": "0.851"
+              "usd_to_eur": "0.851",
+              "spending_rule": "fixed",
+              "guardrail_band": 0.2,
+              "guardrail_cut": 0.1
             }
           },
           "overrides": {
