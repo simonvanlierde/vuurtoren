@@ -32,8 +32,9 @@ constant. Every tax figure carries a source URL and a verification date.
 
 Second, local-first is a fact of how the tool is built, not a privacy promise. The browser
 build runs the real Python engine in the page with no origin server, so a visitor can
-check in the network tab that nothing left the machine: the only outside request is the
-Pyodide runtime from cdn.jsdelivr.net, and an e2e test fails on any other host.
+check in the network tab that nothing left the machine: the only outside requests are
+Python's compiled packages from cdn.jsdelivr.net, each checked against a pinned hash, and
+an e2e test fails on any other host.
 
 Depth over breadth is deliberate: correct NL beats a long list of countries. Competitors
 model US tax (ProjectionLab, Boldin), track without projecting (Ghostfolio), or ship an NL
@@ -60,7 +61,7 @@ shared links are a privacy concern, not a growth feature.
 - Locales `nl` and `en`. The chrome is translated. Dutch tax terms stay Dutch in both,
   because they are names: "Box 3", "hypotheekrenteaftrek", "lijfrente", "tegenbewijs".
 - Runs offline: fonts are self-hosted, with no CDN and no third-party calls at runtime.
-  The browser build has one exception, the Pyodide runtime from cdn.jsdelivr.net.
+  The browser build has one exception: Python's compiled packages from cdn.jsdelivr.net.
 - Charts must stay readable at 320px. Wide content scrolls in its own container, and the
   page body never scrolls horizontally.
 - Some modelling simplifications are deliberate and documented. The product's rule is to
