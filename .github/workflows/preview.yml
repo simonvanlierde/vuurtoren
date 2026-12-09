@@ -27,7 +27,7 @@ jobs:
           enable-cache: true
           save-cache: false
           python-version: "3.14"
-      - uses: ./.github/actions/setup-frontend
+      - uses: $/.github/actions/setup-frontend
       - run: pnpm install --frozen-lockfile
         working-directory: frontend
       - run: pnpm run build:browser
