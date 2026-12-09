@@ -37,8 +37,7 @@ jobs:
       # The tools the README's "You need" sentence names, and nothing more.
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          # The weekly run saves the cache; a pull request only reads it.
-          save-cache: ${{ github.event_name != 'pull_request' }}
+          enable-cache: false
           version: "0.13.6"
       - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
