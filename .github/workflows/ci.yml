@@ -45,8 +45,9 @@ jobs:
 
       # The browser suites were over half of this repo's Actions minutes. They run on main,
       # on a dispatch, on a PR labelled e2e, and on a PR that touches the browser surface
-      # (the CSP, the build, the Playwright suites, the Pyodide worker); other PRs get the
-      # type check they would have run through the build.
+      # (the CSP, the build and its dependencies, the Playwright suites and smoke server,
+      # the Pyodide worker, this workflow); other PRs get the type check they would have
+      # run through the build.
       - name: Decide whether the browser suites run
         env:
           EVENT: ${{ github.event_name }}
@@ -55,7 +56,7 @@ jobs:
           e2e=true
           if [ "$EVENT" = pull_request ] && [ "$LABELLED" != true ]; then
             changed=$(git diff --name-only HEAD^1 HEAD)
-            surface='^(frontend/(index\.html|vite\.config\.ts|playwright[^/]*\.ts)$|frontend/(e2e[^/]*|src/pyodide)/|scripts/build_browser_assets\.mjs$)'
+            surface='^(frontend/(index\.html|vite\.config\.ts|playwright[^/]*\.ts|package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml)$|frontend/(e2e[^/]*|src/pyodide)/|scripts/(build_browser_assets\.mjs|smoke_server\.py)$|\.github/workflows/ci\.yml$)'
             grep -qE "$surface" <<<"$changed" || e2e=false
           fi
           echo "E2E=$e2e" >>"$GITHUB_ENV"

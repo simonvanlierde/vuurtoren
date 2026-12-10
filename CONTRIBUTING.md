@@ -8,8 +8,9 @@ the conventions that are easy to get wrong.
 Both must exit 0 before every commit. CI (`.github/workflows/ci.yml`) runs the same
 commands in one job. The Playwright suites run after them on main, on a manual run, on a
 pull request labelled `e2e`, and on a pull request that touches the browser surface (`index.html`,
-`vite.config.ts`, the Playwright configs and suites, `src/pyodide/`, `build_browser_assets.mjs`);
-other pull requests run `tsc -b` in their place.
+`vite.config.ts`, the frontend's package and lock files, the Playwright configs and suites,
+`src/pyodide/`, `build_browser_assets.mjs`, `smoke_server.py`, `ci.yml`); other pull requests run
+`tsc -b` in their place.
 
 ```bash
 # Python (the mcp extra, or ty cannot resolve mcp_server.py's imports)

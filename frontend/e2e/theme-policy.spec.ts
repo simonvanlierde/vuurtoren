@@ -10,8 +10,8 @@ test("the production policy allows the saved theme without inline scripts", asyn
     "href",
     "https://simonvanlierde.com/vuurtoren/",
   );
-  // The directives this suite depends on, not the whole policy string: scripts load only
-  // from the site, and the only outside host the page may fetch from is the pinned Pyodide path.
+  // Pins the directives that guard scripts and fetches, not the whole policy string: scripts
+  // load only from the site, and the only outside host the page may fetch is the Pyodide path.
   const policy = await page
     .locator('meta[http-equiv="Content-Security-Policy"]')
     .getAttribute("content");
@@ -21,10 +21,8 @@ test("the production policy allows the saved theme without inline scripts", asyn
       return [name, sources];
     }),
   );
-  const scriptSrc = directives.get("script-src") ?? [];
-  expect(scriptSrc).toContain("'self'");
-  expect(scriptSrc).not.toContain("'unsafe-inline'");
-  expect(scriptSrc.filter((source) => /^https?:/.test(source))).toEqual([]);
+  expect(directives.get("default-src")).toEqual(["'self'"]);
+  expect(directives.get("script-src")).toEqual(["'self'", "'wasm-unsafe-eval'"]);
   expect(directives.get("connect-src")).toEqual([
     "'self'",
     expect.stringMatching(/^https:\/\/cdn\.jsdelivr\.net\/pyodide\/v\d+\.\d+\.\d+\/full\/$/),
