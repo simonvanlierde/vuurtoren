@@ -20,11 +20,12 @@ export interface EditorDrawerProps {
   saving: boolean;
   /** Non-field error (parseApiError().general), rendered above the footer. */
   error: string | null;
-  onSubmit: () => void;
+  /** `another` is true when the "save and add another" button sent it. */
+  onSubmit: (another: boolean) => void;
   /** When set, renders "Verwijderen…" with a confirm dialog. */
   onDelete?: () => void;
-  /** Extra submit-row button — "opslaan + nog een" on create drawers. */
-  submitExtra?: ReactNode;
+  /** Shows "opslaan + nog een" (create drawers). It runs the same checks as Save. */
+  addAnother?: boolean;
   children: ReactNode;
 }
 
@@ -36,7 +37,7 @@ export function EditorDrawer({
   error,
   onSubmit,
   onDelete,
-  submitExtra,
+  addAnother,
   children,
 }: EditorDrawerProps) {
   const t = useT();
@@ -44,6 +45,16 @@ export function EditorDrawer({
   const [opener] = useState(() => document.activeElement as HTMLElement | null);
   const [confirming, setConfirming] = useState(false);
   const [incomplete, setIncomplete] = useState(0);
+  const submit = (form: HTMLFormElement, another: boolean) => {
+    if (!form.checkValidity()) {
+      const invalid = form.querySelectorAll<HTMLElement>(":is(input, select, textarea):invalid");
+      invalid[0]?.focus();
+      setIncomplete(invalid.length);
+      return;
+    }
+    setIncomplete(0);
+    onSubmit(another);
+  };
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       {/* Full-screen editor on mobile (the shadcn default is w-3/4, set via a data-side
@@ -73,17 +84,7 @@ export function EditorDrawer({
           data-incomplete={incomplete > 0 || undefined}
           onSubmit={(e) => {
             e.preventDefault();
-            const form = e.currentTarget;
-            if (!form.checkValidity()) {
-              const invalid = form.querySelectorAll<HTMLElement>(
-                ":is(input, select, textarea):invalid",
-              );
-              invalid[0]?.focus();
-              setIncomplete(invalid.length);
-              return;
-            }
-            setIncomplete(0);
-            onSubmit();
+            submit(e.currentTarget, false);
           }}
           className="flex min-h-0 flex-1 flex-col [@media(height<24rem)]:min-h-full [@media(height<24rem)]:flex-none"
         >
@@ -116,7 +117,16 @@ export function EditorDrawer({
             <Button type="button" onClick={() => onOpenChange(false)} variant="outline">
               {t("editor.cancel")}
             </Button>
-            {submitExtra}
+            {addAnother && (
+              <Button
+                type="button"
+                onClick={(e) => e.currentTarget.form && submit(e.currentTarget.form, true)}
+                disabled={saving}
+                variant="outline"
+              >
+                {t("editor.saveAndAnother")}
+              </Button>
+            )}
             <Button type="submit" disabled={saving}>
               {t("editor.save")}
             </Button>

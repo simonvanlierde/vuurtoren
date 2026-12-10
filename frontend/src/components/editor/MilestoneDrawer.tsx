@@ -13,7 +13,7 @@ import {
   useTaxConfig,
   useTaxCountries,
 } from "../../lib/api";
-import { useT } from "../../lib/i18n";
+import { useLocale, useT } from "../../lib/i18n";
 import type { usePlanState } from "../../lib/usePlanState";
 import { treatmentLabel } from "./AccountDrawer";
 import { EditorDrawer } from "./EditorDrawer";
@@ -38,6 +38,7 @@ export function MilestoneDrawer({
   milestone: Milestone | null;
 }) {
   const t = useT();
+  const [locale] = useLocale();
   const people = usePeople();
   const accounts = useAccounts();
   const cashFlows = useCashFlows();
@@ -84,12 +85,12 @@ export function MilestoneDrawer({
   // draft object identity never re-fires the projection.
   const previewJson = useMemo(
     () =>
-      milestone == null && isComplete(draft, isMove ? requiredRetags : [])
+      milestone == null && isComplete(draft, locale, isMove ? requiredRetags : [])
         ? JSON.stringify({
-            added_milestones: [{ id: 0, ...toBody(draft, householdId), label: "" }],
+            added_milestones: [{ id: 0, ...toBody(draft, householdId, locale), label: "" }],
           })
         : null,
-    [draft, milestone, householdId, isMove, requiredRetags],
+    [draft, milestone, householdId, isMove, requiredRetags, locale],
   );
   useEffect(() => {
     setPreviewOverrides(previewJson == null ? null : JSON.parse(previewJson));
@@ -97,7 +98,7 @@ export function MilestoneDrawer({
   useEffect(() => () => setPreviewOverrides(null), [setPreviewOverrides]);
 
   function save() {
-    const body = toBody(draft, householdId);
+    const body = toBody(draft, householdId, locale);
     editor.save(body, close);
   }
 

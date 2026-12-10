@@ -15,8 +15,8 @@ import { useT } from "../../lib/i18n";
 import type { usePlanState } from "../../lib/usePlanState";
 import { CsvButton } from "./CsvButton";
 
-const usd = (s: string) => `$${Number(s).toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
-const eur = (s: string) => `€${Number(s).toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
+const usd = (s: string) => `$${Number(s).toLocaleString("nl-NL", { maximumFractionDigits: 0 })}`;
+const eur = (s: string) => `€${Number(s).toLocaleString("nl-NL", { maximumFractionDigits: 0 })}`;
 
 function Verdict({ triggered, label }: { triggered: boolean; label: string }) {
   const t = useT();

@@ -19,8 +19,8 @@ describe("milestone draft", () => {
       type: "lump_sum_in" as const,
       params: { amount: "100000", target_account_id: "", is_gift_exemption: true },
     };
-    expect(isComplete(d)).toBe(true);
-    expect(toBody(d, 1)).toEqual({
+    expect(isComplete(d, "nl")).toBe(true);
+    expect(toBody(d, 1, "nl")).toEqual({
       household_id: 1,
       label: "windfall",
       on_date: "2027-01-01",
@@ -45,7 +45,7 @@ describe("milestone draft", () => {
       type: "retire" as const,
       params: { person_id: "2" },
     };
-    expect(toBody(d, 1)).toMatchObject({
+    expect(toBody(d, 1, "nl")).toMatchObject({
       on_date: null,
       age_person_id: 2,
       age_years: 55,
@@ -54,7 +54,7 @@ describe("milestone draft", () => {
   });
 
   it("is incomplete without timing or required params", () => {
-    expect(isComplete(emptyDraft())).toBe(false);
+    expect(isComplete(emptyDraft(), "nl")).toBe(false);
     const noAmount = {
       ...emptyDraft(),
       label: "x",
@@ -63,7 +63,7 @@ describe("milestone draft", () => {
       type: "lump_sum_out" as const,
       params: { amount: "" },
     };
-    expect(isComplete(noAmount)).toBe(false);
+    expect(isComplete(noAmount, "nl")).toBe(false);
   });
 
   it("round-trips an existing milestone into a draft", () => {
@@ -89,6 +89,21 @@ describe("milestone draft", () => {
     expect(draft.type).toBe("buy_property");
     expect(draft.timing).toBe("date");
     expect(draft.params.price).toBe("450000");
+    expect(draft.params.annual_rate).toBe("0,044");
+    expect(toBody(draft, 1, "en").params).toMatchObject({ price: "450000", annual_rate: "0.044" });
+  });
+
+  it("reads a typed amount the Dutch way and holds back one that could be off by 1000", () => {
+    const d = {
+      ...emptyDraft(),
+      label: "x",
+      on_date: "2027-01-01",
+      type: "lump_sum_out" as const,
+      params: { amount: "140.000" },
+    };
+    expect(isComplete(d, "nl")).toBe(true);
+    expect(toBody(d, 1, "nl").params).toEqual({ type: "lump_sum_out", amount: "140000" });
+    expect(isComplete(d, "en")).toBe(false);
   });
 
   it("sends a move's retags as one map, leaving out the accounts it keeps", () => {
@@ -99,7 +114,7 @@ describe("milestone draft", () => {
       type: "change_tax_residence" as const,
       params: { country: "AT", "retag.1": "at.bank", "retag.2": "" },
     };
-    expect(toBody(d, 1).params).toEqual({
+    expect(toBody(d, 1, "nl").params).toEqual({
       type: "change_tax_residence",
       country: "AT",
       retag: { "1": "at.bank" },
@@ -114,12 +129,12 @@ describe("milestone draft", () => {
       type: "change_tax_residence" as const,
       params: { country: "AT", "retag.1": "at.bank" },
     };
-    expect(isComplete(d, [1, 2])).toBe(false);
-    expect(isComplete({ ...d, params: { ...d.params, "retag.2": "at.investment" } }, [1, 2])).toBe(
-      true,
-    );
+    expect(isComplete(d, "nl", [1, 2])).toBe(false);
+    expect(
+      isComplete({ ...d, params: { ...d.params, "retag.2": "at.investment" } }, "nl", [1, 2]),
+    ).toBe(true);
     // Not known yet: the target country's treatments are still loading.
-    expect(isComplete(d, null)).toBe(false);
+    expect(isComplete(d, "nl", null)).toBe(false);
   });
 
   it("round-trips a stored move's retags into the draft", () => {
@@ -133,7 +148,7 @@ describe("milestone draft", () => {
       params: { type: "change_tax_residence", country: "AT", retag: { "4": "at.investment" } },
     });
     expect(draft.params).toEqual({ country: "AT", "retag.4": "at.investment" });
-    expect(toBody(draft, 1).params).toEqual({
+    expect(toBody(draft, 1, "nl").params).toEqual({
       type: "change_tax_residence",
       country: "AT",
       retag: { "4": "at.investment" },

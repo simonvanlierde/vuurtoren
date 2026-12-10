@@ -9,7 +9,9 @@ import {
   useHouseholds,
 } from "./api";
 import { monthsAfter, todayLocal } from "./dates";
-import { decodeShareState, encodeShareState } from "./urlHash";
+import { useLocale } from "./i18n";
+import { parseAmountInput } from "./money";
+import { decodeShareState, encodeShareState, floorFieldText } from "./urlHash";
 import { useDebouncedValue } from "./useDebouncedValue";
 
 // Server defaults (`AssumptionsIn` in `api/schemas.py`) — mirrored here only for the sliders'
@@ -50,7 +52,8 @@ export function usePlanState() {
   const [realTerms, setRealTerms] = useState(shared.realTerms ?? false);
   // Bequest floor: folded into the request, where it shapes the Monte Carlo
   // success probability only. Empty string = no floor (plain solvency).
-  const [minEndNetWorth, setMinEndNetWorth] = useState(shared.minEndNetWorth ?? "");
+  const [minEndNetWorth, setMinEndNetWorth] = useState(() => floorFieldText(shared.minEndNetWorth));
+  const [locale] = useLocale();
   // Counts finished slider adjustments (release, not drag); the chart replays its FI beam on it.
   const [releases, setReleases] = useState(0);
   const [taxYear, setTaxYear] = useState(() => new Date().getFullYear());
@@ -116,9 +119,8 @@ export function usePlanState() {
   ]);
 
   // The bequest floor as a number, or undefined for none (plain solvency).
-  const parsedFloor = Number(minEndNetWorth);
-  const floor =
-    minEndNetWorth.trim() !== "" && Number.isFinite(parsedFloor) ? parsedFloor : undefined;
+  const parsedFloor = parseAmountInput(minEndNetWorth, locale);
+  const floor = parsedFloor === null ? undefined : Number(parsedFloor);
   const requestBody: ProjectRequestBody = useMemo(
     () => (floor === undefined ? analysisBase : { ...analysisBase, min_end_net_worth: floor }),
     [analysisBase, floor],
@@ -149,7 +151,8 @@ export function usePlanState() {
       guardrailBand,
       guardrailCut,
       realTerms,
-      minEndNetWorth,
+      // The parsed number, never the typed text: the link stays plain dot-decimal.
+      minEndNetWorth: floor === undefined ? undefined : String(floor),
     });
     const { origin, pathname } = window.location;
     return hash ? `${origin}${pathname}#${hash}` : `${origin}${pathname}`;

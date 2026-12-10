@@ -1,9 +1,11 @@
 /** Pure draft↔body logic for the milestone editor — kept out of the
  * component so the conversions and completeness gate are unit-testable. All
- * Decimal params stay strings end to end; ints (ids, months, years) convert
+ * Decimal params stay strings end to end, typed in the Dutch format `parseAmountInput`
+ * reads (so conversion and the gate take the locale); ints (ids, months, years) convert
  * via Number at the boundary. */
 import type { Milestone, MilestoneIn } from "../../lib/api";
-import { isDecimalString } from "../../lib/money";
+import type { Locale } from "../../lib/i18n";
+import { amountInputText, parseAmountInput } from "../../lib/money";
 
 export const MILESTONE_TYPES = [
   "retire",
@@ -111,6 +113,9 @@ export function emptyDraft(): MilestoneDraft {
 export function fromMilestone(m: Milestone): MilestoneDraft {
   const { type, ...rest } = m.params;
   const params: Record<string, string | boolean> = defaultParams(type as MilestoneType);
+  const decimals = new Set(
+    PARAM_FIELDS[type as MilestoneType].filter(([, k]) => k.startsWith("decimal")).map(([n]) => n),
+  );
   for (const [key, value] of Object.entries(rest)) {
     if (key === "retag" && typeof value === "object" && value !== null) {
       for (const [id, treatment] of Object.entries(value)) {
@@ -118,7 +123,14 @@ export function fromMilestone(m: Milestone): MilestoneDraft {
       }
       continue;
     }
-    params[key] = typeof value === "boolean" ? value : value == null ? "" : String(value);
+    params[key] =
+      typeof value === "boolean"
+        ? value
+        : value == null
+          ? ""
+          : decimals.has(key)
+            ? amountInputText(String(value))
+            : String(value);
   }
   return {
     label: m.label,
@@ -136,6 +148,7 @@ export function fromMilestone(m: Milestone): MilestoneDraft {
  * treatments are still loading), which holds the draft back like a missing field. */
 export function isComplete(
   d: MilestoneDraft,
+  locale: Locale,
   requiredRetags: readonly number[] | null = [],
 ): boolean {
   if (d.timing === "date" ? d.on_date === "" : d.age_person === "" || d.age_years === "") {
@@ -147,13 +160,14 @@ export function isComplete(
       return requiredRetags?.every((id) => Boolean(d.params[retagKey(id)])) ?? false;
     }
     if (kind === "bool" || kind === "id?" || kind === "decimal?") return true;
-    if (kind === "decimal") return typeof value === "string" && isDecimalString(value);
+    if (kind === "decimal")
+      return typeof value === "string" && parseAmountInput(value, locale) !== null;
     if (kind === "id" || kind === "int") return typeof value === "string" && value !== "";
     return typeof value === "string" && value !== "";
   });
 }
 
-export function toBody(d: MilestoneDraft, householdId: number): MilestoneIn {
+export function toBody(d: MilestoneDraft, householdId: number, locale: Locale): MilestoneIn {
   const params: Record<string, unknown> = { type: d.type };
   for (const [name, kind] of PARAM_FIELDS[d.type]) {
     const value = d.params[name];
@@ -166,6 +180,8 @@ export function toBody(d: MilestoneDraft, householdId: number): MilestoneIn {
     } else if (kind === "bool") params[name] = value === true;
     else if (kind === "id" || kind === "int") params[name] = Number(value);
     else if (kind === "id?") params[name] = value === "" ? null : Number(value);
+    else if (kind.startsWith("decimal") && typeof value === "string" && value !== "")
+      params[name] = parseAmountInput(value, locale) ?? value; // the field refuses the fallback
     else params[name] = value;
   }
   return {

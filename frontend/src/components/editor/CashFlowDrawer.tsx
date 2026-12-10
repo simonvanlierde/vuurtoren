@@ -2,7 +2,6 @@
  * flow's draft edits, the Flows chart re-runs as a dry-run via inline overrides —
  * a `cash_flows` patch, nothing persisted. */
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
 import {
   type Account,
   type CashFlow,
@@ -12,8 +11,8 @@ import {
   type InlineOverrides,
   type Person,
 } from "../../lib/api";
-import { useT } from "../../lib/i18n";
-import { isDecimalString } from "../../lib/money";
+import { type Locale, useLocale, useT } from "../../lib/i18n";
+import { amountInputText, parseAmountInput } from "../../lib/money";
 import { EditorDrawer } from "./EditorDrawer";
 import { CheckboxField, Field, SelectField } from "./fields";
 import { useRecordEditor } from "./useRecordEditor";
@@ -35,7 +34,7 @@ function toDraft(f: CashFlow | null): Draft {
   return {
     label: f?.label ?? "",
     kind: f?.kind ?? "expense",
-    amount_monthly: f?.amount_monthly ?? "",
+    amount_monthly: f ? amountInputText(f.amount_monthly) : "",
     owner: f?.owner_person_id != null ? String(f.owner_person_id) : "",
     target: f?.target_account_id != null ? String(f.target_account_id) : "",
     start_date: f?.start_date ?? "",
@@ -44,11 +43,12 @@ function toDraft(f: CashFlow | null): Draft {
   };
 }
 
-function toBody(d: Draft, householdId: number): CashFlowIn {
+function toBody(d: Draft, householdId: number, locale: Locale): CashFlowIn {
   return {
     household_id: householdId,
     label: d.label,
-    amount_monthly: d.amount_monthly,
+    // The field refuses text that does not parse, so the fallback is never sent.
+    amount_monthly: parseAmountInput(d.amount_monthly, locale) ?? d.amount_monthly,
     kind: d.kind,
     owner_person_id: d.owner === "" ? null : Number(d.owner),
     target_account_id: d.target === "" ? null : Number(d.target),
@@ -76,6 +76,7 @@ export function CashFlowDrawer({
   onPreview: (o: InlineOverrides | null) => void;
 }) {
   const t = useT();
+  const [locale] = useLocale();
   const [draft, setDraft] = useState<Draft>(() => toDraft(cashFlow));
   const editor = useRecordEditor(cashFlowApi, cashFlow);
   const { errors } = editor;
@@ -86,10 +87,12 @@ export function CashFlowDrawer({
 
   // Live preview (edit only): a complete draft becomes a cash_flows patch; an
   // incomplete one clears the preview instead of 400-ing per keystroke.
-  const complete = draft.label !== "" && isDecimalString(draft.amount_monthly);
+  const complete = draft.label !== "" && parseAmountInput(draft.amount_monthly, locale) !== null;
   const previewJson =
     cashFlow && complete
-      ? JSON.stringify((({ household_id: _hh, ...patch }) => patch)(toBody(draft, householdId)))
+      ? JSON.stringify(
+          (({ household_id: _hh, ...patch }) => patch)(toBody(draft, householdId, locale)),
+        )
       : null;
   useEffect(() => {
     if (!cashFlow || previewJson == null) {
@@ -101,7 +104,7 @@ export function CashFlowDrawer({
   useEffect(() => () => onPreview(null), [onPreview]);
 
   function save(andAnother = false) {
-    const body = toBody(draft, householdId);
+    const body = toBody(draft, householdId, locale);
     editor.save(body, () => (andAnother ? setDraft(toDraft(null)) : onOpenChange(false)));
   }
 
@@ -112,20 +115,9 @@ export function CashFlowDrawer({
       title={cashFlow ? t("editor.flow.editTitle") : t("editor.flow.newTitle")}
       saving={editor.saving}
       error={errors.general}
-      onSubmit={() => save()}
+      onSubmit={save}
       onDelete={cashFlow ? () => editor.remove(() => onOpenChange(false)) : undefined}
-      submitExtra={
-        cashFlow ? undefined : (
-          <Button
-            type="button"
-            onClick={() => save(true)}
-            disabled={editor.creating}
-            variant="outline"
-          >
-            {t("editor.saveAndAnother")}
-          </Button>
-        )
-      }
+      addAnother={cashFlow == null}
     >
       <Field
         kind="text"

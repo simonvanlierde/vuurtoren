@@ -1,7 +1,6 @@
 /** Create/edit drawer for a household member. Same shape as CashFlowDrawer,
  * minus the live preview — a person edit has no dry-run projection. */
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
 import {
   FILING_STATUSES,
   type FilingStatus,
@@ -101,20 +100,9 @@ export function PersonDrawer({
       title={person ? t("editor.person.editTitle") : t("editor.person.newTitle")}
       saving={editor.saving}
       error={errors.general}
-      onSubmit={() => save()}
+      onSubmit={save}
       onDelete={person ? () => editor.remove(() => onOpenChange(false)) : undefined}
-      submitExtra={
-        person ? undefined : (
-          <Button
-            type="button"
-            onClick={() => save(true)}
-            disabled={editor.creating}
-            variant="outline"
-          >
-            {t("editor.saveAndAnother")}
-          </Button>
-        )
-      }
+      addAnother={person == null}
     >
       <Field
         kind="text"

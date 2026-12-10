@@ -4,7 +4,8 @@ import { useState } from "react";
 import { type Account, useRecordManualPrice } from "../../lib/api";
 import { todayLocal } from "../../lib/dates";
 import { NO_ERRORS, parseApiError } from "../../lib/fieldErrors";
-import { useT } from "../../lib/i18n";
+import { useLocale, useT } from "../../lib/i18n";
+import { parseAmountInput } from "../../lib/money";
 import { EditorDrawer } from "./EditorDrawer";
 import { Field } from "./fields";
 
@@ -18,6 +19,7 @@ export function PriceDrawer({
   account: Account;
 }) {
   const t = useT();
+  const [locale] = useLocale();
   const record = useRecordManualPrice();
   const [onDate, setOnDate] = useState(todayLocal);
   const [amount, setAmount] = useState("");
@@ -25,11 +27,13 @@ export function PriceDrawer({
   const errors = record.isError ? parseApiError(record.error) : NO_ERRORS;
 
   function save() {
+    // The field refuses text that does not parse, so the fallback is never sent.
+    const typed = parseAmountInput(amount, locale) ?? amount;
     record.mutate(
       {
         account_id: account.id,
         date: onDate,
-        ...(perUnit ? { price: amount } : { value: amount }),
+        ...(perUnit ? { price: typed } : { value: typed }),
       },
       { onSuccess: () => onOpenChange(false) },
     );

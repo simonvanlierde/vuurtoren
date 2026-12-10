@@ -2,10 +2,10 @@
  * with role="alert". Money and unit counts stay Decimal strings in text inputs —
  * never a number input's float round-trip. */
 import type * as React from "react";
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
-import { useT } from "../../lib/i18n";
-import { isDecimalString } from "../../lib/money";
+import { useLocale, useT } from "../../lib/i18n";
+import { parseAmountInput } from "../../lib/money";
 import { Input } from "../ui/input";
 
 // The 44px touch floor lives on the `Input` primitive. `<select>` has no primitive and
@@ -78,8 +78,8 @@ interface BaseProps {
 type FieldKind = "text" | "date" | "decimal" | "number";
 
 /** One input field in four flavours. `decimal` is a Decimal-string input for money, unit
- * counts and exact rates; blur runs the shape check only, the server's 422 remains the
- * source of truth. `number` is for ints and rate-percentages only, never money (float
+ * counts and exact rates, read by `parseAmountInput`: text it refuses marks the input
+ * invalid, so the drawer's form will not submit it, and shows why on blur or submit. `number` is for ints and rate-percentages only, never money (float
  * round-trip). */
 export function Field({
   kind,
@@ -96,13 +96,27 @@ export function Field({
   step?: string;
 }) {
   const t = useT();
+  const [locale] = useLocale();
   const id = useId();
+  const ref = useRef<HTMLInputElement>(null);
   const [shapeError, setShapeError] = useState<string | null>(null);
   const error = p.error ?? shapeError ?? undefined;
   const decimal = kind === "decimal";
+  const refused = decimal && value.trim() !== "" && parseAmountInput(value, locale) === null;
+  // Text the Dutch reading accepts was refused only because it reads two ways.
+  const shapeMessage = !refused
+    ? ""
+    : parseAmountInput(value, "nl") !== null
+      ? t("editor.amountAmbiguous").replace("{text}", value.trim())
+      : t("editor.decimalShape");
+  const showShape = () => setShapeError(shapeMessage || null);
+  useEffect(() => {
+    ref.current?.setCustomValidity(shapeMessage);
+  }, [shapeMessage]);
   return (
     <Shell htmlFor={id} label={p.label} error={error} hint={p.hint} required={p.required}>
       <Input
+        ref={ref}
         id={id}
         type={decimal ? "text" : kind}
         inputMode={decimal ? "decimal" : undefined}
@@ -116,14 +130,8 @@ export function Field({
           onChange(e.target.value);
           setShapeError(null);
         }}
-        onBlur={
-          decimal
-            ? () =>
-                setShapeError(
-                  value !== "" && !isDecimalString(value) ? t("editor.decimalShape") : null,
-                )
-            : undefined
-        }
+        onBlur={decimal ? showShape : undefined}
+        onInvalid={decimal ? showShape : undefined}
         {...described(id, error, p.hint)}
       />
     </Shell>

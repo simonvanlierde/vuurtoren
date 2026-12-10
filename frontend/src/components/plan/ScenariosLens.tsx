@@ -364,7 +364,7 @@ export function ScenariosLens({
                 />
                 <p className="text-ink-navy/70 dark:text-paper/60 mt-2 text-xs">
                   {t("plan.scenarios.metrics.footnote")
-                    .replace("{paths}", (1000).toLocaleString(locale === "nl" ? "nl-NL" : "en-US"))
+                    .replace("{paths}", (1000).toLocaleString("nl-NL"))
                     .replace("{seed}", String(SUCCESS_SEED))}
                 </p>
               </section>

@@ -23,7 +23,7 @@ import type { usePlanState } from "../../lib/usePlanState";
 import { CsvButton } from "./CsvButton";
 import { Deck } from "./Deck";
 import { FireDateHistogram } from "./FireDateHistogram";
-import type { HeadlineSlot } from "./HeadlineStrip";
+import { formatMonth, type HeadlineSlot } from "./HeadlineStrip";
 import { OutcomesPanel } from "./OutcomesPanel";
 import { SpendingCuts } from "./SpendingCuts";
 
@@ -109,7 +109,7 @@ export function OnzekerheidLens({
     result && bands
       ? t("plan.onzekerheid.fan.caption")
           .replace("{median}", formatEuros(bands.p50.at(-1) ?? 0))
-          .replace("{month}", result.months.at(-1) ?? "")
+          .replace("{month}", formatMonth(result.months.at(-1), "", locale))
           .replace("{p10}", formatEuros(bands.p10.at(-1) ?? 0))
           .replace("{p90}", formatEuros(bands.p90.at(-1) ?? 0))
       : "";
@@ -150,7 +150,10 @@ export function OnzekerheidLens({
               <p>{caption}</p>
               {isPreview && (
                 <p className="text-xs">
-                  {t("plan.onzekerheid.preview").replace("{runs}", String(result.n_runs))}
+                  {t("plan.onzekerheid.preview").replace(
+                    "{runs}",
+                    result.n_runs.toLocaleString("nl-NL"),
+                  )}
                 </p>
               )}
             </div>
@@ -242,7 +245,7 @@ export function OnzekerheidLens({
                   >
                     {RUN_OPTIONS.map((n) => (
                       <option key={n} value={n}>
-                        {n.toLocaleString(locale === "nl" ? "nl-NL" : "en-US")}
+                        {n.toLocaleString("nl-NL")}
                       </option>
                     ))}
                   </select>

@@ -2,7 +2,6 @@
  * identifier is the literal Yahoo symbol — labeled "ticker (Yahoo)", never "ISIN":
  * the first real-data run 404'd on exactly that confusion. */
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
 import {
   type Account,
   type AccountIn,
@@ -16,7 +15,8 @@ import {
   type PriceSource,
   useTaxConfig,
 } from "../../lib/api";
-import { type MsgKey, useT } from "../../lib/i18n";
+import { type Locale, type MsgKey, useLocale, useT } from "../../lib/i18n";
+import { amountInputText, parseAmountInput } from "../../lib/money";
 import { EditorDrawer } from "./EditorDrawer";
 import { Field, SelectField } from "./fields";
 import { useRecordEditor } from "./useRecordEditor";
@@ -90,9 +90,9 @@ export function toDraft(a: Account | null): Draft {
     price_source: a?.price_source ?? "manual",
     isin: a?.isin ?? "",
     currency: a?.currency ?? "EUR",
-    units: a?.units ?? "",
-    manual_value: a?.manual_value ?? "",
-    cost_basis: a?.cost_basis ?? "",
+    units: draftAmount(a?.units),
+    manual_value: draftAmount(a?.manual_value),
+    cost_basis: draftAmount(a?.cost_basis),
     return_pct: a ? String(Number((a.return_assumption * 100).toFixed(6))) : "0",
     volatility_pct: a ? String(Number((a.volatility_assumption * 100).toFixed(6))) : "0",
     expense_ratio_pct: a ? String(Number((a.expense_ratio * 100).toFixed(6))) : "0",
@@ -102,7 +102,11 @@ export function toDraft(a: Account | null): Draft {
   };
 }
 
-function toBody(d: Draft, householdId: number): AccountIn {
+const draftAmount = (v: string | null | undefined) => (v == null ? "" : amountInputText(v));
+
+function toBody(d: Draft, householdId: number, locale: Locale): AccountIn {
+  // The fields refuse text that does not parse, so the fallback is never sent.
+  const amount = (v: string) => (v === "" ? null : (parseAmountInput(v, locale) ?? v));
   return {
     household_id: householdId,
     name: d.name,
@@ -113,9 +117,9 @@ function toBody(d: Draft, householdId: number): AccountIn {
     price_source: d.price_source,
     isin: d.isin.trim() === "" ? null : d.isin.trim(),
     currency: d.currency,
-    units: d.units === "" ? null : d.units,
-    manual_value: d.manual_value === "" ? null : d.manual_value,
-    cost_basis: d.cost_basis === "" ? null : d.cost_basis,
+    units: amount(d.units),
+    manual_value: amount(d.manual_value),
+    cost_basis: amount(d.cost_basis),
     // return/volatility are float fields in the schema — percent → fraction float math is fine here
     return_assumption: Number(d.return_pct) / 100,
     volatility_assumption: Number(d.volatility_pct) / 100,
@@ -142,6 +146,7 @@ export function AccountDrawer({
   people: Person[];
 }) {
   const t = useT();
+  const [locale] = useLocale();
   const [draft, setDraft] = useState<Draft>(() => toDraft(account));
   const editor = useRecordEditor(accountApi, account);
   const { errors } = editor;
@@ -152,7 +157,7 @@ export function AccountDrawer({
   }
 
   function save(andAnother = false) {
-    const body = toBody(draft, householdId);
+    const body = toBody(draft, householdId, locale);
     editor.save(body, () => (andAnother ? setDraft(toDraft(null)) : onOpenChange(false)));
   }
 
@@ -165,20 +170,9 @@ export function AccountDrawer({
       title={account ? t("editor.account.editTitle") : t("editor.account.newTitle")}
       saving={editor.saving}
       error={errors.general}
-      onSubmit={() => save()}
+      onSubmit={save}
       onDelete={account ? () => editor.remove(() => onOpenChange(false)) : undefined}
-      submitExtra={
-        account ? undefined : (
-          <Button
-            type="button"
-            onClick={() => save(true)}
-            disabled={editor.creating}
-            variant="outline"
-          >
-            {t("editor.saveAndAnother")}
-          </Button>
-        )
-      }
+      addAnother={account == null}
     >
       <Field
         kind="text"

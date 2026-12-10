@@ -1340,10 +1340,10 @@ msgid "editor.required"
 msgstr "(verplicht)"
 
 msgid "editor.incomplete"
-msgstr "Vul het gemarkeerde verplichte veld in om op te slaan."
+msgstr "Verbeter het gemarkeerde veld om op te slaan."
 
 msgid "editor.incompleteMany"
-msgstr "Vul de '{'n'}' gemarkeerde verplichte velden in om op te slaan."
+msgstr "Verbeter de '{'n'}' gemarkeerde velden om op te slaan."
 
 msgid "editor.delete"
 msgstr "Verwijderen"
@@ -1355,7 +1355,10 @@ msgid "editor.deleteConfirmBody"
 msgstr "Dit kan niet ongedaan worden gemaakt."
 
 msgid "editor.decimalShape"
-msgstr "Voer een bedrag in zoals 1234.56"
+msgstr "Vul een getal in, zoals 140000 of 1234,56."
+
+msgid "editor.amountAmbiguous"
+msgstr "„'{'text'}'” is op twee manieren te lezen. Laat de scheiding van de duizendtallen weg (140000) of gebruik een decimale komma (1234,56)."
 
 msgid "editor.price.title"
 msgstr "Koers/waarde vastleggen"
@@ -1721,7 +1724,7 @@ msgid "editor.milestone.annualRate"
 msgstr "Rente (fractie)"
 
 msgid "editor.milestone.annualRateHint"
-msgstr "0.044 = 4,4%"
+msgstr "0,044 = 4,4%"
 
 msgid "editor.milestone.termMonths"
 msgstr "Looptijd (maanden)"

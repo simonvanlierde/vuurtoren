@@ -207,11 +207,10 @@ export function AssumptionsRail({ plan }: { plan: ReturnType<typeof usePlanState
             hint={t("plan.assumptions.realTermsHint")}
           />
           <Field
-            kind="number"
+            kind="decimal"
             label={t("plan.assumptions.bequestFloor")}
             value={plan.minEndNetWorth}
             onChange={plan.setMinEndNetWorth}
-            step="10000"
             hint={t("plan.assumptions.bequestFloorHint")}
           />
           <ShareButton plan={plan} />
