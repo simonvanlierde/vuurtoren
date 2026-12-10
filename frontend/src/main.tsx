@@ -8,7 +8,13 @@ import { I18nProvider } from "./lib/i18n";
 import { applyTheme, watchSystemTheme } from "./lib/theme";
 import { PyodideGate } from "./pyodide/PyodideGate";
 
-const queryClient = new QueryClient();
+// Data changes only through this client's own mutations, and each one invalidates what it
+// touches (lib/api.ts), so a cached answer is never stale on its own. With the default
+// staleTime of 0 every view that mounted refetched the same GETs, and in the browser build
+// the one Pyodide worker served those ahead of the first chart.
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { staleTime: Infinity, refetchOnWindowFocus: false } },
+});
 
 applyTheme();
 watchSystemTheme();
