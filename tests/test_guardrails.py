@@ -12,9 +12,12 @@ from test_engine import simple_plan
 from vuurtoren.domain import Account, AccountKind, CashFlow, CashFlowKind, LumpSumIn, Milestone
 from vuurtoren.engine import Assumptions, PlanInput, project
 from vuurtoren.scenarios import check_assumption_overrides
+from vuurtoren.tax.nl.regime import NLTaxRegime
 
 if TYPE_CHECKING:
     from vuurtoren.returns import ReturnsProvider
+    from vuurtoren.tax.nl.config import NLTaxConfig
+    from vuurtoren.tax.regime import YearState
 
 GUARDRAIL = Assumptions(
     cash_buffer_mode="off",
@@ -293,3 +296,63 @@ def test_an_unlocked_pension_counts_like_the_equity_it_could_have_been(cash: int
     equity = project(_twin(AccountKind.EQUITY, cash))
     assert equity.spending_cut.any()
     np.testing.assert_array_equal(pension.spending_cut, equity.spending_cut)
+
+
+TAX_FROM = 2028
+"""`_LateTax` charges nothing before this year, like a new wealth tax coming in."""
+
+
+class _LateTax(NLTaxRegime):
+    """Untaxed until `since`, then a flat annual bill or a share of every sale."""
+
+    def __init__(self, *, annual: float = 0.0, on_sale: float = 0.0, since: int = TAX_FROM):
+        self.annual, self.on_sale, self.since = annual, on_sale, since
+
+    def annual_investment_tax(self, s: YearState, cfg: NLTaxConfig) -> np.ndarray:
+        del cfg
+        return np.full_like(s.home_value, self.annual if s.year >= self.since else 0.0)
+
+    def withdrawal_taxed_treatments(self) -> frozenset[str]:
+        return frozenset({"nl.none"})
+
+    def withdrawal_tax(self, amount: np.ndarray, *, year: int, **_: object) -> np.ndarray:
+        return amount * (self.on_sale if year >= self.since else 0.0)
+
+
+@pytest.mark.parametrize(
+    "regime",
+    [
+        pytest.param(_LateTax(annual=15000.0), id="annual-tax"),
+        pytest.param(_LateTax(on_sale=0.5), id="tax-on-sale"),
+    ],
+)
+def test_tax_paid_from_the_portfolio_counts_as_withdrawn(regime: _LateTax) -> None:
+    """A tax that starts later raises the withdrawal rate the way more spending would.
+
+    1M of equity pays 1000 a month: a 1.2% rate that the slow drain leaves inside its
+    band for years. From 2028, either 15000 a year or half of each sale goes to tax, so
+    the portfolio pays out at least 1.7% and the guardrail cuts within 2029.
+    """
+    plan = _with_equity(_plan(replace(GUARDRAIL, cash_buffer_mode="months")), 1_000_000)
+    p = project(plan, regime=regime)
+    in_2029 = slice(37, 49)
+    assert not p.spending_cut[0, :25].any()
+    assert p.spending_cut[0, in_2029].any()
+
+
+@pytest.mark.parametrize(
+    "regime",
+    [
+        pytest.param(_LateTax(annual=15000.0, since=2026), id="first-close"),
+        pytest.param(_LateTax(on_sale=0.3, since=2026), id="first-sale"),
+    ],
+)
+def test_a_steady_tax_first_seen_after_the_anchor_month_does_not_cut(regime: _LateTax) -> None:
+    """The spell anchors in its first month, before any close or sale has charged a tax.
+
+    The first bill lands in December; the first sale waits until the 10k of cash falls
+    to its 6k buffer. Counted only from then, either one looks like spending that jumped.
+    """
+    plan = _with_equity(_plan(replace(GUARDRAIL, cash_buffer_mode="months")), 1_000_000)
+    p = project(plan, regime=regime)
+    assert not p.spending_cut[0, :61].any()
