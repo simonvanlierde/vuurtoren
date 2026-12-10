@@ -210,8 +210,9 @@ evidence stays in Public Sans at body size. Nothing in between.
 thousands and `,` is the decimal comma (`€ 140.000`, `4,4%`, `1.000 runs`). Format with
 `nl-NL` (`lib/money.ts`), never the UI locale; dates are the exception and follow the
 locale (`juni 2042`, `June 2042`). An amount field reads what it shows: `140.000` and
-`1.234,56` work, and so do `140000` and `1234.56`. Input that could be off by a factor
-1000 is refused, not guessed: `140,000` everywhere, and `140.000` in English.
+`1.234,56` work, and so do `140000` and `1234.56`. Input that reads two ways a factor
+1000 apart (`140.000`, `12,345`) takes the Dutch reading in Dutch and is refused in
+English, never guessed.
 
 ## Layout
 
