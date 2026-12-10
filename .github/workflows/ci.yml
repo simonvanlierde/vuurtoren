@@ -87,6 +87,10 @@ jobs:
       - run: uv run ty check
       - run: pnpm run check
         working-directory: frontend
+      # Fails on a high or critical advisory in the frontend lockfile; dependabot's
+      # security PRs fix those, unless an override pins the package below the fix.
+      - run: pnpm audit --audit-level high
+        working-directory: frontend
 
       - name: Check dependency licenses
         run: |
@@ -144,36 +148,3 @@ jobs:
     steps:
       - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
 
-  core:
-    name: native and Pyodide core parity
-    if: >-
-      github.event_name != 'pull_request' || (!github.event.pull_request.draft &&
-      (github.event.action != 'labeled' || github.event.label.name == 'e2e'))
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      CARGO_BUILD_JOBS: 4
-      RUSTUP_TOOLCHAIN: 1.99.1
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          enable-cache: true
-          cache-suffix: core
-          save-cache: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
-          python-version: "3.14"
-      - uses: $/.github/actions/setup-frontend
-      - run: uv sync --locked --extra mcp
-      - run: pnpm -C frontend install --frozen-lockfile
-      - run: rustup toolchain install 1.99.1 --profile minimal --component rustfmt,clippy
-      - run: cargo +1.99.1 fmt --manifest-path core/Cargo.toml -- --check
-      - run: cargo +1.99.1 clippy --manifest-path core/Cargo.toml -- -D warnings
-      - run: cargo +1.99.1 test --manifest-path core/Cargo.toml
-      - run: cargo +1.99.1 test --manifest-path core/Cargo.toml --doc
-      - run: uv run --project core --locked --group build --python 3.14 maturin build --manifest-path core/Cargo.toml --release --out dist/native
-      - run: uv run --with ./dist/native/*.whl pytest core/tests
-      - run: uv run python scripts/build_core_wasm.py
-      - run: uv build --out-dir dist/app
-      - run: node core/tests/pyodide.mjs

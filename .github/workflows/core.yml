@@ -1,0 +1,64 @@
+name: core
+
+# The Rust tax core against the Python tax modules, natively and under Pyodide. It runs
+# only when one side of that comparison can change: the core, the tax code and the
+# domain types its tests import, the wasm build script, the Pyodide version the frontend
+# lockfile pins, or the Python lockfile. The check is not required on main, so a PR the
+# filter skips can still merge. Drafts run nothing until marked ready.
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - "core/**"
+      - "src/vuurtoren/tax/**"
+      - "src/vuurtoren/domain.py"
+      - "scripts/build_core_wasm.py"
+      - "frontend/pnpm-lock.yaml"
+      - "uv.lock"
+      - ".github/workflows/core.yml"
+      - ".github/actions/setup-frontend/**"
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Actions are pinned to commit digests with the version in a trailing comment, as in ci.yml.
+jobs:
+  core:
+    name: native and Pyodide core parity
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CARGO_BUILD_JOBS: 4
+      RUSTUP_TOOLCHAIN: 1.99.1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-suffix: core
+          save-cache: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+          python-version: "3.14"
+      - uses: $/.github/actions/setup-frontend
+      - run: uv sync --locked --extra mcp
+      - run: pnpm -C frontend install --frozen-lockfile
+      - run: rustup toolchain install 1.99.1 --profile minimal --component rustfmt,clippy
+      - run: cargo +1.99.1 fmt --manifest-path core/Cargo.toml -- --check
+      - run: cargo +1.99.1 clippy --manifest-path core/Cargo.toml -- -D warnings
+      - run: cargo +1.99.1 test --manifest-path core/Cargo.toml
+      - run: cargo +1.99.1 test --manifest-path core/Cargo.toml --doc
+      - run: uv run --project core --locked --group build --python 3.14 maturin build --manifest-path core/Cargo.toml --release --out dist/native
+      - run: uv run --with ./dist/native/*.whl pytest core/tests
+      - run: uv run python scripts/build_core_wasm.py
+      - run: uv build --out-dir dist/app
+      - run: node core/tests/pyodide.mjs

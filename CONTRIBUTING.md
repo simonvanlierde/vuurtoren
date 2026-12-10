@@ -76,8 +76,9 @@ change to the example household or the tax figures, and keep `og:image:alt` in
 `tests/benchmarks/` holds [CodSpeed](https://codspeed.io) benchmarks for the projection
 engine, its solvers, and Box 3. Under a plain `uv run pytest` they run
 once as ordinary tests. `.github/workflows/codspeed.yml` runs them under CodSpeed's CPU
-simulation on every pull request and push to main, and reports regressions on the PR. To
-run them locally with the CodSpeed CLI:
+simulation on every push to main and on each ready pull request that touches `src/`, the
+benchmarks or their inputs (the list is in the workflow), and reports regressions on the PR.
+To run them locally with the CodSpeed CLI:
 
 ```bash
 codspeed run --mode simulation -- uv run pytest tests/benchmarks --codspeed
@@ -86,7 +87,7 @@ codspeed run --mode simulation -- uv run pytest tests/benchmarks --codspeed
 ## Layout
 
 ```text
-core/             Rust crate (PyO3 extension), built by CI
+core/             Rust crate (PyO3 extension), built and checked by core.yml
 src/vuurtoren/
   domain.py       frozen value objects — the projection engine's only input
   tables.py       SQLAlchemy 2.0 storage, mapped to domain objects

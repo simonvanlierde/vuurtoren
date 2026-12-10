@@ -2,7 +2,8 @@
 
 Monte Carlo runs at the 1000 runs the UI asks for: a run costs far less than the
 per-month work every projection shares, so a small run count would hide a regression
-in the vectorised path.
+in the vectorised path. The retirement solver is the exception: it measures the
+bisection, and its ten projections at 1000 runs were most of the suite's CPU time.
 """
 
 from decimal import Decimal
@@ -24,6 +25,7 @@ if TYPE_CHECKING:
     from vuurtoren.returns import ReturnsProvider
 
 MC_RUNS = 1000
+SOLVER_RUNS = 200
 
 
 def test_project_deterministic_nl(benchmark: BenchmarkFixture, nl_plan: PlanInput) -> None:
@@ -72,6 +74,6 @@ def test_solve_retirement(benchmark: BenchmarkFixture, nl_plan: PlanInput) -> No
         person_ids=person_ids,
         residual_monthly=Decimal(0),
         probability=0.9,
-        n_runs=MC_RUNS,
+        n_runs=SOLVER_RUNS,
     )
     assert result.converged
