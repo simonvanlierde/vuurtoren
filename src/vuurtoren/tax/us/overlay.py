@@ -181,6 +181,21 @@ _LIMITATIONS = (
             "separately, tax is then too low."
         ),
     ),
+    Limitation(
+        direction="understates",
+        nl=(
+            "Elke inkomstenstroom telt als verdiend inkomen voor de foreign earned income "
+            "exclusion (§ 911), ook een pensioen, AOW of huur, en het netto bedrag geldt "
+            "als bruto. Een pensioen valt niet onder die vrijstelling, dus de belasting "
+            "is hier te laag."
+        ),
+        en=(
+            "Every income flow counts as earned income for the foreign earned income "
+            "exclusion (§ 911), including a pension, AOW or rent, and its take-home amount "
+            "stands in for gross pay. A pension does not qualify for the exclusion, so tax "
+            "here is too low."
+        ),
+    ),
 )
 """What the US overlay does not model. Each module's docstring holds the reasoning."""
 

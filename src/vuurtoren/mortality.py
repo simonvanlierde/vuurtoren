@@ -16,11 +16,12 @@ SOURCE AND VERIFICATION (verified_on: 2026-07-28)
     end-to-end check on the transcription: a single mistyped `qx` moves the answer.
 
 WHY BOTH SEXES COMBINED
-    The same call Austria's pension age got (`docs/decisions.md`): `Person` carries no
-    sex, and the field would have to survive a database round-trip to be worth anything.
-    Dutch female life expectancy runs about three years above male, so a couple's blended
-    curve is close to this one and a single person's is out by roughly ±1.5 years of
-    expectancy. Stated here rather than silently assumed.
+    `Person.sex` exists, but it is optional and only Austria's pension age reads it. A
+    per-sex table would need a second CBS series and an answer for a person with no sex
+    recorded, so the curve stays blended. Dutch female life expectancy runs about three
+    years above male, so a couple's blended curve is close to this one and a single
+    person's is out by roughly ±1.5 years of expectancy. Stated here rather than silently
+    assumed.
 
 NOT A PREDICTION
     A period table asks "what if today's mortality rates held forever". Actual cohort

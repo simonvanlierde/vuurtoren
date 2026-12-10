@@ -272,3 +272,82 @@ def test_a_move_parks_the_residence_carry_until_the_household_returns() -> None:
     back = away.move_to(NLTaxRegime())
     assert back.residence_carry is pool
     assert dict(back.parked_carries) == {"AT": None}
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "shares"),
+    [
+        pytest.param(
+            {"nl.box3_investment": 300_000.0},
+            {"nl.box3_investment": 100_000.0},
+            (0.75, 0.25),
+            id="no-debt",
+        ),
+        pytest.param(
+            {"nl.box3_investment": 1_000_000.0},
+            {"nl.box3_investment": 100_000.0, "nl.box3_debt": -350_000.0},
+            (1.0, 0.0),
+            id="partner-debt",
+        ),
+        pytest.param(
+            {"nl.box3_investment": 100_000.0, "nl.box3_debt": -200_000.0},
+            {"nl.box3_bank": 500_000.0},
+            (0.0, 1.0),
+            id="debt-above-assets",
+        ),
+        pytest.param(
+            {"nl.box3_investment": 100_000.0, "nl.box1_pension": 500_000.0},
+            {"nl.box3_investment": 100_000.0},
+            (0.5, 0.5),
+            id="box1-pension",
+        ),
+        pytest.param(
+            {"at.bank": 0.0},
+            {},
+            (0.5, 0.5),
+            id="interest-on-an-emptied-deposit",
+        ),
+    ],
+)
+def test_the_credit_input_splits_by_each_person_s_taxed_base(
+    first: dict[str, float], second: dict[str, float], shares: tuple[float, float]
+) -> None:
+    """Each person's share of the residence tax stays in [0, 1], and only Box 3 counts.
+
+    The split read every balance a person held, so a partner's debt gave shares of 6 and
+    -5, and a Box 1 pension, which Box 3 does not tax, took a share of the Box 3 charge.
+    A deposit emptied by year-end still owes KESt on its interest, so with no taxed base
+    left the charge is split equally rather than handed to no one.
+    """
+    one = np.ones(1)
+    owned = {
+        pid: TreatmentMaps(
+            balances={k: one * v for k, v in held.items()},
+            # Austria taxes the deposit's interest, not its balance.
+            value_growth={k: one * 4_000.0 for k in held if k == "at.bank"},
+        )
+        for pid, held in ((1, first), (2, second))
+    }
+    state = YearState(
+        year=2026,
+        home_value=np.zeros(1),
+        mortgage_interest_paid=np.zeros(1),
+        fiscal_partners=True,
+        by_owner={**owned, None: TreatmentMaps()},
+        by_person={
+            pid: PersonSlice(
+                person_id=pid, owned=maps, joint=TreatmentMaps(), earned_income=np.zeros(1)
+            )
+            for pid, maps in owned.items()
+        },
+    )
+    spies = (_Spy(), _Spy())
+    people = (_a_us_person(), _a_us_person().model_copy(update={"id": 2}))
+    residence = ATTaxRegime() if "at.bank" in first else NLTaxRegime()
+    wrapped = HouseholdTax(residence=residence, overlays=tuple(zip(people, spies, strict=True)))
+    wrapped.annual_investment_tax(state)
+
+    due = HouseholdTax(residence=residence).annual_investment_tax(state)
+    assert due[0] > 0.0, "a zero charge would pass any split"
+    for spy, share in zip(spies, shares, strict=True):
+        assert spy.seen[0] == pytest.approx(due * share)

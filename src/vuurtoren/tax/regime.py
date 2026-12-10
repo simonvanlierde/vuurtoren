@@ -403,6 +403,15 @@ class TaxRegime[ConfigT: TaxConfigBase](Protocol):
         """
         ...
 
+    def annual_tax_treatments(self) -> frozenset[str]:
+        """The tax_treatment keys whose balances `annual_investment_tax` is charged on.
+
+        `HouseholdTax` splits the annual charge between people by their balances in these
+        keys, so a wrapper the charge never reads (a Box 1 pension under Box 3) must stay
+        out, or its holder is handed a share of a tax their pension did not cause.
+        """
+        ...
+
 
 def regime_for(country: str) -> TaxRegime[Any]:
     """The regime implementation for an ISO country code.

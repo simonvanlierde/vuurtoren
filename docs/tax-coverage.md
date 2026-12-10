@@ -3,6 +3,9 @@
 Checked on 27 November 2026. The tax panel shows each figure's source, verification date,
 status and source year. Proposed and provisional figures can still change.
 
+What the model leaves out is listed under the Plan's model limits, with the direction
+each gap bends the answer. That list is the full one; this page explains the figures.
+
 ## Sourced 2027 entries
 
 | Figure | 2027 value | Status and source |
@@ -34,7 +37,8 @@ The fourth note replaces both bracket limits, including the earlier frozen top-r
 The older Box 3 proposal's allowance cut and 7.87% investment forfait were dropped from
 the [text the Tweede Kamer passed](https://www.eerstekamer.nl/behandeling/20261112/gewijzigd_voorstel_van_wet).
 
-The full projection supports purchases of a main residence only.
+The full projection supports purchases of a main residence only; buying a second home
+or a home to let is refused.
 
 ## Check one projected tax year
 
@@ -81,7 +85,8 @@ plan grosses them back up through the same schedule. Below AOW age it counts as 
 from AOW age as AOW and pension. AOW counts only when you enter it as an income flow.
 An income flow without an owner is split equally between the household's people. The
 kortingen phase out on Box 1 income only, not on Box 3 income, and the
-alleenstaande-ouderenkorting is not included.
+alleenstaande-ouderenkorting is not included. A lijfrente premium is not deducted on the
+way in, so a plan that pays into a lijfrente and draws it later overstates the tax.
 
 ## Amounts carried from an earlier year
 

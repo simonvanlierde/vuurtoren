@@ -282,6 +282,10 @@ class ZeroRegime:
         """No actual-return base, so no tegenbewijs input."""
         return frozenset()
 
+    def annual_tax_treatments(self) -> frozenset[str]:
+        """Nothing is charged annually."""
+        return frozenset()
+
 
 def test_a_zero_tax_regime_changes_only_the_tax_line(tmp_path: Path) -> None:
     """A stub regime must drop straight in — that is what makes the seam real."""

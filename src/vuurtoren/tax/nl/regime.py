@@ -30,12 +30,17 @@ if TYPE_CHECKING:
 
 _LIMITATIONS = (
     Limitation(
+        direction="overstates",
+        nl="AOW wordt niet vanzelf meegeteld. Voer het in als inkomen vanaf je AOW-datum.",
+        en="AOW is not added for you. Enter it as an income from your AOW date.",
+    ),
+    Limitation(
         direction="either",
         nl=(
             "Een lijfrente-uitkering wordt belast via de schijven en heffingskortingen, "
             "bovenop het overige inkomen van de eigenaar in dat jaar. Dat inkomen zijn de "
-            "ingevoerde inkomsten, netto teruggerekend naar bruto; AOW telt alleen mee als "
-            "je die als inkomen invoert. Box 3-inkomen bouwt geen korting af, de "
+            "ingevoerde inkomsten, netto teruggerekend naar bruto. Box 3-inkomen bouwt "
+            "geen korting af, de "
             "alleenstaandeouderenkorting ontbreekt en vanaf de AOW-leeftijd is er geen "
             "arbeidskorting (in werkelijkheid gehalveerd, maximaal €2.840). In een jaar "
             "waarin je emigreert of de projectie begint of stopt, telt alleen het inkomen "
@@ -45,13 +50,26 @@ _LIMITATIONS = (
         en=(
             "A lijfrente withdrawal is taxed through the brackets and heffingskortingen, "
             "on top of the owner's other income that year. That income is the income you "
-            "entered, grossed back up from take-home pay; AOW counts only if you enter it "
-            "as income. Box 3 income phases out no korting, the "
+            "entered, grossed back up from take-home pay. Box 3 income phases out no "
+            "korting, the "
             "alleenstaande-ouderenkorting is absent, and from AOW age there is no "
             "arbeidskorting (really halved, at most €2,840). In a year you move abroad or "
             "the projection starts or ends, only the income from the part of the year in "
             "the Netherlands and inside the projection meets the year's brackets and "
             "kortingen, so the withdrawal is taxed too little."
+        ),
+    ),
+    Limitation(
+        direction="overstates",
+        nl=(
+            "Een lijfrentepremie wordt niet afgetrokken: een inleg in een "
+            "lijfrenterekening verlaagt je inkomstenbelasting niet, terwijl de uitkering "
+            "volledig in Box 1 wordt belast. De belasting valt hier dus te hoog uit."
+        ),
+        en=(
+            "A lijfrente premium is not deducted: paying into a lijfrente account does not "
+            "lower your income tax, while the payout is taxed in full in Box 1. Tax "
+            "therefore reads too high here."
         ),
     ),
     Limitation(
@@ -84,14 +102,50 @@ _LIMITATIONS = (
     Limitation(
         direction="either",
         nl=(
-            "Toekomstige Box 3-belasting gebruikt het eerdere WWR-voorstel vanaf 2028 "
-            "als aanname. Het kabinetsvoorstel van 3 november 2026 voor een "
+            "Box 3 vanaf 2028 volgt het eerdere voorstel om het werkelijk rendement "
+            "(WWR) te belasten. Het kabinetsvoorstel van 3 november 2026 voor een "
             "vermogenswinstbelasting vanaf 2029 is niet gemodelleerd."
         ),
         en=(
-            "Future Box 3 tax uses the older WWR proposal from 2028 as an assumption. "
-            "The government's 3 November 2026 proposal for a realization-based tax "
-            "from 2029 is not modelled."
+            "Box 3 from 2028 follows the older proposal to tax werkelijk rendement (WWR). "
+            "The government's 3 November 2026 proposal for a realization-based tax from "
+            "2029 is not modelled."
+        ),
+    ),
+    Limitation(
+        direction="either",
+        nl=(
+            "Box 3 rekent met de saldi aan het eind van het jaar, niet met de "
+            "waarde op 1 januari die de wet gebruikt. Voor wie spaart valt de belasting "
+            "iets te hoog uit, voor wie opneemt iets te laag."
+        ),
+        en=(
+            "Box 3 uses year-end balances, not the 1 January value the law uses. For a "
+            "saver tax reads slightly too high, for someone drawing down slightly too low."
+        ),
+    ),
+    Limitation(
+        direction="either",
+        nl=(
+            "Je kunt alleen een huis kopen waar je zelf woont. Een tweede huis of een "
+            "huis om te verhuren, dat in Box 3 valt, wordt geweigerd."
+        ),
+        en=(
+            "You can only buy a home you live in yourself. A second home or one to let, "
+            "which falls in Box 3, is refused."
+        ),
+    ),
+    Limitation(
+        direction="understates",
+        nl=(
+            "Nabestaandenpensioen is niet gemodelleerd. Onder de nieuwe pensioenregels "
+            "stopt de dekking meestal drie tot zes maanden nadat je uit dienst gaat "
+            "(AFM). Wie vroeg stopt met werken, kan een partner dan onverzekerd achterlaten."
+        ),
+        en=(
+            "Nabestaandenpensioen is not modelled. Under the new pension rules, cover "
+            "usually ends three to six months after you leave your job (AFM). Stopping "
+            "work early can leave a partner uninsured."
         ),
     ),
     Limitation(
@@ -128,6 +182,7 @@ _TREATMENTS = frozenset({BANK, INVESTMENT, DEBT, HOME, PENSION, NONE})
 # its value growth instead: a bank balance carries the household's income and spending,
 # and the engine records growth at the growth step, apart from every flow.
 _ACTUAL_RETURN_TREATMENTS = frozenset({INVESTMENT})
+_BOX3 = frozenset({BANK, INVESTMENT, DEBT})
 # Taking money out of a Box 3 investment is not a taxable event; a lijfrente uitkering
 # is Box 1 income. Only PENSION is charged on withdrawal.
 _WITHDRAWAL_TAXED = frozenset({PENSION})
@@ -363,6 +418,10 @@ class NLTaxRegime:
     def valid_treatments(self) -> frozenset[str]:
         """The `nl.*` tax_treatment keys an Account may carry under this regime."""
         return _TREATMENTS
+
+    def annual_tax_treatments(self) -> frozenset[str]:
+        """Box 3: bank, investments and debt. Box 1 never reaches the annual charge."""
+        return _BOX3
 
     def actual_return_treatments(self) -> frozenset[str]:
         """The treatments whose value change feeds the tegenbewijs/WWR actual return."""

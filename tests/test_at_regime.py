@@ -375,15 +375,24 @@ def test_income_earned_while_holding_is_taxed_even_though_nothing_was_sold() -> 
 
 
 def test_bank_interest_is_taxed_at_25_not_275() -> None:
-    """Deposits with a credit institution keep the lower legacy rate."""
-    s = _state(income_by_treatment={BANK: np.array([1_000.0])})
+    """Deposits with a credit institution keep the lower legacy rate.
+
+    A declared distribution_yield is part of the growth, so it is not counted twice.
+    """
+    s = _state(
+        value_growth_by_treatment={BANK: np.array([1_000.0])},
+        income_by_treatment={BANK: np.array([1_000.0])},
+    )
     charge = ATTaxRegime().annual_investment_tax(s, CFG)
     assert charge[0] == pytest.approx(250.0)
 
 
 def test_the_two_buckets_are_charged_at_their_own_rates_together() -> None:
     """A household with both pays 27.5% on securities and 25% on the deposit."""
-    s = _state(income_by_treatment={INVESTMENT: np.array([10_000.0]), BANK: np.array([1_000.0])})
+    s = _state(
+        income_by_treatment={INVESTMENT: np.array([10_000.0])},
+        value_growth_by_treatment={BANK: np.array([1_000.0])},
+    )
     assert ATTaxRegime().annual_investment_tax(s, CFG)[0] == pytest.approx(3_000.0)
 
 
@@ -803,3 +812,34 @@ def test_a_return_trip_reopens_the_dutch_actual_return_base(
     assert float(growth[0]) > 0.0
     # rel=1e-12: the same float sums taken in two orders, far below a euro.
     assert float(first_year_back.investment_gain[0]) == pytest.approx(float(growth[0]), rel=1e-12)
+
+
+def test_bank_interest_is_taxed_without_a_distribution_yield() -> None:
+    """A deposit's interest is its growth: KESt at 25 % falls due on it every year.
+
+    The bank base was read from the distribution-yield income map, which a cash account
+    never fills, so 200,000 at 3 % paid no tax at all.
+    """
+    plan = PlanInput(
+        household=Household(id=1, name="T", tax_country="AT"),
+        people=[Person(id=1, household_id=1, name="A", birth_date=date(1990, 1, 1))],
+        accounts=[
+            Account(
+                id=1,
+                household_id=1,
+                name="Cash",
+                kind=AccountKind.CASH,
+                tax_treatment=BANK,
+                manual_value=Decimal(200_000),
+                return_assumption=0.03,
+            )
+        ],
+        cash_flows=[],
+        milestones=[],
+        start=TODAY,
+        assumptions=Assumptions(inflation=0.0),
+    )
+    first_year = float(project(plan).tax_paid["investment_tax"][0][0])
+    # A return_assumption compounds monthly at r/12 (CONTRIBUTING, the two rates).
+    interest = 200_000 * ((1 + 0.03 / 12) ** 12 - 1)
+    assert first_year == pytest.approx(0.25 * interest, rel=1e-6)

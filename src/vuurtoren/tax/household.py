@@ -131,7 +131,7 @@ class HouseholdTax:
         if not self.overlays:
             return due, closed
 
-        shares = _base_shares(s)
+        shares = _base_shares(s, self.residence.annual_tax_treatments())
         total = due
         carries = self.carries or (None,) * len(self.overlays)
         next_carries = []
@@ -274,21 +274,30 @@ class HouseholdTax:
         return self.residence.actual_return_treatments()
 
 
-def _base_shares(s: YearState) -> dict[int, np.ndarray | float]:
+def _base_shares(s: YearState, taxed: frozenset[str]) -> dict[int, np.ndarray | float]:
     """Each person's share of the household's taxed balances, per run.
+
+    Read from the residence keys in `taxed` (`annual_tax_treatments`), the base the
+    charge being split was computed on. A person's net base is floored at zero, so a
+    partner whose debt exceeds their assets takes no share rather than a negative one,
+    and every share stays in [0, 1]. Where no one has a taxed base left but tax is still
+    due (interest on a deposit emptied by year-end), it is split equally.
 
     A joint holding counts whole for everyone here, matching how `PersonSlice` presents
     it; the overlay applies its own filing-status fraction to the slice itself. This is
     only used to split the residence tax for the credit input, so it needs to be
     proportionate rather than exact.
     """
-    totals: dict[int, np.ndarray] = {}
-    for person_id, person_slice in s.by_person.items():
-        owned = sum(person_slice.owned.balances.values())
-        joint = sum(person_slice.joint.balances.values())
-        totals[person_id] = np.asarray(owned) + np.asarray(joint)
+
+    def taxed_balance(owner: int | None) -> np.ndarray | float:
+        maps = s.by_owner.get(owner)
+        return sum(v for k, v in maps.balances.items() if k in taxed) if maps else 0.0
+
+    joint = taxed_balance(None)
+    totals = {pid: np.maximum(0.0, taxed_balance(pid) + joint) for pid in s.by_person}
     grand = sum(totals.values())
     if not isinstance(grand, np.ndarray):
         return {}
     safe = np.where(grand > 0.0, grand, 1.0)
-    return {pid: np.where(grand > 0.0, v / safe, 0.0) for pid, v in totals.items()}
+    equal = 1.0 / len(totals)
+    return {pid: np.where(grand > 0.0, v / safe, equal) for pid, v in totals.items()}

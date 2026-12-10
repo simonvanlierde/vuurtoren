@@ -19,12 +19,19 @@ fund, Austria's higher purchase costs, and the Regelpensionsalter.
    **overstates** their tax.
 3. Depot transfers where the acquisition cost is not transmitted, and the grandfathering
    cutoffs for pre-2011 holdings. Dead weight for a forward-looking projection.
-4. Einkommensteuer detail beyond the tariff: the income-dependent Absetzbetraege, the
-   Familienbonus, and the negative-tax SV-Rueckerstattung. All **understate** net income
-   for those who qualify. See `income.py`.
+4. Einkommensteuer on wages. Income is entered as take-home pay, so the regime charges
+   no wage tax and has nothing to bend. `income.py` holds the tariff for the pension
+   tax below; it is not wired into the projection.
 5. A move to Austria keeps each account's running cost basis from before the move. A
    step-up to market value on arrival, where Austrian law grants one, is not modelled,
    so KESt on gains that built up before the move **overstates** the tax.
+6. Pension payouts. An Austrian resident's pension is Einkommensteuer income: in full,
+   or a quarter of the part bought with taxed contributions (§ 25 Abs 1 Z 2 EStG), or
+   once the payments exceed the capital paid in (§ 29 Z 1 EStG). Selling an `at.pension`
+   account here is charged nothing, which **understates** the tax.
+7. Bank interest is floored at zero per owner and treatment, not per account, so a
+   deposit with negative growth offsets another's interest. § 27 Abs 8 EStG excludes
+   bank interest from loss offsetting, so this **understates** the tax.
 
 Figures: `parameters.yaml`. Sources are BMF, BMJ, WKO, AK, sozialversicherung.at and PV;
 verified 2026-07-28.
@@ -60,16 +67,28 @@ _LIMITATIONS = (
         ),
     ),
     Limitation(
-        direction="overstates",
+        direction="understates",
         nl=(
-            "Van de Einkommensteuer zit alleen het tarief erin. De "
-            "inkomensafhankelijke Absetzbetraege, de Familienbonus en de negatieve "
-            "SV-Rueckerstattung ontbreken, dus je netto-inkomen is hier te laag."
+            "Pensioenuitkeringen uit een at.pension-rekening worden niet belast. In "
+            "Oostenrijk valt een pensioen onder de Einkommensteuer, dus de belasting "
+            "valt hier te laag uit."
         ),
         en=(
-            "Only the Einkommensteuer tariff is modelled. The income-dependent "
-            "Absetzbetraege, the Familienbonus and the negative-tax SV-Rueckerstattung "
-            "are absent, so net income reads too low here."
+            "Pension payouts from an at.pension account are not taxed. In Austria a "
+            "pension is Einkommensteuer income, so tax reads too low here."
+        ),
+    ),
+    Limitation(
+        direction="either",
+        nl=(
+            "Er wordt geen Einkommensteuer op loon berekend: voer inkomen in als "
+            "netto. Absetzbetraege, de Familienbonus en de SV-Rueckerstattung "
+            "zitten dus alleen in je projectie als ze in dat netto-bedrag zitten."
+        ),
+        en=(
+            "No Einkommensteuer is worked out on wages: enter income as take-home pay. "
+            "Absetzbetraege, the Familienbonus and the SV-Rueckerstattung count only "
+            "as far as that take-home figure includes them."
         ),
     ),
     Limitation(
@@ -99,6 +118,19 @@ _LIMITATIONS = (
             "After a move to Austria each account keeps its cost basis from before the "
             "move. A step-up to market value on arrival, where Austrian law grants one, "
             "is not modelled, so KESt on gains from before the move reads too high."
+        ),
+    ),
+    Limitation(
+        direction="understates",
+        nl=(
+            "Rente op spaarrekeningen wordt per soort rekening opgeteld voordat negatieve "
+            "bedragen op nul worden gezet. Een rekening die in waarde daalt, verlaagt zo "
+            "de KESt op de rente van een andere, wat § 27 Abs 8 EStG niet toestaat."
+        ),
+        en=(
+            "Bank interest is summed across deposits before negatives are set to zero, so "
+            "a deposit that loses value lowers the KESt on another's interest, which "
+            "§ 27 Abs 8 EStG does not allow."
         ),
     ),
 )
@@ -131,8 +163,7 @@ _TREATMENTS = frozenset({BANK, INVESTMENT, NONREPORTING, DEBT, HOME, PENSION, NO
 # Securities treatments, as opposed to deposits — the 27.5% bucket.
 _SECURITIES = frozenset({INVESTMENT, NONREPORTING})
 # KESt falls due when an investment is sold. Bank interest is taxed too (at 25%), but
-# the engine cannot separate it from ordinary cash flows, so BANK is absent here for the
-# same reason it is absent under NL.
+# annually on the deposit's value growth, never on a withdrawal, which is principal.
 _WITHDRAWAL_TAXED = frozenset({INVESTMENT, NONREPORTING})
 # Nothing about Austrian tax makes a brokerage account a bad place for surplus cash —
 # this is exactly the case that forced `sweep_excluded_treatments` apart from
@@ -161,7 +192,7 @@ class ATTaxRegime:
         Austria abolished the Vermoegensteuer in 1994, so wealth is never taxed for being
         wealth. What is taxed annually is a fund's ausschuettungsgleiche Ertraege, which
         fall due even when the fund accumulates and nothing is sold, plus bank interest
-        on receipt. Three bases, per § 186 InvFG:
+        on receipt. Three securities bases, per § 186 InvFG:
 
         - a reporting fund's ordinary income, in full;
         - a reporting fund's own realised gains, at `fund_deemed_gain_share` (60%);
@@ -169,10 +200,13 @@ class ATTaxRegime:
           `max(90% of the year's rise, 10% of the year-end value)`. The floor bites even
           in a year the fund fell, which is what makes it punitive.
 
-        Securities are charged at 27.5% and deposits at 25%.
+        Securities are charged at 27.5% and deposits at 25%, on the deposit's whole
+        value growth for the year.
         """
         zero = np.zeros_like(s.home_value)
-        bank = np.maximum(0.0, s.income_by_treatment.get(BANK, zero))
+        # A deposit's whole return is interest, so its value growth is the base: a
+        # distribution_yield on a bank account is part of that growth, not extra to it.
+        bank = np.maximum(0.0, s.value_growth_by_treatment.get(BANK, zero))
         securities = sum(self._securities_base(s, cfg).values(), start=zero)
         return securities * float(cfg.kest_rate) + bank * float(cfg.kest_bank_interest_rate)
 
@@ -330,6 +364,10 @@ class ATTaxRegime:
     def valid_treatments(self) -> frozenset[str]:
         """The `at.*` tax_treatment keys an Account may carry under this regime."""
         return _TREATMENTS
+
+    def annual_tax_treatments(self) -> frozenset[str]:
+        """Deposits and securities: the only holdings that throw off annual KESt."""
+        return _SECURITIES | {BANK}
 
     def actual_return_treatments(self) -> frozenset[str]:
         """Empty: the actual-return base is a Dutch concept — see `_ACTUAL_RETURN_TREATMENTS`."""
