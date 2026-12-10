@@ -21,7 +21,7 @@ from vuurtoren.engine import project
 
 # tests/ isn't a package on sys.path by default outside pytest; add it for golden_plan.
 sys.path.insert(0, str(Path(__file__).parent.parent / "tests"))
-from golden_plan import (  # ty: ignore[unresolved-import]
+from golden_plan import (  # ty: ignore[import-not-found]
     EXAMPLE_HOUSEHOLD,
     US_HOUSEHOLD,
     build_seeded_plan,

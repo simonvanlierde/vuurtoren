@@ -24,9 +24,13 @@ test("the boot fetches only from this site and cdn.jsdelivr.net", async ({ page,
   expect([...hosts].sort()).toEqual([new URL(baseURL ?? "").host, "cdn.jsdelivr.net"].sort());
 });
 
-test("the site lockfile matches every staged wheel and its pinned version", async ({ request }) => {
+test("the site lockfile matches every staged wheel and its uv.lock version", async ({
+  request,
+}) => {
   const { createHash } = await import("node:crypto");
+  const { readFileSync } = await import("node:fs");
   const pins = (await import("../src/pyodide/wheels.json", { with: { type: "json" } })).default;
+  const uvLock = readFileSync(new URL("../../uv.lock", import.meta.url), "utf8");
   const manifest = await (await request.get("/pyodide/manifest.json")).json();
   const lockfile = await (await request.get("/pyodide/pyodide-lock.json")).json();
   for (const name of manifest.packages) {
@@ -38,8 +42,9 @@ test("the site lockfile matches every staged wheel and its pinned version", asyn
         .update(await wheel.body())
         .digest("hex"),
     ).toBe(pkg.sha256);
-    if (name in pins.pypi) {
-      expect(pkg.version).toBe(pins.pypi[name as keyof typeof pins.pypi]);
+    if (pins.pypi.includes(name)) {
+      const block = uvLock.split("\n[[package]]\n").find((b) => b.startsWith(`name = "${name}"\n`));
+      expect(pkg.version).toBe(/^version = "([^"]+)"/m.exec(block ?? "")?.[1]);
     }
   }
 });

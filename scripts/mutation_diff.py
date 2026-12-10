@@ -18,7 +18,7 @@ import tomllib
 from pathlib import Path
 
 # NOTE: mutmut is in the `mutation` group, which the type-check job does not install.
-from mutmut.mutation.file_mutation import mutate_file_contents  # ty: ignore[unresolved-import]
+from mutmut.mutation.file_mutation import mutate_file_contents  # ty: ignore[import-not-found]
 
 HUNK = re.compile(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@", re.MULTILINE)
 

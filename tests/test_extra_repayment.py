@@ -94,7 +94,7 @@ def _plan(*, extra: str | None = None, from_date: date = date(2027, 1, 1)) -> Pl
 
 def _debt(proj: object) -> np.ndarray:
     """Run 0's debt component as a positive outstanding balance."""
-    return -np.asarray(proj.components["debt"][0])  # ty: ignore[unresolved-attribute]
+    return -np.asarray(proj.components["debt"][0])  # ty: ignore[missing-attribute]
 
 
 MID = (2040 - 2026) * 12

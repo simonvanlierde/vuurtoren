@@ -62,6 +62,11 @@ mutation = [
 [tool.ty.src]
   exclude = ["frontend"]
 
+  # NOTE: mutmut resolves once `--group mutation` is synced, which leaves the import ignore unused.
+  [[tool.ty.overrides]]
+    include = ["scripts/mutation_diff.py"]
+    rules = { unused-ignore-comment = "ignore" }
+
   [tool.ruff.format]
     docstring-code-format = true
 
