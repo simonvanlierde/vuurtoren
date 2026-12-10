@@ -135,7 +135,9 @@ class Assumptions:
     (mortgage payment and VvE) exceed income, so the portfolio funds spending. Flows and
     housing are the same in every run, so drawdown starts in the same month in all of
     them; the rates differ. The withdrawal rate uses up to twelve months of funded
-    spending, annualised and divided by cash plus liquid investments at month-end.
+    spending, annualised and divided by cash plus every account the cash sweep may sell
+    at month-end (an unlocked pension counts; an account before its `liquid_from` does
+    not).
     Each run starts from its first finite positive rate with a positive balance.
     A run also cuts when that balance is exhausted and planned expenses plus housing
     still exceed income. Twelve months in a row of income covering spending end the
@@ -1537,7 +1539,14 @@ def _spending_factor(run: _Run, i: int) -> np.ndarray | float:
         totals["expenses"][window] + totals["housing"][window] - totals["income"][window]
     ) - run.spending_cut[:, window]
     annual = funded.sum(axis=1) * 12.0 / (window.stop - window.start)
-    spendable = run.recorded["cash"][:, i] + run.recorded["liquid_investments"][:, i]
+    # What the sweep could sell at that close, so an unlocked pension counts and a locked
+    # brokerage account does not: the money spending is actually drawn from.
+    closed = run.calc_months[max(i - 1, 0)]
+    sellable = sellable_accounts(run.plan.accounts, closed, a.cash_sweep_order)
+    spendable = run.recorded["cash"][:, i] + sum(
+        (run.history[acc.id][:, i] for acc in sellable if acc.id is not None),
+        start=np.zeros(run.n_runs),
+    )
     has_balance = spendable > 0.0
     rate = np.divide(annual, spendable, out=np.zeros(run.n_runs), where=has_balance)
     if run.initial_rate is None:

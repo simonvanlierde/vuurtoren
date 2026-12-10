@@ -244,3 +244,52 @@ def test_an_unknown_rule_and_an_out_of_range_cut_are_refused() -> None:
         check_assumption_overrides({"guardrail_cut": 1.5})
     with pytest.raises(ValueError, match="guardrail_band"):
         check_assumption_overrides({"guardrail_band": -0.1})
+
+
+def _twin(kind: AccountKind, cash: int) -> PlanInput:
+    """Cash plus 600k in one unlocked `kind` account, untaxed and flat, spending 2000."""
+    accounts = [
+        Account(
+            id=1,
+            household_id=1,
+            owner_person_id=1,
+            name="Cash",
+            kind=AccountKind.CASH,
+            tax_treatment="nl.none",
+            manual_value=Decimal(cash),
+        ),
+        Account(
+            id=2,
+            household_id=1,
+            owner_person_id=1,
+            name="Pot",
+            kind=kind,
+            tax_treatment="nl.none",
+            manual_value=Decimal(600000),
+            liquid_from=date(2026, 1, 1),
+        ),
+    ]
+    living = CashFlow(
+        id=1,
+        household_id=1,
+        label="living",
+        amount_monthly=Decimal(2000),
+        kind=CashFlowKind.EXPENSE,
+    )
+    assumptions = replace(GUARDRAIL, cash_buffer_mode="months")
+    return simple_plan(accounts=accounts, cash_flows=[living], assumptions=assumptions)
+
+
+@pytest.mark.parametrize(
+    "cash",
+    [
+        pytest.param(5000, id="cash-at-buffer"),  # pension left out: the rate never rises
+        pytest.param(30000, id="cash-above-buffer"),  # pension left out: cuts almost at once
+    ],
+)
+def test_an_unlocked_pension_counts_like_the_equity_it_could_have_been(cash: int) -> None:
+    """The rate's base is what the sweep may sell, so the account's kind changes nothing."""
+    pension = project(_twin(AccountKind.PENSION, cash))
+    equity = project(_twin(AccountKind.EQUITY, cash))
+    assert equity.spending_cut.any()
+    np.testing.assert_array_equal(pension.spending_cut, equity.spending_cut)
