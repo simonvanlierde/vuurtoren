@@ -371,9 +371,9 @@ def retire_at(
     flow's share of the residual (shares keep their relative sizes, and the amount is
     quoted in the euros of the retirement month). `residual_monthly=0` is full
     retirement and a positive figure is baristaFIRE, one code path rather than two;
-    joint flows keep flowing, and so does owned income that starts after the retirement
-    month (their own AOW). Nothing to retire from returns the plan untouched rather than
-    dividing by zero.
+    joint flows keep flowing, and so does owned income that starts in or after the
+    retirement month (their own AOW). A flow that ended before it is left alone. Nothing
+    to retire from returns the plan untouched rather than dividing by zero.
 
     `PlanInput` carries `start`, not a month list, so the date is arithmetic: no
     projection happens here, which matters because this runs on every bisection step.
@@ -386,7 +386,10 @@ def retire_at(
         for f in plan.cash_flows
         if f.kind is CashFlowKind.INCOME
         and f.owner_person_id in person_ids
-        and (f.start_date is None or f.start_date <= on_date)
+        # Running before the retirement month: not a job that already ended, and not
+        # income (their own AOW) that starts in or after it.
+        and (f.start_date is None or f.start_date < on_date)
+        and (f.end_date is None or f.end_date >= on_date)
     ]
     total = sum((f.amount_monthly for f in owned), Decimal(0))
     if total <= 0:

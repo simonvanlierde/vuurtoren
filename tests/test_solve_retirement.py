@@ -449,21 +449,29 @@ def test_retire_at_ids_never_collide_with_stored_ones() -> None:
     assert sorted(m.id for m in added) == [-2, -1]
 
 
-def test_owned_income_that_starts_after_retirement_keeps_flowing() -> None:
-    """The person's own AOW is not a job they leave: it neither ends nor starts early."""
-    aow = CashFlow(
-        id=9,
-        household_id=1,
-        label="AOW",
-        amount_monthly=Decimal(1500),
-        kind=CashFlowKind.INCOME,
-        owner_person_id=1,
-        start_date=date(2040, 1, 1),
+def test_the_residual_splits_over_running_flows_and_later_ones_stay_untouched() -> None:
+    """Only income running before the retirement month is retired and shares the residual.
+
+    A job that ended earlier must not dilute the share, and the person's own AOW,
+    starting in or after the retirement month, neither ends nor starts early (issue 86).
+    """
+    retire_month = date(2027, 1, 1)  # month 12 of a plan starting in January 2026
+    salary = _plan().cash_flows[0]
+    old_job = salary.model_copy(update={"id": 7, "label": "old job", "end_date": date(2026, 6, 1)})
+    aow_now = salary.model_copy(
+        update={
+            "id": 8,
+            "label": "AOW",
+            "amount_monthly": Decimal(1500),
+            "start_date": retire_month,
+        }
     )
-    plan = replace(_plan(), cash_flows=[*_plan().cash_flows, aow])
+    aow_later = aow_now.model_copy(update={"id": 9, "start_date": date(2040, 1, 1)})
+    plan = replace(_plan(), cash_flows=[*_plan().cash_flows, old_job, aow_now, aow_later])
     out = retire_at(plan, 12, person_ids=[1], residual_monthly=Decimal(1000))
-    assert aow in out.cash_flows
-    assert [f.amount_monthly for f in out.cash_flows if f.id < 0] == [Decimal(5000)]
+    changes = [m.params for m in out.milestones if isinstance(m.params, IncomeChange)]
+    assert [c.new_amount_monthly for c in changes] == [Decimal(1000)]
+    assert {aow_now, aow_later, old_job} <= set(out.cash_flows)
 
 
 @pytest.mark.parametrize("at_month", [-1, 10_000])
