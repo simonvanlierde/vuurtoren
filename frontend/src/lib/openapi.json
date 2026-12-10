@@ -1299,7 +1299,7 @@
     "/api/import": {
       "post": {
         "summary": "Import Household",
-        "description": "Load a whole household from an export document.\n\nIds are preserved verbatim, which keeps every foreign key valid without remapping —\nincluding the ones buried in milestone `params` and scenario `overrides` dict-keys.\nThat makes the target an *empty* database: the browser build opens one each session\nand a restore starts clean, so a colliding id is refused with 409 rather than merged.\nNOTE: preserve-ids-into-empty-DB. Merging into a populated database would mean\nremapping every id (and rewriting those embedded references) — the reason it 409s.",
+        "description": "Load a whole household from an export document into an empty database.\n\nSee `import_document`. A document whose rows name anything outside it, or whose\nscenario a save would refuse, is a 422; a database that already holds a household\nis a 409. Either way nothing is written.",
         "operationId": "import_household_api_import_post",
         "requestBody": {
           "content": {

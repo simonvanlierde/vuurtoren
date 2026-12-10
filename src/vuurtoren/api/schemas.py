@@ -460,7 +460,78 @@ class ImportDocument(BaseModel):
             _check_cash_flow(f)
         for p in self.people:
             _check_country(p.tax_residence)
+        _check_references(self)
+        for s in self.scenarios:
+            # The checks a scenario save runs, so a stored scenario can always project.
+            try:
+                check_tax_overrides(s.overrides.tax)
+                check_assumption_overrides(s.overrides.assumptions)
+            except ValueError as exc:
+                msg = f"scenario {s.id} ({s.name!r}): {exc}"
+                raise ValueError(msg) from exc
         return self
+
+
+# A field named with one of these suffixes holds the id of that kind of row.
+_REF_SUFFIXES = (
+    ("household_id", "household"),
+    ("person_id", "person"),
+    ("account_id", "account"),
+    ("cash_flow_id", "cash_flow"),
+)
+# Dicts keyed by row id: milestone `retag`, and scenario `overrides.accounts`/`.cash_flows`.
+_ID_KEYED = {"retag": "account", "accounts": "account", "cash_flows": "cash_flow"}
+
+
+def _check_references(doc: ImportDocument) -> None:
+    """Refuse a row that names a household, person, account or cash flow the document lacks.
+
+    Import keeps ids verbatim, so such a reference would graft the row onto a household
+    the document does not describe. The walk goes by field name, through milestone params
+    and scenario overrides too, so a new `*_person_id` field is covered without a list.
+    """
+    ids: dict[str, set[object]] = {
+        "household": {doc.household.id},
+        "person": {p.id for p in doc.people},
+        "account": {a.id for a in doc.accounts},
+        "cash_flow": {c.id for c in doc.cash_flows},
+    }
+    sections = {
+        "person": doc.people,
+        "account": doc.accounts,
+        "price point": doc.price_points,
+        "cash flow": doc.cash_flows,
+        "milestone": doc.milestones,
+        "scenario": doc.scenarios,
+    }
+    for name, rows in sections.items():
+        for row in rows:
+            if where := _outside_reference(row.model_dump(), ids, ""):
+                msg = f"{name} {row.id}: {where} points outside the document"
+                raise ValueError(msg)
+
+
+def _outside_reference(node: object, ids: dict[str, set[object]], path: str) -> str | None:
+    """The path and value of the first reference in `node` that `ids` lacks, if any."""
+    items = (
+        enumerate(node)
+        if isinstance(node, list)
+        else node.items()
+        if isinstance(node, dict)
+        else ()
+    )
+    for key, value in items:
+        where = f"{path}.{key}" if path else str(key)
+        if isinstance(value, dict) and (keyed := _ID_KEYED.get(key)):
+            for ref in value:
+                if int(ref) not in ids[keyed]:
+                    return f"{where} key {ref}"
+        kind = next((k for suffix, k in _REF_SUFFIXES if str(key).endswith(suffix)), None)
+        if kind and value is not None and value not in ids[kind]:
+            return f"{where} {value}"
+        if found := _outside_reference(value, ids, where):
+            return found
+    return None
 
 
 # --- compute responses ---

@@ -318,7 +318,7 @@ export function useRefreshPrices() {
 }
 
 /** POST /api/import — load a whole household from an export document. The server
- * imports only into an empty database (it 409s on any id collision), so the caller
+ * imports only into an empty database (it 409s while any household exists), so the caller
  * surfaces that message rather than merging. Invalidates every query on success. */
 export function useImportHousehold() {
   const queryClient = useQueryClient();
