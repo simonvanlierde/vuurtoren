@@ -490,7 +490,7 @@ def _check_references(doc: ImportDocument) -> None:
     the document does not describe. The walk goes by field name, through milestone params
     and scenario overrides too, so a new `*_person_id` field is covered without a list.
     """
-    ids: dict[str, set[object]] = {
+    ids: dict[str, set[int | None]] = {
         "household": {doc.household.id},
         "person": {p.id for p in doc.people},
         "account": {a.id for a in doc.accounts},
@@ -505,13 +505,33 @@ def _check_references(doc: ImportDocument) -> None:
         "scenario": doc.scenarios,
     }
     for name, rows in sections.items():
+        seen: set[int] = set()
         for row in rows:
+            if row.id in seen:
+                msg = f"two {name} rows share id {row.id}"
+                raise ValueError(msg)
+            seen.add(row.id)
             if where := _outside_reference(row.model_dump(), ids, ""):
                 msg = f"{name} {row.id}: {where} points outside the document"
                 raise ValueError(msg)
 
 
-def _outside_reference(node: object, ids: dict[str, set[object]], path: str) -> str | None:
+def _as_id(value: object) -> int | None:
+    """`value` as a row id, or None when it cannot be one.
+
+    A numeric string counts: untyped overrides (`added_milestones`) may hold `"1"`, which
+    the projection's `Milestone.model_validate` coerces, so such an export must re-import.
+    """
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str) and value.isdecimal():
+        return int(value)
+    return None
+
+
+def _outside_reference(node: object, ids: dict[str, set[int | None]], path: str) -> str | None:
     """The path and value of the first reference in `node` that `ids` lacks, if any."""
     items = (
         enumerate(node)
@@ -524,11 +544,13 @@ def _outside_reference(node: object, ids: dict[str, set[object]], path: str) -> 
         where = f"{path}.{key}" if path else str(key)
         if isinstance(value, dict) and (keyed := _ID_KEYED.get(key)):
             for ref in value:
-                if int(ref) not in ids[keyed]:
-                    return f"{where} key {ref}"
+                if _as_id(ref) not in ids[keyed]:
+                    return f"{where} key {ref!r}"
         kind = next((k for suffix, k in _REF_SUFFIXES if str(key).endswith(suffix)), None)
-        if kind and value is not None and value not in ids[kind]:
-            return f"{where} {value}"
+        if kind and value is not None:
+            if _as_id(value) not in ids[kind]:
+                return f"{where} {value!r}"
+            continue
         if found := _outside_reference(value, ids, where):
             return found
     return None

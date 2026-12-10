@@ -1331,6 +1331,67 @@ def test_a_shifted_export_imports_into_an_empty_database(client: TestClient) -> 
     assert client.get("/api/export", params={"household_id": hh_id + _SHIFT}).json() == shifted
 
 
+def _empty_db_export(client: TestClient) -> dict[str, Any]:
+    """A rich export, with the database emptied so only the document decides."""
+    hh_id = _seed_rich_household(client)
+    doc = client.get("/api/export").json()
+    assert client.delete(f"/api/households/{hh_id}/all").status_code == 204
+    return doc
+
+
+def _added_retire(doc: dict[str, Any], person_id: object) -> list[dict[str, Any]]:
+    """An `added_milestones` entry, stored untyped, that retires `person_id`."""
+    return [
+        {
+            "id": 99,
+            "household_id": doc["household"]["id"],
+            "label": "Retire",
+            "on_date": "2050-01-01",
+            "params": {"type": "retire", "person_id": person_id},
+        }
+    ]
+
+
+@pytest.mark.parametrize("person_id", [[1], {"id": 1}, True, "abc"])
+def test_import_refuses_a_reference_that_is_not_an_id(
+    client: TestClient, person_id: object
+) -> None:
+    """An untyped override holding a list, dict, bool or word where an id belongs is a 422."""
+    doc = _empty_db_export(client)
+    doc["scenarios"][0]["overrides"]["added_milestones"] = _added_retire(doc, person_id)
+
+    resp = client.post("/api/import", json=doc)
+
+    assert resp.status_code == 422, resp.text
+    assert "outside" in resp.text
+    assert _row_count(client) == 0
+
+
+def test_import_accepts_an_added_milestone_id_stored_as_a_string(client: TestClient) -> None:
+    """Projection coerces `"1"` to person 1, so a household holding one still round-trips."""
+    doc = _empty_db_export(client)
+    person_id = doc["people"][0]["id"]
+    doc["scenarios"][0]["overrides"]["added_milestones"] = _added_retire(doc, str(person_id))
+
+    assert client.post("/api/import", json=doc).status_code == 201, doc
+    assert client.get("/api/export").json() == doc
+
+
+@pytest.mark.parametrize(
+    "section", ["people", "accounts", "price_points", "cash_flows", "milestones", "scenarios"]
+)
+def test_import_refuses_two_rows_with_one_id(client: TestClient, section: str) -> None:
+    """A duplicate id is a malformed document (422), not a populated database (409)."""
+    doc = _empty_db_export(client)
+    doc[section].append(doc[section][0])
+
+    resp = client.post("/api/import", json=doc)
+
+    assert resp.status_code == 422, resp.text
+    assert "share id" in resp.text
+    assert _row_count(client) == 0
+
+
 def test_import_accepts_a_0_1_0_export_with_an_empty_milestones_override(
     tmp_path: Path,
 ) -> None:
