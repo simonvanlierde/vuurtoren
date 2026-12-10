@@ -27,8 +27,8 @@ from vuurtoren.tax.nl.box1 import gross_to_net
 from vuurtoren.tax.nl.config import NLTaxConfig
 
 # Each example runs one or more 60-year projections, so keep the count low enough for
-# the gate; the deadline is off because a projection's time varies with the horizon.
-ENGINE = settings(max_examples=30, deadline=None, suppress_health_check=[HealthCheck.too_slow])
+# the gate. tests/conftest.py turns the deadline off for the whole suite.
+ENGINE = settings(max_examples=30, suppress_health_check=[HealthCheck.too_slow])
 
 euros = st.integers(min_value=0, max_value=2_000_000)
 spending = st.integers(min_value=500, max_value=6_000)
@@ -152,7 +152,8 @@ def test_a_one_month_spell_abroad_leaves_the_next_dutch_year_alone(
     assert away == pytest.approx(home, rel=0.4 * rate + 1e-3, abs=1.0)
 
 
-@ENGINE
+# Each example is a bisection over the horizon, about ten projections.
+@settings(ENGINE, max_examples=10)
 @given(
     equity=st.integers(0, 6_000_000),
     spend=st.integers(1_000, 5_000),
