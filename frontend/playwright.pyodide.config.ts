@@ -4,6 +4,8 @@ import { defineConfig } from "@playwright/test";
 // is pure static files served by `vite preview`, and its Pyodide cold boot is slow, so it
 // gets its own config, testDir, and generous timeouts. Run: pnpm exec playwright test
 // --config playwright.pyodide.config.ts
+// Port E2E_PORT+2, so it never meets playwright.config.ts's two servers; reuse as there.
+const port = Number(process.env.E2E_PORT ?? 8123) + 2;
 export default defineConfig({
   testDir: "e2e-pyodide",
   workers: process.env.CI ? 1 : undefined,
@@ -15,16 +17,15 @@ export default defineConfig({
       testMatch: "**/pyodide-demo.spec.ts",
     })),
   ],
-  use: { baseURL: "http://127.0.0.1:8125", locale: "en-US" },
+  use: { baseURL: `http://127.0.0.1:${port}`, locale: "en-US" },
   timeout: 180_000,
   // The boot pulls the Pyodide runtime from the CDN, so a transient network hiccup can
   // fail it. Retry in CI rather than masking real breakage with continue-on-error.
   retries: process.env.CI ? 2 : 0,
   webServer: {
-    command:
-      "pnpm build:browser && pnpm exec vite preview --mode pyodide --host 127.0.0.1 --port 8125 --strictPort",
-    url: "http://127.0.0.1:8125/",
-    reuseExistingServer: !process.env.CI,
+    command: `pnpm build:browser && pnpm exec vite preview --mode pyodide --host 127.0.0.1 --port ${port} --strictPort`,
+    url: `http://127.0.0.1:${port}/`,
+    reuseExistingServer: process.env.E2E_REUSE === "1",
     timeout: 300_000,
   },
 });

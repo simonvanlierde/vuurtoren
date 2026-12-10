@@ -7,8 +7,8 @@ import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 
 // One service, one origin: the build lands in src/vuurtoren/static/,
-// which FastAPI mounts directly. `npm run dev` proxies /api to the same port
-// uvicorn listens on so the browser never sees a second origin.
+// which FastAPI mounts directly. `pnpm dev` proxies /api to the port
+// uvicorn listens on (VUURTOREN_PORT, default 8000) so the browser never sees a second origin.
 // GitHub Pages serves a project site under /<repo>/, so the deploy workflow passes that
 // path as VITE_BASE (from actions/configure-pages). Defaults to "/" for a root/custom-domain
 // site. import.meta.env.BASE_URL then carries it to the worker for its /pyodide/* fetches.
@@ -50,7 +50,7 @@ export default defineConfig({
   worker: { format: "es" },
   server: {
     proxy: {
-      "/api": "http://127.0.0.1:8000",
+      "/api": `http://127.0.0.1:${process.env.VUURTOREN_PORT ?? 8000}`,
     },
   },
   test: {

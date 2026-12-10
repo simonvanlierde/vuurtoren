@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-test.use({ baseURL: "http://127.0.0.1:8124" });
+// The empty server playwright.config.ts starts at E2E_PORT+1.
+test.use({ baseURL: `http://127.0.0.1:${Number(process.env.E2E_PORT ?? 8123) + 1}` });
 
 test("first run: create household, person, account and flow through the UI", async ({
   page,

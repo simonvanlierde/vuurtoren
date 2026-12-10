@@ -6,6 +6,7 @@ itself never touches the database), `/api/export` (the whole household as one JS
 document), and a static mount for the built frontend.
 """
 
+import os
 from contextlib import asynccontextmanager
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
@@ -115,7 +116,7 @@ if _static_dir.is_dir():
 
 
 def main() -> None:
-    """Serve the app on loopback — the `vuurtoren` console script."""
+    """Serve the app on loopback at `VUURTOREN_PORT` (default 8000): the `vuurtoren` script."""
     import uvicorn  # noqa: PLC0415 -- deferred so importing the app does not start the server
 
-    uvicorn.run(app, host="127.0.0.1", port=8000)
+    uvicorn.run(app, host="127.0.0.1", port=int(os.environ.get("VUURTOREN_PORT", "8000")))
