@@ -35,10 +35,11 @@ test.describe("Narrow touch layouts", () => {
             .getByRole("tablist", { name: /^(Decisions|Evidence)$/ })
             .getByRole("tab");
           expect(await deckTabs.count()).toBeGreaterThanOrEqual(7);
-          for (const right of await deckTabs.evaluateAll((els) =>
-            els.map((el) => el.getBoundingClientRect().right),
-          )) {
-            expect(right).toBeLessThanOrEqual(width);
+          // boundingBox, not evaluateAll: a page-world read after a named getByRole crashes
+          // Playwright's Firefox 159 (microsoft/playwright#43967).
+          for (const tab of await deckTabs.all()) {
+            const box = await tab.boundingBox();
+            expect((box?.x ?? Infinity) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
           }
           const scenarios = page.getByRole("tab", { name: "Scenarios", exact: true });
           await scenarios.scrollIntoViewIfNeeded();
