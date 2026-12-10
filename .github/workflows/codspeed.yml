@@ -2,12 +2,23 @@ name: CodSpeed
 
 # Benchmarks the engine and tax primitives under CodSpeed's CPU simulation, which counts
 # instructions rather than timing them, so results are stable on a shared runner.
-# Push to main records the baseline each pull request is compared against.
+# Push to main records the baseline each pull request is compared against. A pull
+# request runs only when it touches benchmarked code or its inputs, and drafts wait
+# until marked ready: a run takes 9 minutes or more. The check is not required on main.
 on:
   push:
     branches: [main]
     paths-ignore: ["**.md", "docs/**", "LICENSE", ".pre-commit-config.yaml"]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "src/vuurtoren/**"
+      - "tests/benchmarks/**"
+      - "tests/golden_plan.py"
+      - "household*.example.toml"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/codspeed.yml"
   # Lets CodSpeed trigger backtest runs to build up initial history.
   workflow_dispatch:
 
@@ -23,6 +34,7 @@ concurrency:
 jobs:
   benchmarks:
     name: Run benchmarks
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     permissions:
       contents: read
