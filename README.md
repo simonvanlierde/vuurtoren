@@ -59,8 +59,9 @@ uv run python -m vuurtoren.seed
 ```
 
 `data/household.toml` is gitignored. Nothing about a real household is ever committed.
-Before an update migrates `data/vuurtoren.db`, the app copies it to
-`vuurtoren.db.pre-<revision>.bak` in the same folder and keeps the three newest copies.
+Before the app migrates its database after an update, it copies the file to
+`<name>.pre-<revision>.bak` in the same folder and keeps the three newest copies.
+`just migrate` (`alembic upgrade head`) makes no copy.
 
 ## MCP server
 

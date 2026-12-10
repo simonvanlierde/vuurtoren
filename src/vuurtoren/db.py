@@ -1,9 +1,11 @@
 """Database plumbing: the Money type, the engine factory, schema creation."""
 
+import glob
 import logging
 import os
 import sqlite3
 import sys
+import tempfile
 import threading
 from contextlib import closing
 from decimal import ROUND_HALF_UP, Decimal
@@ -185,23 +187,51 @@ def _backup_before_upgrade(path: Path) -> None:
     """Copy a database that is about to be migrated to `<name>.pre-<rev>.bak` beside it.
 
     Several migrations drop columns or rewrite stored overrides, and the file is often
-    the only copy of someone's plan. Only the newest few backups are kept.
+    the only copy of someone's plan. A file with tables but no revision (from before
+    Alembic) is copied as `pre-unversioned`. Only the newest few backups are kept.
+
+    Raises `RuntimeError` naming the file and its folder when the copy fails (a full
+    disk, a read-only folder), so the upgrade never runs without one.
     """
     if not path.is_file():
         return
-    rev = _revision(path)
-    if rev is None or rev == _head():
-        return
-    target = path.with_name(f"{path.name}.pre-{rev}.bak")
-    # backup() copies a consistent snapshot, WAL contents included; a file copy would not.
-    with (
-        closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)) as src,
-        closing(sqlite3.connect(target)) as dst,
-    ):
-        src.backup(dst)
+    tmp: Path | None = None
+    try:
+        if _revision(path) == _head():
+            return
+        fd, name = tempfile.mkstemp(dir=path.parent, prefix=f"{path.name}.", suffix=".tmp")
+        os.close(fd)
+        tmp = Path(name)
+        # backup() copies a consistent snapshot, WAL contents included; a file copy would not.
+        with (
+            closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)) as src,
+            closing(sqlite3.connect(tmp)) as dst,
+        ):
+            src.backup(dst)
+            # Read the revision from the copy, not the file: another process may have
+            # migrated the file since the check above.
+            tables = {r[0] for r in dst.execute("SELECT name FROM sqlite_master")}
+            rev = (
+                dst.execute("SELECT version_num FROM alembic_version").fetchone()[0]
+                if "alembic_version" in tables
+                else None
+            )
+        if not tables or rev == _head():
+            tmp.unlink()
+            return
+        target = path.with_name(f"{path.name}.pre-{rev or 'unversioned'}.bak")
+        tmp.replace(target)
+    except (OSError, sqlite3.Error) as e:
+        if tmp is not None:
+            tmp.unlink(missing_ok=True)
+        msg = f"could not back up {path} into {path.parent} before migrating it: {e}"
+        raise RuntimeError(msg) from e
     _log.warning("backed up %s to %s before migrating it", path, target)
-    backups = sorted(path.parent.glob(f"{path.name}.pre-*.bak"), key=lambda p: p.stat().st_mtime_ns)
-    for old in backups[:-_BACKUPS_KEPT]:
+    others = sorted(
+        (p for p in path.parent.glob(f"{glob.escape(path.name)}.pre-*.bak") if p != target),
+        key=lambda p: p.stat().st_mtime_ns,
+    )
+    for old in others[: max(len(others) - (_BACKUPS_KEPT - 1), 0)]:
         old.unlink()
 
 
@@ -217,7 +247,7 @@ def upgrade_to_head(engine: Engine) -> None:
 
     On an empty file that means creating the schema from scratch, so this is the only
     call the app needs at startup. A file that is behind gets a backup beside it first
-    (see `_backup_before_upgrade`).
+    (see `_backup_before_upgrade`); when that copy fails, nothing is migrated.
 
     A no-op in the browser: alembic is not shipped to wasm (no wheel, and there are no
     migrations to replay against a database created fresh in MEMFS every load). The

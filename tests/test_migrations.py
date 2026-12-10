@@ -140,6 +140,103 @@ def test_no_backup_for_a_new_or_current_database(tmp_path: Path) -> None:
     assert list(tmp_path.glob("*.bak")) == []
 
 
+def _at_old_revision(path: Path) -> Path:
+    engine = make_engine(path)
+    _migrate(engine, _BEFORE_DROP)
+    engine.dispose()
+    return path.with_name(f"{path.name}.pre-{_BEFORE_DROP}.bak")
+
+
+def _stamped(path: Path) -> list[tuple[str]]:
+    with closing(sqlite3.connect(path)) as conn:
+        return conn.execute("SELECT version_num FROM alembic_version").fetchall()
+
+
+def test_a_backup_of_a_file_already_migrated_is_dropped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A second process that saw the old revision must not overwrite the good backup.
+
+    Between its check and its copy, the first process migrated the file to head.
+    """
+    path = tmp_path / "vuurtoren.db"
+    good = _at_old_revision(path)
+    upgrade_to_head(make_engine(path))
+    good_bytes = good.read_bytes()
+    monkeypatch.setattr(db, "_revision", lambda _path: _BEFORE_DROP)
+
+    upgrade_to_head(make_engine(path))
+
+    assert good.read_bytes() == good_bytes
+    assert sorted(p.name for p in tmp_path.iterdir() if "vuurtoren.db." in p.name) == [good.name]
+
+
+def test_junk_at_the_backup_name_does_not_block_the_upgrade(tmp_path: Path) -> None:
+    """A half-written file left at the target name is replaced, not opened as a database."""
+    path = tmp_path / "vuurtoren.db"
+    target = _at_old_revision(path)
+    target.write_bytes(b"not a database")
+
+    upgrade_to_head(make_engine(path))
+
+    assert _stamped(target) == [(_BEFORE_DROP,)]
+
+
+def test_pruning_reads_only_this_files_backups(tmp_path: Path) -> None:
+    """`plan[1].db` is a glob pattern that also matches `plan1.db`."""
+    others = [tmp_path / f"plan1.db.pre-r{i}.bak" for i in range(4)]
+    for other in others:
+        other.write_bytes(b"")
+    path = tmp_path / "plan[1].db"
+    target = _at_old_revision(path)
+
+    upgrade_to_head(make_engine(path))
+
+    assert target.is_file()
+    assert all(other.is_file() for other in others)
+
+
+def test_the_new_backup_is_never_pruned(tmp_path: Path) -> None:
+    """Older backups with mtimes in the future (a clock change) must not outrank it."""
+    path = tmp_path / "vuurtoren.db"
+    future = [tmp_path / f"vuurtoren.db.pre-f{i}.bak" for i in range(3)]
+    for old in future:
+        old.write_bytes(b"")
+        os.utime(old, (4_000_000_000, 4_000_000_000))
+    target = _at_old_revision(path)
+
+    upgrade_to_head(make_engine(path))
+
+    assert target.is_file()
+    assert len(list(tmp_path.glob("*.bak"))) == 3
+
+
+def test_a_database_without_alembic_version_is_backed_up(tmp_path: Path) -> None:
+    """A file with tables but no revision (pre-Alembic) fails the upgrade; keep a copy first."""
+    path = tmp_path / "vuurtoren.db"
+    create_all(make_engine(path))
+
+    with pytest.raises(Exception, match="already exists"):
+        upgrade_to_head(make_engine(path))
+
+    assert (tmp_path / "vuurtoren.db.pre-unversioned.bak").is_file()
+
+
+def test_a_failed_backup_stops_the_upgrade_and_names_the_folder(tmp_path: Path) -> None:
+    """Migrating without the copy would risk the only copy of the plan."""
+    folder = tmp_path / "ro"
+    folder.mkdir()
+    path = folder / "vuurtoren.db"
+    _at_old_revision(path)
+    folder.chmod(0o555)
+    try:
+        with pytest.raises(RuntimeError, match=f"could not back up {path}"):
+            upgrade_to_head(make_engine(path))
+    finally:
+        folder.chmod(0o755)
+    assert _stamped(path) == [(_BEFORE_DROP,)]
+
+
 # --- data migrations ---
 
 _BEFORE_DROP = "7723b1f65327"  # the head v0.1.0 shipped

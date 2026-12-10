@@ -192,7 +192,8 @@ migrations per test is slow. `tests/test_migrations.py` stops the two drifting a
 fails on a mapping the migrations do not account for, which otherwise shows up as
 `no such column` in a running server.
 
-A database from before Alembic needs `uv run alembic stamp head` once.
+A database from before Alembic needs `uv run alembic stamp head` once. Until then the app
+stops at startup with "table ... already exists", after saving a `pre-unversioned` copy.
 
 ## The golden baselines
 
