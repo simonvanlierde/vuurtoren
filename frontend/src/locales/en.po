@@ -1355,7 +1355,7 @@ msgid "editor.deleteConfirmBody"
 msgstr "This cannot be undone."
 
 msgid "editor.decimalShape"
-msgstr "Enter an amount like 1234.56"
+msgstr "Enter an amount like 140000 or 1234,56. Leave out the thousands separator: 140.000 could mean 140 or 140000."
 
 msgid "editor.price.title"
 msgstr "Record price/value"
@@ -1721,7 +1721,7 @@ msgid "editor.milestone.annualRate"
 msgstr "Interest rate (fraction)"
 
 msgid "editor.milestone.annualRateHint"
-msgstr "0.044 = 4.4%"
+msgstr "0,044 = 4,4%"
 
 msgid "editor.milestone.termMonths"
 msgstr "Term (months)"

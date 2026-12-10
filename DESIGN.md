@@ -206,6 +206,12 @@ probability) is set in Bricolage at display size with tabular numerals. A figure
 evidence stays in Public Sans at body size. Nothing in between.
 **The Body Stays Small Rule.** `text-sm` is the body. Add emphasis with weight (500 or
 600) or the display face, not by stepping up to `text-base`.
+**The Dutch Numbers Rule.** Numbers are written the Dutch way in both locales: `.` groups
+thousands and `,` is the decimal comma (`€ 140.000`, `4,4%`, `1.000 runs`). Format with
+`nl-NL` (`lib/money.ts`), never the UI locale; dates are the exception and follow the
+locale (`juni 2042`, `June 2042`). An amount field reads what it shows: `140.000` and
+`1.234,56` work, and so do `140000` and `1234.56`. Input that could be off by a factor
+1000 is refused, not guessed: `140,000` everywhere, and `140.000` in English.
 
 ## Layout
 
@@ -287,6 +293,9 @@ primary action uses a full-strength foreground border (`emphasis`) rather than a
   50 % composited to 1.7:1 on paper; opaque it clears 3:1.
 - **Error:** `aria-invalid` turns the stroke brick with a 20 % brick ring. The message
   sits under the field in `text-sm` brick. **Disabled:** 50 % opacity, not-allowed cursor.
+- **Amounts:** a text input with `inputMode="decimal"`, never `type="number"`, read by
+  `parseAmountInput` (the Dutch Numbers Rule). A stored amount pre-fills with the decimal
+  comma and no grouping (`140000,00`).
 - **Range slider:** a hairline ink rail and a 24 px ink thumb, neutral by the One Light
   Rule; amber appears only as the opaque focus ring around the thumb. `py-3.5` gives a
   44 px hit area.

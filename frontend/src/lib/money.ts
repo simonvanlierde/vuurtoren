@@ -8,6 +8,8 @@
  * (2^53 / 100) — a BigInt cents type would be needed only past that ceiling.
  */
 
+import type { Locale } from "./i18n";
+
 const EUR_FORMAT = new Intl.NumberFormat("nl-NL", { style: "currency", currency: "EUR" });
 const PERCENT_FORMAT = new Intl.NumberFormat("nl-NL", {
   style: "percent",
@@ -100,7 +102,56 @@ export function parsePercentInput(text: string): number | null {
   return Number.isFinite(n) ? n / 100 : null;
 }
 
-/** Shape check for a user-typed Decimal string (client validates shape only). */
-export function isDecimalString(s: string): boolean {
-  return /^-?\d+(\.\d+)?$/.test(s.trim());
+/** A thousands-grouped integer ("1.234.567" with `sep` "."), ungrouped; else null. */
+function ungroup(int: string, sep: string): string | null {
+  return new RegExp(`^\\d{1,3}(\\${sep}\\d{3})+$`).test(int) ? int.replaceAll(sep, "") : null;
+}
+
+/**
+ * A typed amount (money, unit count or exact rate) as the API's Decimal string, or null
+ * when it is not one. The app shows numbers in Dutch format in both locales (DESIGN.md
+ * "Numbers"), so "1.234,56" reads the same everywhere, and so do "1234.56" and
+ * "1,234.56": when both separators occur, or one repeats, or one is not followed by
+ * exactly three digits, only one reading exists.
+ *
+ * The rest are a factor 1000 apart. "140.000" is € 140.000 in nl, as the app displays
+ * it; in en it is refused, as it could be 140. "140,000" is refused in both: Dutch
+ * reads 140, English 140000. Refusing is the one rule that cannot save the wrong amount.
+ */
+export function parseAmountInput(text: string, locale: Locale): string | null {
+  const m = /^(-?)€?(-?)([\d.,]+)$/.exec(text.replace(/\s/g, ""));
+  if (!m || (m[1] && m[2])) return null;
+  const sign = m[1] || m[2];
+  const body = m[3];
+  const dot = body.lastIndexOf(".");
+  const comma = body.lastIndexOf(",");
+  let int: string | null = body;
+  let frac = "";
+  if (dot >= 0 && comma >= 0) {
+    const at = Math.max(dot, comma);
+    int = ungroup(body.slice(0, at), dot > comma ? "," : ".");
+    frac = body.slice(at + 1);
+  } else if (dot >= 0 || comma >= 0) {
+    const sep = dot >= 0 ? "." : ",";
+    const parts = body.split(sep);
+    if (parts.length > 2) int = ungroup(body, sep);
+    else {
+      [int, frac] = parts;
+      if (frac.length === 3 && /^[1-9]\d{0,2}$/.test(int)) {
+        if (sep === "," || locale !== "nl") return null;
+        int += frac;
+        frac = "";
+      } else if (frac === "") return null;
+    }
+  }
+  if (int === null || !/^\d*$/.test(int) || (int === "" && frac === "")) return null;
+  return `${sign}${int || "0"}${frac ? `.${frac}` : ""}`;
+}
+
+/** An API Decimal string ("140000.00") as an editor draft: Dutch decimal comma, no
+ * grouping, so a user who deletes the cents is left with "140000", not "140.000". */
+export function amountInputText(value: string): string {
+  const text = value.replace(".", ",");
+  // "1,250" (units) would come back refused as ambiguous; a trailing zero keeps the value.
+  return /^-?[1-9]\d{0,2},\d{3}$/.test(text) ? `${text}0` : text;
 }

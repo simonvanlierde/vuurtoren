@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  amountInputText,
   formatBalance,
   formatCents,
   formatEuros,
@@ -7,7 +8,7 @@ import {
   formatMoney,
   formatPercent,
   formatShare,
-  isDecimalString,
+  parseAmountInput,
   parsePercentInput,
   percentInputText,
   toCents,
@@ -118,13 +119,42 @@ describe("the assumption rail's percent box", () => {
   });
 });
 
-describe("isDecimalString", () => {
-  it("accepts plain decimal strings and rejects everything else", () => {
-    for (const ok of ["0", "1234.56", "-12.5", "0.923456", " 12 "]) {
-      expect(isDecimalString(ok)).toBe(true);
-    }
-    for (const bad of ["", "12,50", "1e5", "twaalf", "12."]) {
-      expect(isDecimalString(bad)).toBe(false);
+describe("parseAmountInput", () => {
+  // [typed, nl, en]. A lone separator followed by exactly three digits is the one input
+  // that reads two ways a factor 1000 apart: nl takes "." as grouping (the app shows
+  // € 140.000), en refuses, and both refuse "140,000".
+  it.each([
+    ["140.000", "140000", null],
+    ["140.000,50", "140000.50", "140000.50"],
+    ["140000", "140000", "140000"],
+    ["1234,56", "1234.56", "1234.56"],
+    ["1234.56", "1234.56", "1234.56"],
+    ["-50.000", "-50000", null],
+    ["1.234.567,89", "1234567.89", "1234567.89"],
+    ["140,000", null, null],
+    ["140,000.50", "140000.50", "140000.50"],
+    ["1,234,567", "1234567", "1234567"],
+    ["0.125", "0.125", "0.125"],
+    ["0,044", "0.044", "0.044"],
+    ["1234.567", "1234.567", "1234.567"],
+    ["€ 1.234,5", "1234.5", "1234.5"],
+    [" 12 ", "12", "12"],
+    ["", null, null],
+    ["12,3,4", null, null],
+    ["1.2.3", null, null],
+    ["12.", null, null],
+    ["1e5", null, null],
+    ["twaalf", null, null],
+  ])("%j reads as nl %j, en %j", (typed, nl, en) => {
+    expect(parseAmountInput(typed, "nl")).toBe(nl);
+    expect(parseAmountInput(typed, "en")).toBe(en);
+  });
+
+  it("never turns a draft it pre-filled into a different amount", () => {
+    for (const api of ["140000.00", "-50000.00", "0.044", "1.250", "12.5", "1.234567"]) {
+      for (const locale of ["nl", "en"] as const) {
+        expect(Number(parseAmountInput(amountInputText(api), locale))).toBe(Number(api));
+      }
     }
   });
 });

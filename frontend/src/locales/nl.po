@@ -1355,7 +1355,7 @@ msgid "editor.deleteConfirmBody"
 msgstr "Dit kan niet ongedaan worden gemaakt."
 
 msgid "editor.decimalShape"
-msgstr "Voer een bedrag in zoals 1234.56"
+msgstr "Vul een bedrag in zoals 140.000 of 1234,56. Bij 140,000 is niet duidelijk of je 140 of 140000 bedoelt."
 
 msgid "editor.price.title"
 msgstr "Koers/waarde vastleggen"
@@ -1721,7 +1721,7 @@ msgid "editor.milestone.annualRate"
 msgstr "Rente (fractie)"
 
 msgid "editor.milestone.annualRateHint"
-msgstr "0.044 = 4,4%"
+msgstr "0,044 = 4,4%"
 
 msgid "editor.milestone.termMonths"
 msgstr "Looptijd (maanden)"
