@@ -87,10 +87,6 @@ jobs:
       - run: uv run ty check
       - run: pnpm run check
         working-directory: frontend
-      # Fails on a high or critical advisory in the frontend lockfile; dependabot's
-      # security PRs fix those, unless an override pins the package below the fix.
-      - run: pnpm audit --audit-level high
-        working-directory: frontend
 
       - name: Check dependency licenses
         run: |
@@ -125,6 +121,26 @@ jobs:
       # the other. The smoke test fetches native Pyodide wheels from the pinned CDN path.
       - if: ${{ !cancelled() && (steps.playwright.outcome == 'success' || steps.playwright.outcome == 'failure') }}
         run: pnpm exec playwright test --config playwright.pyodide.config.ts
+        working-directory: frontend
+
+  # Fails on a high or critical advisory in the frontend lockfile; dependabot's security
+  # PRs fix those, unless an override pins the package below the fix. A job of its own,
+  # not a step in the required one: a newly published advisory or a registry outage
+  # shows red here without blocking unrelated merges.
+  audit:
+    name: frontend audit
+    if: >-
+      github.event_name != 'pull_request' || (!github.event.pull_request.draft &&
+      (github.event.action != 'labeled' || github.event.label.name == 'e2e'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup-frontend
+      # Reads the lockfile only, so no install.
+      - run: pnpm audit --audit-level high
         working-directory: frontend
 
   workflow-security:
