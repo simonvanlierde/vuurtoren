@@ -280,7 +280,8 @@ def _base_shares(s: YearState, taxed: frozenset[str]) -> dict[int, np.ndarray | 
     Read from the residence keys in `taxed` (`annual_tax_treatments`), the base the
     charge being split was computed on. A person's net base is floored at zero, so a
     partner whose debt exceeds their assets takes no share rather than a negative one,
-    and every share stays in [0, 1].
+    and every share stays in [0, 1]. Where no one has a taxed base left but tax is still
+    due (interest on a deposit emptied by year-end), it is split equally.
 
     A joint holding counts whole for everyone here, matching how `PersonSlice` presents
     it; the overlay applies its own filing-status fraction to the slice itself. This is
@@ -298,4 +299,5 @@ def _base_shares(s: YearState, taxed: frozenset[str]) -> dict[int, np.ndarray | 
     if not isinstance(grand, np.ndarray):
         return {}
     safe = np.where(grand > 0.0, grand, 1.0)
-    return {pid: np.where(grand > 0.0, v / safe, 0.0) for pid, v in totals.items()}
+    equal = 1.0 / len(totals)
+    return {pid: np.where(grand > 0.0, v / safe, equal) for pid, v in totals.items()}

@@ -30,9 +30,9 @@ if TYPE_CHECKING:
 
 _LIMITATIONS = (
     Limitation(
-        direction="understates",
-        nl=("AOW wordt niet vanzelf meegeteld. Voer het in als inkomen vanaf je AOW-datum."),
-        en=("AOW is not added for you. Enter it as an income from your AOW date."),
+        direction="overstates",
+        nl="AOW wordt niet vanzelf meegeteld. Voer het in als inkomen vanaf je AOW-datum.",
+        en="AOW is not added for you. Enter it as an income from your AOW date.",
     ),
     Limitation(
         direction="either",
@@ -140,7 +140,7 @@ _LIMITATIONS = (
         nl=(
             "Nabestaandenpensioen is niet gemodelleerd. Onder de nieuwe pensioenregels "
             "stopt de dekking meestal drie tot zes maanden nadat je uit dienst gaat "
-            "(AFM). Wie vroeg stopt met werken, laat een partner dan onverzekerd achter."
+            "(AFM). Wie vroeg stopt met werken, kan een partner dan onverzekerd achterlaten."
         ),
         en=(
             "Nabestaandenpensioen is not modelled. Under the new pension rules, cover "

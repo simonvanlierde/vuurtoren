@@ -29,6 +29,9 @@ fund, Austria's higher purchase costs, and the Regelpensionsalter.
    or a quarter of the part bought with taxed contributions (§ 25 Abs 1 Z 2 EStG), or
    once the payments exceed the capital paid in (§ 29 Z 1 EStG). Selling an `at.pension`
    account here is charged nothing, which **understates** the tax.
+7. Bank interest is floored at zero per owner and treatment, not per account, so a
+   deposit with negative growth offsets another's interest. § 27 Abs 8 EStG excludes
+   bank interest from loss offsetting, so this **understates** the tax.
 
 Figures: `parameters.yaml`. Sources are BMF, BMJ, WKO, AK, sozialversicherung.at and PV;
 verified 2026-07-28.
@@ -115,6 +118,19 @@ _LIMITATIONS = (
             "After a move to Austria each account keeps its cost basis from before the "
             "move. A step-up to market value on arrival, where Austrian law grants one, "
             "is not modelled, so KESt on gains from before the move reads too high."
+        ),
+    ),
+    Limitation(
+        direction="understates",
+        nl=(
+            "Rente op spaarrekeningen wordt per soort rekening opgeteld voordat negatieve "
+            "bedragen op nul worden gezet. Een rekening die in waarde daalt, verlaagt zo "
+            "de KESt op de rente van een andere, wat § 27 Abs 8 EStG niet toestaat."
+        ),
+        en=(
+            "Bank interest is summed across deposits before negatives are set to zero, so "
+            "a deposit that loses value lowers the KESt on another's interest, which "
+            "§ 27 Abs 8 EStG does not allow."
         ),
     ),
 )

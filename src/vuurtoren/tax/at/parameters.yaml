@@ -119,7 +119,9 @@ income_rate_7:
 kest_bank_interest_rate:
   description: Kapitalertragsteuer on interest from bank deposits and other non-securitised claims against credit institutions.
   unit: /1
-  reference: https://www.wko.at/steuern/besteuerung-kapitalvermoegen
+  reference:
+    - https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10004570&Paragraf=27a
+    - https://www.wko.at/steuern/besteuerung-kapitalvermoegen
   values:
     2026-01-01: {value: 0.25, status: final, verified_on: 2026-07-28}
 

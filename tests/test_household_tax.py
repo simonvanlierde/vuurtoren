@@ -301,6 +301,12 @@ def test_a_move_parks_the_residence_carry_until_the_household_returns() -> None:
             (0.5, 0.5),
             id="box1-pension",
         ),
+        pytest.param(
+            {"at.bank": 0.0},
+            {},
+            (0.5, 0.5),
+            id="interest-on-an-emptied-deposit",
+        ),
     ],
 )
 def test_the_credit_input_splits_by_each_person_s_taxed_base(
@@ -310,10 +316,16 @@ def test_the_credit_input_splits_by_each_person_s_taxed_base(
 
     The split read every balance a person held, so a partner's debt gave shares of 6 and
     -5, and a Box 1 pension, which Box 3 does not tax, took a share of the Box 3 charge.
+    A deposit emptied by year-end still owes KESt on its interest, so with no taxed base
+    left the charge is split equally rather than handed to no one.
     """
     one = np.ones(1)
     owned = {
-        pid: TreatmentMaps(balances={k: one * v for k, v in held.items()})
+        pid: TreatmentMaps(
+            balances={k: one * v for k, v in held.items()},
+            # Austria taxes the deposit's interest, not its balance.
+            value_growth={k: one * 4_000.0 for k in held if k == "at.bank"},
+        )
         for pid, held in ((1, first), (2, second))
     }
     state = YearState(
@@ -331,12 +343,11 @@ def test_the_credit_input_splits_by_each_person_s_taxed_base(
     )
     spies = (_Spy(), _Spy())
     people = (_a_us_person(), _a_us_person().model_copy(update={"id": 2}))
-    residence = NLTaxRegime()
-    HouseholdTax(
-        residence=residence, overlays=tuple(zip(people, spies, strict=True))
-    ).annual_investment_tax(state)
+    residence = ATTaxRegime() if "at.bank" in first else NLTaxRegime()
+    wrapped = HouseholdTax(residence=residence, overlays=tuple(zip(people, spies, strict=True)))
+    wrapped.annual_investment_tax(state)
 
-    due = residence.annual_investment_tax(state, CFG)
+    due = HouseholdTax(residence=residence).annual_investment_tax(state)
     assert due[0] > 0.0, "a zero charge would pass any split"
     for spy, share in zip(spies, shares, strict=True):
         assert spy.seen[0] == pytest.approx(due * share)
