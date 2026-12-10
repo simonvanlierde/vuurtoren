@@ -41,7 +41,7 @@ jobs:
           version: "0.13.6"
       - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
-          package-json-file: frontend/package.json
+          working-directory: frontend
           runtime: node@26
           install: false
 
