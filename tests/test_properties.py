@@ -7,13 +7,14 @@ the shipped set, over a five-year horizon so a hundred projections stay fast.
 from __future__ import annotations
 
 import pickle
+from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
 import numpy as np
 import pytest
-from hypothesis import HealthCheck, given, settings, strategies as st
+from hypothesis import HealthCheck, example, given, settings, strategies as st
 
 from test_golden import ZeroRegime
 from vuurtoren.domain import (
@@ -35,6 +36,7 @@ from vuurtoren.domain import (
     SellProperty,
 )
 from vuurtoren.engine import Assumptions, PlanInput, project
+from vuurtoren.mortgage import annuity_payment
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -66,7 +68,7 @@ def _month(i: int) -> date:
 
 @st.composite
 def plans(draw: st.DrawFn, *, zero_rates: bool = False) -> PlanInput:
-    """A small valid plan; with `zero_rates`, every rate and every cost is zero."""
+    """A small valid plan; with `zero_rates`, no account, price or house grows."""
     r = st.just(0.0) if zero_rates else rate
     accounts = [
         Account(
@@ -123,7 +125,7 @@ def plans(draw: st.DrawFn, *, zero_rates: bool = False) -> PlanInput:
         people=[Person(id=1, household_id=1, name="A", birth_date=BIRTH)],
         accounts=accounts,
         cash_flows=flows,
-        milestones=draw(_milestones(flows, zero_rates=zero_rates)),
+        milestones=draw(_milestones(flows)),
         start=START,
         assumptions=Assumptions(
             inflation=0.0 if zero_rates else draw(rate),
@@ -133,34 +135,37 @@ def plans(draw: st.DrawFn, *, zero_rates: bool = False) -> PlanInput:
 
 
 @st.composite
-def _milestones(draw: st.DrawFn, flows: list[CashFlow], *, zero_rates: bool) -> list[Milestone]:
-    """0-3 milestones that the engine accepts in the order they fire.
+def _milestones(draw: st.DrawFn, flows: list[CashFlow]) -> list[Milestone]:
+    """0-3 milestones, in distinct months, that the engine accepts in the order they fire.
 
-    A property is bought at most once, and only an owned property is sold or repaid.
+    A property is bought at most once, and only an owned property is sold or repaid. Distinct
+    months keep the engine's sale-first ordering within a month out of play: a sale drawn in
+    its buy month would fire before the purchase and find nothing to sell.
     """
     changes = {
         CashFlowKind.INCOME: IncomeChange,
         CashFlowKind.EXPENSE: ExpenseChange,
         CashFlowKind.CONTRIBUTION: ContributionChange,
     }
-    on = sorted(draw(st.lists(month_index, max_size=3)))
+    on = sorted(draw(st.lists(month_index, max_size=3, unique=True)))
     out, owned, bought = [], False, False
     for i in on:
         options = ["lump_sum_in", "lump_sum_out", "retire"]
         options += ["change"] if flows else []
-        options += ["sell", "extra_repayment"] if owned else ([] if bought else ["buy"])
+        # Doubled so the property paths, rare in a three-milestone plan, come up often.
+        options += ["sell", "extra_repayment"] * 2 if owned else ([] if bought else ["buy"] * 2)
         pick = draw(st.sampled_from(options))
         if pick == "buy":
             price = draw(st.integers(50_000, 500_000))
             params = BuyProperty(
                 price=Decimal(price),
                 mortgage=Decimal(draw(st.integers(0, price))),
-                annual_rate=Decimal(0) if zero_rates else Decimal("0.04"),
-                vve_monthly=Decimal(0) if zero_rates else draw(monthly),
+                annual_rate=draw(st.sampled_from([Decimal(0), Decimal("0.04")])),
+                vve_monthly=draw(monthly),
             )
             owned = bought = True
         elif pick == "sell":
-            params = SellProperty(costs=Decimal(0) if zero_rates else draw(euros))
+            params = SellProperty(costs=draw(euros))
             owned = False
         elif pick == "extra_repayment":
             params = ExtraRepayment(monthly_amount=draw(monthly))
@@ -179,12 +184,143 @@ def _milestones(draw: st.DrawFn, flows: list[CashFlow], *, zero_rates: bool) -> 
     return out
 
 
+@dataclass
+class _Reference:
+    """Per record index, what a plan's inputs alone say the engine should book.
+
+    `inflow` (flows and lump sums) and `costs` (mortgage interest, VvE, selling costs) take
+    every amount flat, so they hold only at zero inflation.
+    """
+
+    home: np.ndarray
+    mortgage: np.ndarray
+    inflow: np.ndarray
+    costs: np.ndarray
+
+
+def _reference(plan: PlanInput) -> _Reference:
+    """Replay the plan's home, mortgage and flows month by month, in the engine's step order.
+
+    Flows (steps 1-3) run before milestones (step 4), so a change or a retirement takes
+    effect the month after it fires; the mortgage, VvE and appreciation (step 6) follow.
+    """
+    n = HORIZON_MONTHS + 1
+    ref = _Reference(np.zeros(n), np.zeros(n), np.zeros(n), np.zeros(n))
+    value = owed = payment = rate = extra = vve = 0.0
+    amounts = {f.id: float(f.amount_monthly) for f in plan.cash_flows}
+    stopped: set[int] = set()
+    sign = {CashFlowKind.INCOME: 1.0, CashFlowKind.EXPENSE: -1.0, CashFlowKind.CONTRIBUTION: 0.0}
+    fires = {m.on_date: m.params for m in plan.milestones}
+    growth = (1.0 + plan.assumptions.house_appreciation) ** (1 / 12)
+    for i in range(HORIZON_MONTHS):
+        when, k = _month(i), i + 1
+        ref.inflow[k] += sum(
+            sign[f.kind] * amounts[f.id]
+            for f in plan.cash_flows
+            if (f.start_date or when) <= when <= (f.end_date or when) and f.id not in stopped
+        )
+        m = fires.get(when)
+        if isinstance(m, BuyProperty):
+            value, owed, rate = float(m.price), float(m.mortgage), float(m.annual_rate)
+            payment = float(annuity_payment(m.mortgage, m.annual_rate, m.term_months))
+            vve = float(m.vve_monthly)
+        elif isinstance(m, SellProperty):
+            ref.costs[k] += float(m.costs)
+            value = owed = payment = extra = vve = 0.0
+        elif isinstance(m, ExtraRepayment):
+            extra += float(m.monthly_amount)
+        elif isinstance(m, LumpSumIn | LumpSumOut):
+            ref.inflow[k] += float(m.amount) * (1 if isinstance(m, LumpSumIn) else -1)
+        elif isinstance(m, IncomeChange | ExpenseChange | ContributionChange):
+            amounts[m.cash_flow_id] = float(m.new_amount_monthly)
+        elif isinstance(m, Retire):
+            stopped |= {f.id for f in plan.cash_flows if f.kind is CashFlowKind.INCOME}
+        if payment > 0.0 and owed > 0.0:
+            interest = owed * rate / 12
+            owed = max(owed - min(payment - interest, owed), 0.0)
+            owed -= min(extra, owed)
+            ref.costs[k] += interest
+        ref.costs[k] += vve
+        value *= growth
+        ref.home[k], ref.mortgage[k] = value, owed
+    return ref
+
+
+def _house_plan() -> PlanInput:
+    """Every housing path in one zero-growth plan: buy, repay extra, sell with costs.
+
+    Random draws reach a sale or an extra repayment in only some runs, so this pins them.
+    """
+    milestones = [
+        BuyProperty(
+            price=Decimal(300_000),
+            mortgage=Decimal(250_000),
+            annual_rate=Decimal("0.04"),
+            vve_monthly=Decimal(150),
+        ),
+        ExtraRepayment(monthly_amount=Decimal(500)),
+        SellProperty(costs=Decimal(12_000)),
+    ]
+    return PlanInput(
+        household=Household(id=1, name="T", life_expectancy_age=LIFE_EXPECTANCY),
+        people=[Person(id=1, household_id=1, name="A", birth_date=BIRTH)],
+        accounts=[
+            Account(
+                id=1,
+                household_id=1,
+                owner_person_id=1,
+                name="Cash",
+                kind=AccountKind.CASH,
+                tax_treatment="nl.box3_bank",
+                manual_value=Decimal(100_000),
+            ),
+            Account(
+                id=2,
+                household_id=1,
+                owner_person_id=1,
+                name="Equity",
+                kind=AccountKind.EQUITY,
+                tax_treatment="nl.box3_investment",
+                manual_value=Decimal(50_000),
+                cost_basis=Decimal(50_000),
+            ),
+        ],
+        cash_flows=[
+            CashFlow(
+                id=1,
+                household_id=1,
+                label="contribution",
+                amount_monthly=Decimal(400),
+                kind=CashFlowKind.CONTRIBUTION,
+                target_account_id=2,
+                start_date=START,
+                end_date=_month(HORIZON_MONTHS),
+            )
+        ],
+        milestones=[
+            Milestone(id=n + 1, household_id=1, label=m.type, params=m, on_date=_month(i))
+            for n, (i, m) in enumerate(zip((3, 10, 40), milestones, strict=True))
+        ],
+        start=START,
+        assumptions=Assumptions(inflation=0.0, house_appreciation=0.0),
+    )
+
+
 @FAST
 @given(plan=plans())
-def test_components_sum_to_net_worth_every_month(plan: PlanInput) -> None:
-    """Net worth is the sum of its components in every month of every plan."""
+@example(plan=_house_plan())
+def test_net_worth_is_the_accounts_plus_the_home_less_its_mortgage(plan: PlanInput) -> None:
+    """Net worth equals the per-account balances plus a replayed home value less its mortgage.
+
+    Neither side is the engine's component table: the balances are each account's own series
+    and the home and mortgage are replayed from the plan's milestones.
+    """
     p = project(plan)
-    np.testing.assert_allclose(sum(p.components.values()), p.net_worth, rtol=0, atol=1e-6)
+    accounts = sum(series[0] for series in p.account_balances.values())
+    ref = _reference(plan)
+    np.testing.assert_allclose(
+        p.net_worth[0], accounts + ref.home - ref.mortgage, rtol=1e-12, atol=1e-6
+    )
 
 
 @FAST
@@ -197,22 +333,22 @@ def test_a_projection_is_bit_identical_when_repeated(plan: PlanInput) -> None:
 
 @FAST
 @given(plan=plans(zero_rates=True))
-def test_with_no_tax_and_no_rates_net_worth_moves_by_the_flows_alone(plan: PlanInput) -> None:
-    """Under a zero regime and zero rates, nothing but flows and lump sums changes net worth.
+@example(plan=_house_plan())
+def test_with_no_tax_and_no_growth_net_worth_moves_by_flows_less_costs(plan: PlanInput) -> None:
+    """Under a zero regime and zero growth, net worth moves by flows and housing costs alone.
 
-    Contributions, the cash sweep, property purchases, mortgage payments and sales only move
-    money between components, so each month's change in net worth is that month's income
-    less expenses plus lump sums in less lump sums out, to the cent.
+    Contributions, the cash sweep, purchases, principal repayments and sales only move money
+    between components. What leaves the household is mortgage interest, VvE and selling
+    costs, all replayed from the plan's inputs rather than read from the engine's totals.
     """
     p = project(plan, regime=ZeroRegime())
-    expected = p.flow_totals["income"] - p.flow_totals["expenses"]
-    for m in plan.milestones:
-        if isinstance(m.params, LumpSumIn | LumpSumOut):
-            assert m.on_date is not None
-            sign = 1 if isinstance(m.params, LumpSumIn) else -1
-            expected[p.months.index(m.on_date) + 1] += sign * float(m.params.amount)
+    ref = _reference(plan)
+    assert p.one_off_costs["transfer_tax"][0] == 0.0
     np.testing.assert_allclose(
-        p.net_worth[0] - p.net_worth[0, 0], np.cumsum(expected), rtol=0, atol=0.005
+        p.net_worth[0] - p.net_worth[0, 0],
+        np.cumsum(ref.inflow - ref.costs),
+        rtol=0,
+        atol=0.005,
     )
 
 
