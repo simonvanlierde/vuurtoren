@@ -88,7 +88,7 @@ mutation = [
       # Alembic writes these: env.py from `alembic init`, the revisions from
       # `alembic revision`. The formatter still runs over them, but holding generated
       # boilerplate to select = ["ALL"] means hand-editing every new revision.
-      "migrations/**" = ["ALL"]
+      "src/vuurtoren/migrations/**" = ["ALL"]
 
     [tool.ruff.lint.pydocstyle]
       convention = "google"
@@ -132,7 +132,6 @@ mutation = [
     "frontend/src",
     "household.example.toml",
     "household.us.example.toml",
-    "migrations",
     "scripts",
 ]
 

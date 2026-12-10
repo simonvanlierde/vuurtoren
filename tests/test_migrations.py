@@ -10,22 +10,22 @@ drift these tests exist to catch.
 from __future__ import annotations
 
 import json
+import os
+import sqlite3
 import threading
-from typing import TYPE_CHECKING
+from contextlib import closing
+from pathlib import Path
 
 import pytest
 from alembic import command
 from alembic.autogenerate import compare_metadata
-from alembic.config import Config
 from alembic.migration import MigrationContext
 from alembic.script import ScriptDirectory
 from sqlalchemy import Engine, inspect, text
 
-from vuurtoren.db import _MIGRATIONS, Base, create_all, make_engine, upgrade_to_head
+from vuurtoren import db
+from vuurtoren.db import Base, alembic_config, create_all, make_engine, upgrade_to_head
 from vuurtoren.tables import AccountRow  # noqa: F401  # registers the mappings
-
-if TYPE_CHECKING:
-    from pathlib import Path
 
 
 def _columns(engine: Engine) -> dict[str, set[str]]:
@@ -69,8 +69,7 @@ def test_the_migrations_have_one_head() -> None:
 
     `upgrade head` then refuses to run, and the app cannot open its database.
     """
-    config = Config()
-    config.set_main_option("script_location", str(_MIGRATIONS))
+    config = alembic_config()
     assert len(ScriptDirectory.from_config(config).get_heads()) == 1
 
 
@@ -100,14 +99,54 @@ def test_concurrent_upgrades_do_not_collide(tmp_path: Path) -> None:
     assert failures == []
 
 
+def test_the_migrations_ship_inside_the_package() -> None:
+    """An installed wheel holds only the package, so the migrations must live in it.
+
+    Outside it, `upgrade_to_head` in an installed copy fails with "Path doesn't exist".
+    """
+    assert (Path(db.__file__).parent / "migrations" / "env.py").is_file()
+
+
+def test_an_older_database_is_backed_up_before_the_upgrade(tmp_path: Path) -> None:
+    """A database behind head is copied to `<name>.pre-<rev>.bak`, and only 3 copies stay."""
+    path = tmp_path / "vuurtoren.db"
+    engine = make_engine(path)
+    _migrate(engine, _BEFORE_DROP)
+    engine.dispose()
+    stale = [tmp_path / f"vuurtoren.db.pre-old{i}.bak" for i in range(3)]
+    for age, old in enumerate(stale, start=1):
+        old.write_bytes(b"")
+        os.utime(old, (1_000_000 * age, 1_000_000 * age))
+
+    upgrade_to_head(make_engine(path))
+
+    backup = tmp_path / f"vuurtoren.db.pre-{_BEFORE_DROP}.bak"
+    assert backup.is_file()
+    with closing(sqlite3.connect(backup)) as conn:
+        assert conn.execute("SELECT version_num FROM alembic_version").fetchall() == [
+            (_BEFORE_DROP,)
+        ]
+    assert sorted(tmp_path.glob("*.bak")) == sorted([backup, *stale[1:]])
+    assert db.at_head(path)
+    assert not db.at_head(backup)
+
+
+def test_no_backup_for_a_new_or_current_database(tmp_path: Path) -> None:
+    """Nothing to lose on a fresh file, and nothing changes on one already at head."""
+    path = tmp_path / "vuurtoren.db"
+    upgrade_to_head(make_engine(path))
+    upgrade_to_head(make_engine(path))
+    upgrade_to_head(make_engine(":memory:"))
+    assert list(tmp_path.glob("*.bak")) == []
+
+
 # --- data migrations ---
 
 _BEFORE_DROP = "7723b1f65327"  # the head v0.1.0 shipped
 
 
 def _migrate(engine: Engine, revision: str, *, down: bool = False) -> None:
-    config = Config()
-    config.set_main_option("script_location", str(_MIGRATIONS))
+    config = alembic_config()
     with engine.begin() as connection:
         config.attributes["connection"] = connection
         (command.downgrade if down else command.upgrade)(config, revision)
