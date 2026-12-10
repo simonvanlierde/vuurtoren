@@ -36,15 +36,30 @@ jobs:
       (github.event.action != 'labeled' || github.event.label.name == 'e2e'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # The browser suites were over half of this repo's Actions minutes. They run on main,
-    # on a dispatch, and on a PR labelled e2e; other PRs get the type check they would
-    # have run through the build.
-    env:
-      E2E: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'e2e') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # A PR checks out its merge commit; the first parent is the base, for the diff below.
+          fetch-depth: 2
+
+      # The browser suites were over half of this repo's Actions minutes. They run on main,
+      # on a dispatch, on a PR labelled e2e, and on a PR that touches the browser surface
+      # (the CSP, the build and its dependencies, the Playwright suites and smoke server,
+      # the Pyodide worker, this workflow); other PRs get the type check they would have
+      # run through the build.
+      - name: Decide whether the browser suites run
+        env:
+          EVENT: ${{ github.event_name }}
+          LABELLED: ${{ contains(github.event.pull_request.labels.*.name, 'e2e') }}
+        run: |
+          e2e=true
+          if [ "$EVENT" = pull_request ] && [ "$LABELLED" != true ]; then
+            changed=$(git diff --name-only HEAD^1 HEAD)
+            surface='^(frontend/(index\.html|vite\.config\.ts|playwright[^/]*\.ts|package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml)$|frontend/(e2e[^/]*|src/pyodide)/|scripts/(build_browser_assets\.mjs|smoke_server\.py)$|\.github/workflows/ci\.yml$)'
+            grep -qE "$surface" <<<"$changed" || e2e=false
+          fi
+          echo "E2E=$e2e" >>"$GITHUB_ENV"
 
       - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
         with:
@@ -94,14 +109,16 @@ jobs:
       # playwright.config.ts builds the frontend into the static mount and boots two
       # smoke servers itself (seeded on :8123, empty first-run on :8124).
       - if: env.E2E == 'true'
+        id: playwright
         run: pnpm exec playwright test
         working-directory: frontend
 
       # The browser (Pyodide) build's smoke: its webServer runs build:browser (uv build +
       # vite --mode pyodide) itself, then boots the demo in a real browser and checks the
       # seeded household renders. It runs after the default suite to avoid overlapping
-      # static builds. The smoke test fetches native Pyodide wheels from the pinned CDN path.
-      - if: env.E2E == 'true'
+      # static builds, and still runs when that suite fails, so one red suite cannot hide
+      # the other. The smoke test fetches native Pyodide wheels from the pinned CDN path.
+      - if: ${{ !cancelled() && (steps.playwright.outcome == 'success' || steps.playwright.outcome == 'failure') }}
         run: pnpm exec playwright test --config playwright.pyodide.config.ts
         working-directory: frontend
 
