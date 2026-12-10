@@ -20,14 +20,14 @@ repos:
   # .json files are read as JSON5, so comments and trailing commas pass;
   # syntax errors and duplicate keys fail.
   - repo: https://github.com/simonvanlierde/jsonvet
-    rev: 022d320d5b971eccb28cfa6ce205152cbb382e53 # frozen: v3.2.0
+    rev: b56355ba1b7dd807944177a126592f8cb2cd3255 # frozen: v3.5.1
     hooks:
       - id: jsonvet
 
   # No personal data in tracked files (invariant 8 in CONTRIBUTING.md): this
   # stops real balances, ISINs or birth dates from arriving in a commit.
   - repo: https://github.com/betterleaks/betterleaks
-    rev: 81aff7a638638aae3a659845d089043e1d8fe9ac # frozen: v1.9.0
+    rev: 39d5bdcf34db54e944facac5cf6e8b03db5e2b99 # frozen: v1.10.1
     hooks:
       - id: betterleaks
 
