@@ -195,7 +195,13 @@ class LumpSumOut(_Frozen):
 
 
 class Retire(_Frozen):
-    """Milestone params: a person stops working."""
+    """Milestone params: a person stops working.
+
+    From the month after it fires, the person's own INCOME flows that started before its
+    month stop for good; joint flows keep flowing, and so do owned flows that start in or
+    after it (their own AOW). A flow carries no job-or-pension flag, so retiring after an
+    owned pension has started stops that pension too.
+    """
 
     type: Literal["retire"] = "retire"
     person_id: int

@@ -141,6 +141,8 @@ class Assumptions:
     month-end (an unlocked pension counts; an account before its `liquid_from` does not).
     Until that first full year closes, the rate leaves tax out; its first bill then joins
     the starting rate, so only a tax that grows faster than spending moves the rate.
+    A realization tax that rises per withdrawn euro as gains build up (Austrian KESt)
+    counts in full, because it is money leaving the portfolio.
     Each run starts from its first finite positive rate with a positive balance.
     A run also cuts when that balance is exhausted and planned expenses plus housing
     still exceed income. Twelve months in a row of income covering spending end the
