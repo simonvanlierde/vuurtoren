@@ -1,0 +1,37 @@
+name: Set up frontend
+description: Install the pinned toolchain and restore the workspace package store.
+outputs:
+  store:
+    description: Path to the pnpm content-addressable store.
+    value: ${{ steps.store.outputs.path }}
+  cache-key:
+    description: Exact cache key for this lockfile and toolchain.
+    value: ${{ steps.restore.outputs.cache-primary-key }}
+  cache-hit:
+    description: Whether the exact store key was restored.
+    value: ${{ steps.restore.outputs.cache-hit }}
+runs:
+  using: composite
+  steps:
+    # Keep the executable out of PR caches while still verifying the lockfile.
+    - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+      with:
+        working-directory: frontend
+        runtime: node@26
+        cache: false
+        install: false
+    - id: store
+      shell: bash
+      working-directory: frontend
+      run: |
+        store=$(pnpm store path --silent)
+        pnpm_version=$(pnpm --version)
+        node_version=$(node --version)
+        echo "path=$store" >> "$GITHUB_OUTPUT"
+        echo "prefix=pnpm-store-$RUNNER_OS-$RUNNER_ARCH-$pnpm_version-$node_version-" >> "$GITHUB_OUTPUT"
+    - id: restore
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: ${{ steps.store.outputs.path }}
+        key: ${{ steps.store.outputs.prefix }}${{ hashFiles('frontend/pnpm-workspace.yaml', 'frontend/pnpm-lock.yaml') }}
+        restore-keys: ${{ steps.store.outputs.prefix }}

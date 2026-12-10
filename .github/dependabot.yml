@@ -17,7 +17,8 @@ updates:
   # Actions are pinned to digests, so nothing moves under us between updates;
   # a major here is a routine runtime bump, so all update types share one PR.
   - package-ecosystem: github-actions
-    directory: /
+    # `/` covers only .github/workflows; the composite actions need their own entry.
+    directories: ["/", "/.github/actions/*"]
     schedule: { interval: monthly }
     cooldown: { default-days: 7 }
     open-pull-requests-limit: 2

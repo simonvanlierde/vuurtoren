@@ -64,21 +64,22 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
+          save-cache: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
           python-version: "3.14"
 
       - run: uv sync --locked --extra mcp
 
-      # Reads the pinned pnpm version from packageManager in frontend/package.json.
-      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
-        with:
-          package-json-file: frontend/package.json
-          runtime: node@26
-          cache: true
-          cache-dependency-path: frontend/pnpm-lock.yaml
-          install: false
+      - id: frontend
+        uses: $/.github/actions/setup-frontend
 
       - run: pnpm install --frozen-lockfile
         working-directory: frontend
+      - name: Save pnpm store
+        if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && steps.frontend.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ${{ steps.frontend.outputs.store }}
+          key: ${{ steps.frontend.outputs.cache-key }}
 
       # --check, not the writing form: CI must fail on unformatted code, not fix it.
       - run: uv run ruff format --check .
@@ -160,14 +161,10 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
+          cache-suffix: core
+          save-cache: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
           python-version: "3.14"
-      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
-        with:
-          package-json-file: frontend/package.json
-          runtime: node@26
-          cache: true
-          cache-dependency-path: frontend/pnpm-lock.yaml
-          install: false
+      - uses: $/.github/actions/setup-frontend
       - run: uv sync --locked --extra mcp
       - run: pnpm -C frontend install --frozen-lockfile
       - run: rustup toolchain install 1.99.1 --profile minimal --component rustfmt,clippy
