@@ -1,5 +1,14 @@
 import { defineConfig } from "@playwright/test";
 
+// E2E_PORT serves the seeded household, E2E_PORT+1 the empty first-run one. A server
+// already on either port is an error unless E2E_REUSE=1: reusing it would silently test
+// whatever checkout started it.
+// `||`, not `??`: an empty E2E_PORT means the default, not port 0.
+export const port = Number(process.env.E2E_PORT || 8123);
+if (!Number.isInteger(port))
+  throw new Error(`E2E_PORT must be an integer, got ${process.env.E2E_PORT}`);
+const reuseExistingServer = process.env.E2E_REUSE === "1";
+
 // The smoke test and the first-run onboarding path share
 // this config. Both build the frontend into the FastAPI static mount and serve it
 // from a throwaway SQLite DB — the exact production shape, no Vite dev server
@@ -17,20 +26,19 @@ export default defineConfig({
       testMatch: ["**/smoke.spec.ts", "**/settings-save.spec.ts", "**/responsive.spec.ts"],
     })),
   ],
-  use: { baseURL: "http://127.0.0.1:8123", locale: "en-US" },
+  use: { baseURL: `http://127.0.0.1:${port}`, locale: "en-US" },
   webServer: [
     {
-      command: "pnpm build && cd .. && uv run python scripts/smoke_server.py",
-      url: "http://127.0.0.1:8123/api/households",
-      reuseExistingServer: !process.env.CI,
+      command: `pnpm build && cd .. && VUURTOREN_SMOKE_PORT=${port} uv run python scripts/smoke_server.py`,
+      url: `http://127.0.0.1:${port}/api/households`,
+      reuseExistingServer,
       timeout: 180_000,
     },
     {
       // No build of its own: VUURTOREN_SMOKE_WAIT polls for the sibling's dist.
-      command:
-        "cd .. && VUURTOREN_SMOKE_WAIT=1 VUURTOREN_SMOKE_EMPTY=1 VUURTOREN_SMOKE_PORT=8124 uv run python scripts/smoke_server.py",
-      url: "http://127.0.0.1:8124/api/households",
-      reuseExistingServer: !process.env.CI,
+      command: `cd .. && VUURTOREN_SMOKE_WAIT=1 VUURTOREN_SMOKE_EMPTY=1 VUURTOREN_SMOKE_PORT=${port + 1} uv run python scripts/smoke_server.py`,
+      url: `http://127.0.0.1:${port + 1}/api/households`,
+      reuseExistingServer,
       timeout: 180_000,
     },
   ],

@@ -22,6 +22,10 @@ pnpm -C frontend install
 pnpm -C frontend run check && pnpm -C frontend test && pnpm -C frontend build
 ```
 
+Playwright serves on `E2E_PORT` (default 8123) and the next two ports; give each worktree its
+own, and set `E2E_REUSE=1` to reuse a server already there. `VUURTOREN_PORT` (default 8000)
+moves `uv run vuurtoren` and the `/api` proxy of `pnpm -C frontend dev`.
+
 `uv run ruff format .` and `pnpm -C frontend fix` write the fixes; the gate uses
 `ruff format --check` so it reports unformatted code instead of rewriting your tree.
 
