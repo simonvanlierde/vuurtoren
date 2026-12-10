@@ -6,8 +6,11 @@ the conventions that are easy to get wrong.
 ## The gates
 
 Both must exit 0 before every commit. CI (`.github/workflows/ci.yml`) runs the same
-commands in one job. The Playwright suites run after them on main, on a manual run, and on a
-pull request labelled `e2e`; other pull requests run `tsc -b` in their place.
+commands in one job. The Playwright suites run after them on main, on a manual run, on a
+pull request labelled `e2e`, and on a pull request that touches the browser surface (`index.html`,
+`vite.config.ts`, the frontend's package and lock files, the Playwright configs and suites,
+`src/pyodide/`, `build_browser_assets.mjs`, `smoke_server.py`, `ci.yml`); other pull requests run
+`tsc -b` in their place.
 
 ```bash
 # Python (the mcp extra, or ty cannot resolve mcp_server.py's imports)
@@ -18,6 +21,10 @@ uv run ruff format --check . && uv run ruff check . && uv run ty check && uv run
 pnpm -C frontend install
 pnpm -C frontend run check && pnpm -C frontend test && pnpm -C frontend build
 ```
+
+Playwright serves on `E2E_PORT` (default 8123) and the next two ports; give each worktree its
+own, and set `E2E_REUSE=1` to reuse a server already there. `VUURTOREN_PORT` (default 8000)
+moves `uv run vuurtoren` and the `/api` proxy of `pnpm -C frontend dev`.
 
 `uv run ruff format .` and `pnpm -C frontend fix` write the fixes; the gate uses
 `ruff format --check` so it reports unformatted code instead of rewriting your tree.

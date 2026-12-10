@@ -10,10 +10,23 @@ test("the production policy allows the saved theme without inline scripts", asyn
     "href",
     "https://simonvanlierde.com/vuurtoren/",
   );
-  await expect(page.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveAttribute(
-    "content",
-    /script-src 'self' 'wasm-unsafe-eval' https:\/\/cdn\.jsdelivr\.net;/,
+  // Pins the directives that guard scripts and fetches, not the whole policy string: scripts
+  // load only from the site, and the only outside host the page may fetch is the Pyodide path.
+  const policy = await page
+    .locator('meta[http-equiv="Content-Security-Policy"]')
+    .getAttribute("content");
+  const directives = new Map(
+    (policy ?? "").split(";").map((directive) => {
+      const [name, ...sources] = directive.trim().split(/\s+/);
+      return [name, sources];
+    }),
   );
+  expect(directives.get("default-src")).toEqual(["'self'"]);
+  expect(directives.get("script-src")).toEqual(["'self'", "'wasm-unsafe-eval'"]);
+  expect(directives.get("connect-src")).toEqual([
+    "'self'",
+    expect.stringMatching(/^https:\/\/cdn\.jsdelivr\.net\/pyodide\/v\d+\.\d+\.\d+\/full\/$/),
+  ]);
   expect(await page.locator("script:not([src])").count()).toBe(0);
   await expect(page.getByRole("button", { name: "Plan", exact: true })).toBeVisible();
   expect(errors).toEqual([]);
