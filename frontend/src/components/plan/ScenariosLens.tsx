@@ -201,7 +201,7 @@ export function ScenariosLens({
               <YAxis
                 tick={{ fontSize: 12 }}
                 stroke="currentColor"
-                width={narrow ? 56 : 88}
+                width={narrow ? 64 : 88}
                 tickFormatter={(value: number) => formatEuroTick(value)}
               />
               <Tooltip

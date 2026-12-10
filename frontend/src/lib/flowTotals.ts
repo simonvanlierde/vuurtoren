@@ -17,13 +17,16 @@ export interface YearlyFlowTotals {
   expensesCents: number;
   contributionsCents: number;
   housingCents: number;
-  /** Projection months that fall in this year: 12 except at the two ends. */
+  /** Projection months that fall in this year: 12 except at the two ends, where fewer
+   * months mean a partial year. */
   months: number;
 }
 
 /**
- * `months[i]` is an ISO date, `flowTotals` fields hold euros per month (index 0
- * always 0, the engine's opening-position convention). Sums land in whole cents so
+ * `months[i]` is an ISO date, `flowTotals` fields hold euros per month. Index 0 is the
+ * opening position and is skipped. Every later label is the start of the month *after*
+ * the one it records, so a 1 January label closes December of the year before (the
+ * engine's `closing_year`). Sums land in whole cents so
  * repeated euro addition across a 65-year horizon never drifts the way float
  * accumulation would.
  */
@@ -33,7 +36,8 @@ export function aggregateFlowsByYear(
 ): YearlyFlowTotals[] {
   const byYear = new Map<number, YearlyFlowTotals>();
   months.forEach((month, i) => {
-    const year = Number(month.slice(0, 4));
+    if (i === 0) return;
+    const year = Number(month.slice(0, 4)) - (month.slice(5, 7) === "01" ? 1 : 0);
     const entry: YearlyFlowTotals = byYear.get(year) ?? {
       year,
       incomeCents: 0,

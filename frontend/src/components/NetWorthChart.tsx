@@ -27,7 +27,7 @@ export function NetWorthChart({ series }: { series: readonly NetWorthPoint[] }) 
           <YAxis
             tick={{ fontSize: 12 }}
             stroke="currentColor"
-            width={narrow ? 56 : 88}
+            width={narrow ? 64 : 88}
             tickFormatter={formatEuroTick}
           />
           <Tooltip

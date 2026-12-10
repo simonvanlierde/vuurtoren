@@ -1,5 +1,14 @@
 import { useDeferredValue, useMemo, useState } from "react";
-import { Bar, BarChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import {
+  Bar,
+  BarChart,
+  Cell,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { Button } from "@/components/ui/button";
 import { ChartFigure } from "../components/ChartFigure";
 import { ChartLegend } from "../components/ChartLegend";
@@ -101,6 +110,7 @@ export function CashFlowView() {
     : [];
   const chartData = yearly.map((y) => ({
     year: y.year,
+    months: y.months,
     incomeCents: y.incomeCents,
     expensesCents: -y.expensesCents,
     contributionsCents: -y.contributionsCents,
@@ -168,8 +178,7 @@ export function CashFlowView() {
             </h2>
             {/* One equation, two arrangements. Wrapping the horizontal form at 320px
                 scattered the operators away from their terms and the arithmetic stopped
-                reading; below sm it becomes a receipt column with the operator leading
-                each line. */}
+                reading; below sm it becomes a plain list of terms. */}
             <div className="mt-2 flex flex-col sm:flex-row sm:flex-wrap sm:items-end sm:gap-x-3 sm:gap-y-2">
               <EquationTerm label={t("flows.income")} cents={summary.incomeCents} />
               <EquationOperator symbol="−" />
@@ -347,18 +356,32 @@ export function CashFlowView() {
                 <YAxis
                   tick={{ fontSize: 12 }}
                   stroke="currentColor"
-                  width={narrow ? 56 : 88}
+                  width={narrow ? 64 : 88}
                   tickFormatter={(value: number) => formatEuroTick(value / 100)}
                 />
                 <Tooltip
+                  labelFormatter={(year) => {
+                    const months = chartData.find((d) => d.year === year)?.months ?? 12;
+                    return months < 12
+                      ? t("flows.partialYear")
+                          .replace("{year}", String(year))
+                          .replace("{months}", String(months))
+                      : String(year);
+                  }}
                   formatter={(value, name) => [
                     formatCents(Math.abs(value as number)),
                     seriesLabels.get(name as string) ?? name,
                   ]}
                 />
                 <ReferenceLine y={0} stroke="currentColor" />
+                {/* A partial year (the start and end of the horizon) draws lighter: its
+                    smaller total is fewer months, not less money per month. */}
                 {shownSeries.map((s) => (
-                  <Bar key={s.key} dataKey={s.key} stackId="flow" fill={s.color} name={s.key} />
+                  <Bar key={s.key} dataKey={s.key} stackId="flow" fill={s.color} name={s.key}>
+                    {narrowChartData.map((d) => (
+                      <Cell key={d.year} fillOpacity={d.months < 12 ? 0.45 : 1} />
+                    ))}
+                  </Bar>
                 ))}
               </BarChart>
             </ResponsiveContainer>
@@ -422,13 +445,13 @@ function EquationTerm({
   );
 }
 
-/** The operator between two equation terms: a leading glyph on the stacked mobile
- * arrangement, a separator between columns from `sm` up. */
+/** The separator between two equation columns from `sm` up. Below sm the terms stack
+ * as a list and an operator alone on its own line reads as stray punctuation. */
 function EquationOperator({ symbol }: { symbol: string }) {
   return (
     <div
       aria-hidden="true"
-      className="text-lg leading-none text-ink-navy/70 sm:pb-1 dark:text-paper/60"
+      className="hidden text-lg leading-none text-ink-navy/70 sm:block sm:pb-1 dark:text-paper/60"
     >
       {symbol}
     </div>

@@ -74,7 +74,7 @@ export function CrossoverPanel({ data }: { data: ProjectionResponse }) {
             <YAxis
               tick={{ fontSize: 12 }}
               stroke="currentColor"
-              width={narrow ? 56 : 72}
+              width={narrow ? 64 : 72}
               tickFormatter={formatEuroTick}
             />
             <Tooltip
