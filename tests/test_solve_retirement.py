@@ -449,20 +449,21 @@ def test_retire_at_ids_never_collide_with_stored_ones() -> None:
     assert sorted(m.id for m in added) == [-2, -1]
 
 
-def test_a_flow_that_starts_after_retirement_does_not_start_early() -> None:
-    """The residual copy keeps a later start date instead of taking the month after (issue 86)."""
-    later = CashFlow(
+def test_owned_income_that_starts_after_retirement_keeps_flowing() -> None:
+    """The person's own AOW is not a job they leave: it neither ends nor starts early."""
+    aow = CashFlow(
         id=9,
         household_id=1,
-        label="later job",
-        amount_monthly=Decimal(3000),
+        label="AOW",
+        amount_monthly=Decimal(1500),
         kind=CashFlowKind.INCOME,
         owner_person_id=1,
         start_date=date(2040, 1, 1),
     )
-    plan = replace(_plan(), cash_flows=[later])
+    plan = replace(_plan(), cash_flows=[*_plan().cash_flows, aow])
     out = retire_at(plan, 12, person_ids=[1], residual_monthly=Decimal(1000))
-    assert [f.start_date for f in out.cash_flows if f.id < 0] == [date(2040, 1, 1)]
+    assert aow in out.cash_flows
+    assert [f.amount_monthly for f in out.cash_flows if f.id < 0] == [Decimal(5000)]
 
 
 @pytest.mark.parametrize("at_month", [-1, 10_000])

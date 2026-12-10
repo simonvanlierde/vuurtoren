@@ -1578,7 +1578,10 @@ def _fire_milestone(run: _Run, milestone: Milestone, when: date, inflation_facto
         run.flows.stopped.update(
             f.id
             for f in run.plan.cash_flows
-            if f.kind is CashFlowKind.INCOME and f.owner_person_id == params.person_id
+            if f.kind is CashFlowKind.INCOME
+            and f.owner_person_id == params.person_id
+            # Income that starts later (their own AOW, a pension) is not a job they leave.
+            and (f.start_date is None or f.start_date <= when)
         )
     elif isinstance(params, SellProperty):
         _sell_property(run, milestone, params, when)
