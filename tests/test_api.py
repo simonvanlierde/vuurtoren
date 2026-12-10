@@ -719,6 +719,24 @@ def test_project_without_a_cash_account_is_a_400(client: TestClient) -> None:
     assert resp.status_code == 400
 
 
+def test_project_without_people_is_a_400_that_says_so(client: TestClient) -> None:
+    """A household with no people has no horizon; say so, not Python's max() message."""
+    hh_id = _make_household(client)
+    client.post(
+        "/api/accounts",
+        json={
+            "household_id": hh_id,
+            "name": "Cash",
+            "kind": "cash",
+            "tax_treatment": "nl.box3_bank",
+            "manual_value": "10000.00",
+        },
+    )
+    resp = client.post("/api/project", json={"start": "2026-01-01"})
+    assert resp.status_code == 400
+    assert resp.json()["detail"] == "add a person to the household before projecting"
+
+
 def test_project_with_unknown_scenario_is_a_404(client: TestClient) -> None:
     """/api/project 404s for a scenario_id that doesn't exist."""
     _seed_projectable_household(client)

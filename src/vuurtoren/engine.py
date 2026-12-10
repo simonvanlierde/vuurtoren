@@ -363,6 +363,9 @@ def _accrue_to_maps(
 
 def _horizon_months(plan: PlanInput) -> int:
     """Months from `plan.start` to the youngest person's life-expectancy birthday month."""
+    if not plan.people:
+        msg = "add a person to the household before projecting"
+        raise ValueError(msg)
     youngest_birth_date = max(p.birth_date for p in plan.people)
     end_year = youngest_birth_date.year + plan.household.life_expectancy_age
     months = (end_year - plan.start.year) * 12 + (youngest_birth_date.month - plan.start.month)
