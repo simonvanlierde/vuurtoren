@@ -167,7 +167,7 @@ _register_crud(
     validate=_validate_milestone,
     to_kwargs=lambda body: {
         **body.model_dump(exclude={"params"}),
-        "params": body.params.model_dump(mode="json"),  # ty: ignore[unresolved-attribute]
+        "params": body.params.model_dump(mode="json"),  # ty: ignore[missing-attribute]
     },
 )
 _register_crud(
@@ -180,7 +180,7 @@ _register_crud(
     to_domain=scenario_from_row,
     to_kwargs=lambda body: {
         **body.model_dump(exclude={"overrides"}),
-        "overrides": body.overrides.model_dump(mode="json"),  # ty: ignore[unresolved-attribute]
+        "overrides": body.overrides.model_dump(mode="json"),  # ty: ignore[missing-attribute]
     },
 )
 _register_crud(

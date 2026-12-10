@@ -1,7 +1,7 @@
 /** The browser build installs wheels.json: uv.lock's pure-Python wheels, served from the
- * site, plus the compiled packages this Pyodide release bundles. These checks fail when
- * uv.lock moves and the pins do not, or when a dependency arrives that neither source
- * covers, which would otherwise be missing at boot. */
+ * site at uv.lock's versions, plus the compiled packages this Pyodide release bundles.
+ * These checks fail when a named package has no pure-Python wheel in uv.lock, or when a
+ * dependency arrives that neither source covers, which would otherwise be missing at boot. */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import pyodideLock from "../../node_modules/pyodide/pyodide-lock.json";
@@ -14,7 +14,6 @@ const blocks = new Map(
     .slice(1)
     .map((b) => [/^name = "([^"]+)"/.exec(b)?.[1] ?? "", b]),
 );
-const lockVersion = (name: string) => /^version = "([^"]+)"/m.exec(blocks.get(name) ?? "")?.[1];
 const lockDeps = (name: string): string[] => {
   const deps = /^dependencies = \[\n([\s\S]*?)\n\]/m.exec(blocks.get(name) ?? "")?.[1] ?? "";
   return (
@@ -31,8 +30,8 @@ const lockDeps = (name: string): string[] => {
 const bundled = pyodideLock.packages as Record<string, { version: string; depends: string[] }>;
 
 describe("browser build wheels", () => {
-  it.each(Object.entries(pins.pypi))("pins %s to the uv.lock version", (name, version) => {
-    expect(version).toBe(lockVersion(name));
+  it.each(pins.pypi)("finds a pure-Python wheel for %s in uv.lock", (name) => {
+    expect(blocks.get(name)).toMatch(/-py3-none-any\.whl"/);
   });
 
   it.each(pins.pyodide)("takes %s from this Pyodide release", (name) => {
@@ -47,9 +46,9 @@ describe("browser build wheels", () => {
       const name = queue.shift() as string;
       if (seen.has(name)) continue;
       seen.add(name);
-      if (name in pins.pypi) queue.push(...lockDeps(name));
+      if (pins.pypi.includes(name)) queue.push(...lockDeps(name));
     }
-    const installed = new Set<string>(Object.keys(pins.pypi));
+    const installed = new Set<string>(pins.pypi);
     const bundledQueue = [...pins.pyodide];
     while (bundledQueue.length > 0) {
       const name = bundledQueue.shift() as string;

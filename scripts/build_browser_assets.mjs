@@ -37,21 +37,17 @@ mkdirSync(OUT, { recursive: true });
 copyFileSync(join(REPO, "dist", wheel), join(OUT, wheel));
 copyFileSync(join(REPO, "household.example.toml"), join(OUT, "household.example.toml"));
 
-// Each pin in wheels.json must be the version uv.lock resolves (a vitest checks it too);
-// the wheel's URL and sha256 come from uv.lock, so what ships is what the backend tests.
+// wheels.json names the packages; the version, URL and sha256 come from uv.lock, so what
+// ships is what the backend tests.
 const pins = JSON.parse(readFileSync(join(REPO, "frontend/src/pyodide/wheels.json"), "utf8"));
 const uvLock = readFileSync(join(REPO, "uv.lock"), "utf8");
 mkdirSync(join(OUT, "wheels"), { recursive: true });
 mkdirSync(WHEEL_CACHE, { recursive: true });
 const wheels = [];
-for (const [name, version] of Object.entries(pins.pypi)) {
+for (const name of pins.pypi) {
   const block = uvLock.split("\n[[package]]\n").find((b) => b.startsWith(`name = "${name}"\n`));
-  const locked = block && /^version = "([^"]+)"/m.exec(block)?.[1];
-  if (locked !== version) {
-    throw new Error(`wheels.json pins ${name} ${version} but uv.lock has ${locked}`);
-  }
-  const m = /url = "([^"]+-py3-none-any\.whl)", hash = "sha256:([0-9a-f]+)"/.exec(block);
-  if (!m) throw new Error(`uv.lock has no pure-Python wheel for ${name} ${version}`);
+  const m = block && /url = "([^"]+-py3-none-any\.whl)", hash = "sha256:([0-9a-f]+)"/.exec(block);
+  if (!m) throw new Error(`uv.lock has no pure-Python wheel for ${name}`);
   const [, url, sha256] = m;
   const file = url.split("/").at(-1);
   const cached = join(WHEEL_CACHE, file);
