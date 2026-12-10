@@ -1595,7 +1595,7 @@ msgid "flows.chartNote"
 msgstr "Inkomen stapelt boven de as; uitgaven, inleg en wonen (hypotheek + VvE) eronder."
 
 msgid "flows.partialYear"
-msgstr "'{'year'}' (onvolledig: '{'months'}' maanden)"
+msgstr "'{'year'}' (onvolledig: '{'months'}' van 12 maanden)"
 
 msgid "flows.loadError"
 msgstr "Kon de projectie niet laden."
