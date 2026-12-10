@@ -102,11 +102,17 @@ export function Field({
   const [shapeError, setShapeError] = useState<string | null>(null);
   const error = p.error ?? shapeError ?? undefined;
   const decimal = kind === "decimal";
-  const badShape = decimal && value.trim() !== "" && parseAmountInput(value, locale) === null;
-  const showShape = () => setShapeError(badShape ? t("editor.decimalShape") : null);
+  const refused = decimal && value.trim() !== "" && parseAmountInput(value, locale) === null;
+  // Text the Dutch reading accepts was refused only because it reads two ways.
+  const shapeMessage = !refused
+    ? ""
+    : parseAmountInput(value, "nl") !== null
+      ? t("editor.amountAmbiguous").replace("{text}", value.trim())
+      : t("editor.decimalShape");
+  const showShape = () => setShapeError(shapeMessage || null);
   useEffect(() => {
-    ref.current?.setCustomValidity(badShape ? t("editor.decimalShape") : "");
-  }, [badShape, t]);
+    ref.current?.setCustomValidity(shapeMessage);
+  }, [shapeMessage]);
   return (
     <Shell htmlFor={id} label={p.label} error={error} hint={p.hint} required={p.required}>
       <Input

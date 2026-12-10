@@ -5,6 +5,8 @@
  * Assumption knobs only, not tax overrides or scenario selection: that is the honest
  * "weergave" today. The full-scenario-in-hash version belongs with the browser build. */
 
+import { amountInputText } from "./money";
+
 export interface ShareState {
   inflation?: number;
   swr?: number;
@@ -58,4 +60,11 @@ export function decodeShareState(hash: string): ShareState {
   const floor = p.get("floor");
   if (floor && Number.isFinite(Number(floor))) out.minEndNetWorth = floor;
   return out;
+}
+
+/** The link's floor is plain dot-decimal read with `Number` ("140.000" is 140, as it
+ * always was), whatever the recipient's locale; the field shows it in the editor's
+ * comma format, which `parseAmountInput` reads back to the same number in both. */
+export function floorFieldText(linkFloor: string | undefined): string {
+  return linkFloor ? amountInputText(String(Number(linkFloor))) : "";
 }

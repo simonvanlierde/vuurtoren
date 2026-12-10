@@ -46,7 +46,8 @@ test("refuses 140.000 in English instead of guessing", async ({ page }) => {
   await drawer.getByLabel("Current value (EUR)").fill("140.000");
   await drawer.getByRole("button", { name: "Save", exact: true }).click();
   await expect(drawer).toBeVisible();
-  await expect(drawer.getByRole("alert").first()).toContainText("could mean 140 or 140000");
+  await expect(drawer.getByText("“140.000” can be read two ways", { exact: false })).toBeVisible();
+  await expect(drawer.getByText("Fix the marked field to save.")).toBeVisible();
   await expect(drawer.getByLabel("Current value (EUR)")).toHaveAttribute("aria-invalid", "true");
   expect(await cashBuffer(page)).toBe("10000.00");
 });

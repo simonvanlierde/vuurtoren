@@ -11,7 +11,7 @@ import {
 import { monthsAfter, todayLocal } from "./dates";
 import { useLocale } from "./i18n";
 import { parseAmountInput } from "./money";
-import { decodeShareState, encodeShareState } from "./urlHash";
+import { decodeShareState, encodeShareState, floorFieldText } from "./urlHash";
 import { useDebouncedValue } from "./useDebouncedValue";
 
 // Server defaults (`AssumptionsIn` in `api/schemas.py`) — mirrored here only for the sliders'
@@ -52,7 +52,7 @@ export function usePlanState() {
   const [realTerms, setRealTerms] = useState(shared.realTerms ?? false);
   // Bequest floor: folded into the request, where it shapes the Monte Carlo
   // success probability only. Empty string = no floor (plain solvency).
-  const [minEndNetWorth, setMinEndNetWorth] = useState(shared.minEndNetWorth ?? "");
+  const [minEndNetWorth, setMinEndNetWorth] = useState(() => floorFieldText(shared.minEndNetWorth));
   const [locale] = useLocale();
   // Counts finished slider adjustments (release, not drag); the chart replays its FI beam on it.
   const [releases, setReleases] = useState(0);
@@ -151,7 +151,7 @@ export function usePlanState() {
       guardrailBand,
       guardrailCut,
       realTerms,
-      // The parsed floor, not the typed text: "140.000" means 140 to an en reader.
+      // The parsed number, never the typed text: the link stays plain dot-decimal.
       minEndNetWorth: floor === undefined ? undefined : String(floor),
     });
     const { origin, pathname } = window.location;

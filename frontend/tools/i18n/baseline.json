@@ -445,12 +445,12 @@
     "editor.saveAndAnother": "Save + add another",
     "editor.cancel": "Cancel",
     "editor.required": "(required)",
-    "editor.incomplete": "Fill in the highlighted required field to save.",
-    "editor.incompleteMany": "Fill in the {n} highlighted required fields to save.",
+    "editor.incomplete": "Fix the marked field to save.",
+    "editor.incompleteMany": "Fix the {n} marked fields to save.",
     "editor.delete": "Delete",
     "editor.deleteConfirmTitle": "Delete?",
     "editor.deleteConfirmBody": "This cannot be undone.",
-    "editor.decimalShape": "Enter an amount like 140000 or 1234,56. Leave out the thousands separator: 140.000 could mean 140 or 140000.",
+    "editor.decimalShape": "Enter a number, like 140000 or 1234,56.",
     "editor.price.title": "Record price/value",
     "editor.price.perUnit": "Price per unit",
     "editor.price.valueEur": "Value (EUR)",
@@ -617,7 +617,8 @@
     "demo.prices": "Latest price: {date}. Live prices need the self-hosted version.",
     "plan.calculating": "calculating…",
     "today.noDelta": "Record prices to see the monthly change",
-    "plan.assumptions.more": "Display and sharing"
+    "plan.assumptions.more": "Display and sharing",
+    "editor.amountAmbiguous": "“{text}” can be read two ways. Leave out the thousands separator (140000) or use a decimal comma (1234,56)."
   },
   "nl": {
     "app.loading": "Laden…",
@@ -1065,12 +1066,12 @@
     "editor.saveAndAnother": "Opslaan + nog een",
     "editor.cancel": "Annuleren",
     "editor.required": "(verplicht)",
-    "editor.incomplete": "Vul het gemarkeerde verplichte veld in om op te slaan.",
-    "editor.incompleteMany": "Vul de {n} gemarkeerde verplichte velden in om op te slaan.",
+    "editor.incomplete": "Verbeter het gemarkeerde veld om op te slaan.",
+    "editor.incompleteMany": "Verbeter de {n} gemarkeerde velden om op te slaan.",
     "editor.delete": "Verwijderen",
     "editor.deleteConfirmTitle": "Verwijderen?",
     "editor.deleteConfirmBody": "Dit kan niet ongedaan worden gemaakt.",
-    "editor.decimalShape": "Vul een bedrag in zoals 140.000 of 1234,56. Bij 140,000 is niet duidelijk of je 140 of 140000 bedoelt.",
+    "editor.decimalShape": "Vul een getal in, zoals 140000 of 1234,56.",
     "editor.price.title": "Koers/waarde vastleggen",
     "editor.price.perUnit": "Koers per stuk",
     "editor.price.valueEur": "Waarde (EUR)",
@@ -1237,6 +1238,7 @@
     "demo.prices": "Laatste koers: {date}. Live koersen vereisen de zelfgehoste versie.",
     "plan.calculating": "berekenen…",
     "today.noDelta": "Leg koersen vast om de maandverandering te zien",
-    "plan.assumptions.more": "Weergave en delen"
+    "plan.assumptions.more": "Weergave en delen",
+    "editor.amountAmbiguous": "„{text}” is op twee manieren te lezen. Laat de scheiding van de duizendtallen weg (140000) of gebruik een decimale komma (1234,56)."
   }
 }

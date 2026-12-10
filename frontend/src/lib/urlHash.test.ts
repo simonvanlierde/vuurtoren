@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { decodeShareState, encodeShareState, type ShareState } from "./urlHash";
+import { parseAmountInput } from "./money";
+import { decodeShareState, encodeShareState, floorFieldText, type ShareState } from "./urlHash";
 
 describe("share-state hash round-trip", () => {
   it("round-trips a full state through encode then decode", () => {
@@ -39,5 +40,34 @@ describe("share-state hash round-trip", () => {
     const old = decodeShareState("#inflation=0.03&swr=0.04&real=1");
     expect(old).toEqual({ inflation: 0.03, swr: 0.04, realTerms: true });
     expect(old.guardrail).toBeUndefined();
+  });
+});
+
+describe("the bequest floor in a share link", () => {
+  // The link keeps its plain dot-decimal format, read with Number, so a link means
+  // the same floor to every recipient and old links keep their meaning.
+  const recipient = (hash: string) => floorFieldText(decodeShareState(hash).minEndNetWorth);
+
+  it("carries a typed floor to nl and en recipients unchanged", () => {
+    const typed = parseAmountInput("100,1250", "nl");
+    const hash = encodeShareState({ minEndNetWorth: String(Number(typed)) });
+    expect(hash).toBe("floor=100.125");
+    for (const locale of ["nl", "en"] as const) {
+      expect(parseAmountInput(recipient(`#${hash}`), locale)).toBe("100.1250");
+    }
+  });
+
+  it.each([
+    ["floor=140.000", "140"],
+    ["floor=1e5", "100000"],
+    ["floor=250000", "250000"],
+  ])("reads an old link %s as %s, as before", (hash, floor) => {
+    for (const locale of ["nl", "en"] as const) {
+      expect(parseAmountInput(recipient(`#${hash}`), locale)).toBe(floor);
+    }
+  });
+
+  it("leaves the field empty without a floor", () => {
+    expect(recipient("#swr=0.04")).toBe("");
   });
 });

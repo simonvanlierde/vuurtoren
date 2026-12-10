@@ -110,13 +110,13 @@ function ungroup(int: string, sep: string): string | null {
 /**
  * A typed amount (money, unit count or exact rate) as the API's Decimal string, or null
  * when it is not one. The app shows numbers in Dutch format in both locales (DESIGN.md
- * "Numbers"), so "1.234,56" reads the same everywhere, and so do "1234.56" and
- * "1,234.56": when both separators occur, or one repeats, or one is not followed by
+ * "The Dutch Numbers Rule"), so "1.234,56" reads the same everywhere, and so do "1234.56"
+ * and "1,234.56": when both separators occur, or one repeats, or one is not followed by
  * exactly three digits, only one reading exists.
  *
- * The rest are a factor 1000 apart. "140.000" is € 140.000 in nl, as the app displays
- * it; in en it is refused, as it could be 140. "140,000" is refused in both: Dutch
- * reads 140, English 140000. Refusing is the one rule that cannot save the wrong amount.
+ * The rest ("140.000", "12,345") are a factor 1000 apart. nl reads them the Dutch way,
+ * the way the app displays them: "." groups, "," is decimal. en refuses both, as an
+ * English reader means the opposite; refusing cannot save the wrong amount.
  */
 export function parseAmountInput(text: string, locale: Locale): string | null {
   const m = /^(-?)€?(-?)([\d.,]+)$/.exec(text.replace(/\s/g, ""));
@@ -138,9 +138,11 @@ export function parseAmountInput(text: string, locale: Locale): string | null {
     else {
       [int, frac] = parts;
       if (frac.length === 3 && /^[1-9]\d{0,2}$/.test(int)) {
-        if (sep === "," || locale !== "nl") return null;
-        int += frac;
-        frac = "";
+        if (locale !== "nl") return null;
+        if (sep === ".") {
+          int += frac;
+          frac = "";
+        }
       } else if (frac === "") return null;
     }
   }
@@ -148,10 +150,28 @@ export function parseAmountInput(text: string, locale: Locale): string | null {
   return `${sign}${int || "0"}${frac ? `.${frac}` : ""}`;
 }
 
+/** "1E-7" or "1.5e+3" (Python's `str(Decimal)`, JS's `String(number)`) written out in
+ * full, digit for digit; any other string unchanged. */
+function plainDecimal(value: string): string {
+  const m = /^(-?)(\d*)(?:\.(\d*))?e([+-]?\d+)$/i.exec(value);
+  if (!m) return value;
+  const [, sign, int, frac = "", exp] = m;
+  let digits = int + frac;
+  let point = int.length + Number(exp);
+  if (point < 1) {
+    digits = "0".repeat(1 - point) + digits;
+    point = 1;
+  }
+  digits = digits.padEnd(point, "0");
+  const whole = digits.slice(0, point).replace(/^0+(?=\d)/, "");
+  const rest = digits.slice(point);
+  return `${sign}${whole}${rest ? `.${rest}` : ""}`;
+}
+
 /** An API Decimal string ("140000.00") as an editor draft: Dutch decimal comma, no
  * grouping, so a user who deletes the cents is left with "140000", not "140.000". */
 export function amountInputText(value: string): string {
-  const text = value.replace(".", ",");
-  // "1,250" (units) would come back refused as ambiguous; a trailing zero keeps the value.
+  const text = plainDecimal(value).replace(".", ",");
+  // en refuses "1,250" (units) as ambiguous; a trailing zero keeps the value.
   return /^-?[1-9]\d{0,2},\d{3}$/.test(text) ? `${text}0` : text;
 }

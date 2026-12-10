@@ -121,8 +121,7 @@ describe("the assumption rail's percent box", () => {
 
 describe("parseAmountInput", () => {
   // [typed, nl, en]. A lone separator followed by exactly three digits is the one input
-  // that reads two ways a factor 1000 apart: nl takes "." as grouping (the app shows
-  // € 140.000), en refuses, and both refuse "140,000".
+  // that reads two ways a factor 1000 apart: nl reads it the Dutch way, en refuses.
   it.each([
     ["140.000", "140000", null],
     ["140.000,50", "140000.50", "140000.50"],
@@ -131,7 +130,8 @@ describe("parseAmountInput", () => {
     ["1234.56", "1234.56", "1234.56"],
     ["-50.000", "-50000", null],
     ["1.234.567,89", "1234567.89", "1234567.89"],
-    ["140,000", null, null],
+    ["140,000", "140.000", null],
+    ["12,345", "12.345", null],
     ["140,000.50", "140000.50", "140000.50"],
     ["1,234,567", "1234567", "1234567"],
     ["0.125", "0.125", "0.125"],
@@ -150,8 +150,24 @@ describe("parseAmountInput", () => {
     expect(parseAmountInput(typed, "en")).toBe(en);
   });
 
+  it("writes exponent notation out in full", () => {
+    expect(amountInputText("1E-7")).toBe("0,0000001");
+    expect(amountInputText("1.5E+3")).toBe("1500");
+    expect(amountInputText("100.125")).toBe("100,1250");
+  });
+
   it("never turns a draft it pre-filled into a different amount", () => {
-    for (const api of ["140000.00", "-50000.00", "0.044", "1.250", "12.5", "1.234567"]) {
+    for (const api of [
+      "140000.00",
+      "-50000.00",
+      "0.044",
+      "1.250",
+      "12.5",
+      "1.234567",
+      "1E-7",
+      "1.5E+3",
+      "-2.50e-2",
+    ]) {
       for (const locale of ["nl", "en"] as const) {
         expect(Number(parseAmountInput(amountInputText(api), locale))).toBe(Number(api));
       }
