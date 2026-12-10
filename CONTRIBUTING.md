@@ -68,8 +68,7 @@ or worker startup. Use the fictional example household or a small fixture.
 `frontend/public/og.png` is the link-preview image. `just og-card` rebuilds it: it serves
 the example household, reads the Plan's series and FI date from the running app into
 `docs/og-card.html`, and renders that page with Playwright's Chromium. Rerun it after a
-change to the example household or the tax figures, and keep `og:image:alt` in
-`frontend/index.html` in step (the script fails when the date differs).
+change to the example household or the tax figures.
 
 ## Benchmarks
 

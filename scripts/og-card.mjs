@@ -8,7 +8,6 @@ import { chromium } from "../frontend/node_modules/@playwright/test/index.mjs";
 const url = process.env.VUURTOREN_URL ?? "http://127.0.0.1:8123";
 const card = new URL("../docs/og-card.html", import.meta.url);
 const png = new URL("../frontend/public/og.png", import.meta.url);
-const index = new URL("../frontend/index.html", import.meta.url);
 const MONTHS = 420; // a little past what the 1200 px card shows
 
 const api = async (path, init) => {
@@ -48,7 +47,6 @@ try {
   const shown = await page.locator("main").innerText();
   const label = new Date(`${fi}T00:00:00Z`).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
   if (!shown.includes(label)) throw new Error(`app shows a different FI date than ${label}`);
-  if (!readFileSync(index, "utf8").includes(label)) throw new Error(`og:image:alt in frontend/index.html must say ${label}`);
 
   // Today's euros, as the app's own toggle does, so the FIRE number is one flat line.
   const real = (a, f) => a.slice(0, MONTHS).map((v, i) => Math.round(v / f[i]));

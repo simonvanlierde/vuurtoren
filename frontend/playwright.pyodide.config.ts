@@ -15,7 +15,7 @@ export default defineConfig({
     ...(["firefox", "webkit"] as const).map((browserName) => ({
       name: browserName,
       use: { browserName },
-      testMatch: "**/pyodide-demo.spec.ts",
+      testMatch: ["**/pyodide-demo.spec.ts", "**/csp.spec.ts"],
     })),
   ],
   use: { baseURL: `http://127.0.0.1:${port}`, locale: "en-US" },

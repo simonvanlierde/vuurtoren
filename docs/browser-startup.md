@@ -6,9 +6,11 @@ The site serves the Pyodide runtime and pure Python wheels. The worker downloads
 wheels from the pinned Pyodide release on jsDelivr and checks their SHA-256 hashes against
 the site's lockfile.
 
-The page's Content Security Policy pins its CDN allowlist to that release. The module
-worker gets its policy from its own HTTP response. The boot test checks which URLs the
-worker requests, and the wheel hashes verify the files it receives.
+The page's Content Security Policy pins its CDN allowlist to that release. The worker
+starts from a `blob:` module that imports the built worker file, so it runs under the
+page's policy even on a static host that sends no CSP header. The boot test checks which
+URLs the worker requests, the CSP test checks that the worker refuses any other host, and
+the wheel hashes verify the files it receives.
 
 ## Record the boot stages
 

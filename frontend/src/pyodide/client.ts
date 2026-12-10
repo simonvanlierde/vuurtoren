@@ -4,11 +4,21 @@
 // time. A queued request whose signal aborts (React Query superseding a projection) is
 // dropped before it reaches the worker. The one in flight cannot be interrupted: an abort
 // only rejects its promise, and its late result is ignored.
+import workerUrl from "./worker.ts?worker&url";
+
 type Pending = { resolve: (r: Response) => void; reject: (e: Error) => void };
 type Queued = Pending & { id: number; message: Record<string, unknown> };
 
 let worker: Worker | null = null;
-let makeWorker = () => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
+// A worker started from its own URL gets its CSP from that file's HTTP response, and a
+// static host sends none. A blob: worker inherits the page's policy (its meta CSP), so the
+// bootstrap only imports the hashed worker. Its self.location is blob:, so the worker must
+// fetch absolute URLs only (it builds every one from the base posted in "init").
+let makeWorker = () => {
+  const src = `import ${JSON.stringify(new URL(workerUrl, location.href).href)};`;
+  const blob = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
+  return new Worker(blob, { type: "module" });
+};
 const pending = new Map<number, Pending>();
 const queue: Queued[] = [];
 let inFlight: number | null = null;
