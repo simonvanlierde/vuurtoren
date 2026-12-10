@@ -9,12 +9,9 @@ tool call first checks the file exists and is already at the current schema revi
 """
 
 import sqlite3
-from contextlib import closing
 from datetime import date
 from typing import Annotated, Any, Literal, TypedDict
 
-from alembic.config import Config
-from alembic.script import ScriptDirectory
 from fastapi.testclient import TestClient
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
@@ -23,7 +20,7 @@ from pydantic import Field
 
 from vuurtoren.api import app
 from vuurtoren.api.schemas import AssumptionsIn, SolveOut
-from vuurtoren.db import _MIGRATIONS, default_db_path
+from vuurtoren.db import at_head, default_db_path
 from vuurtoren.tax.explanation import TaxExplanationOut
 
 mcp = MCPServer("vuurtoren")
@@ -59,24 +56,16 @@ def _require_current_db() -> None:
     if not path.is_file():
         msg = f"no vuurtoren database at {path}; open the app once to create it"
         raise ToolError(msg)
-    config = Config()
-    config.set_main_option("script_location", str(_MIGRATIONS))
-    head = ScriptDirectory.from_config(config).get_current_head()
     try:
-        # closing(): a sqlite3 connection's own context manager commits but never closes.
-        with closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)) as conn:
-            current = conn.execute("SELECT version_num FROM alembic_version").fetchone()
-    except sqlite3.OperationalError as e:
-        # Only a missing alembic_version table means never migrated; a locked or
-        # unreadable file must not be sent to the upgrade advice.
-        if "no such table" not in str(e):
-            msg = f"cannot read the vuurtoren database at {path}: {e}"
-            raise ToolError(msg) from e
-        current = None
-    if current is None or current[0] != head:
+        current = at_head(path)
+    except sqlite3.Error as e:
+        # A locked or unreadable file must not be sent to the upgrade advice.
+        msg = f"cannot read the vuurtoren database at {path}: {e}"
+        raise ToolError(msg) from e
+    if not current:
         msg = (
             "this database is from an older vuurtoren; open the app once to upgrade it "
-            "(back it up first)"
+            "(it keeps a copy of the old file beside it)"
         )
         raise ToolError(msg)
 

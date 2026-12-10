@@ -3,7 +3,7 @@ name: cold install
 # Run the first Quick start block in a fresh container, then check the local server.
 on:
   pull_request:
-    paths: [README.md, .github/workflows/cold-install.yml, Justfile, "frontend/package.json", "frontend/pnpm-lock.yaml", "**/pyproject.toml", "**/uv.lock", "**/.python-version"]
+    paths: [README.md, .github/workflows/cold-install.yml, Justfile, src/vuurtoren/db.py, "src/vuurtoren/migrations/**", "frontend/package.json", "frontend/pnpm-lock.yaml", "**/pyproject.toml", "**/uv.lock", "**/.python-version"]
   schedule:
     - cron: "47 5 * * 1" # Mondays, 05:47 UTC
   workflow_dispatch:
@@ -58,3 +58,19 @@ jobs:
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           curl --fail --retry 30 --retry-delay 1 --retry-connrefused http://127.0.0.1:8000/
+
+      # The README runs the app from its checkout; an installed wheel has only the package.
+      # Migrating a database from one proves the migrations ship inside it.
+      - name: Migrate a database from the built wheel
+        shell: bash
+        run: |
+          uv build --wheel --out-dir "$RUNNER_TEMP/dist"
+          uv venv "$RUNNER_TEMP/wheel-venv"
+          VIRTUAL_ENV="$RUNNER_TEMP/wheel-venv" uv pip install "$RUNNER_TEMP"/dist/*.whl
+          cd "$RUNNER_TEMP"
+          wheel-venv/bin/python -I - <<'EOF'
+          from pathlib import Path
+          from vuurtoren.db import at_head, make_engine, upgrade_to_head
+          upgrade_to_head(make_engine("wheel.db"))
+          assert at_head(Path("wheel.db"))
+          EOF

@@ -10,7 +10,6 @@ from typing import TYPE_CHECKING, Literal
 
 import pytest
 from alembic import command
-from alembic.config import Config
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from mcp.server.mcpserver.exceptions import ToolError, UnexpectedToolError
@@ -20,7 +19,7 @@ from vuurtoren import mcp_server
 from vuurtoren.api import compute
 from vuurtoren.api.deps import _engine
 from vuurtoren.api.schemas import AssumptionsIn
-from vuurtoren.db import _MIGRATIONS, make_engine
+from vuurtoren.db import alembic_config, make_engine
 from vuurtoren.seed import EXAMPLE_HOUSEHOLD_PATHS, load_household_spec, seed_household
 from vuurtoren.solve import FireBy, Knob, SolveResult
 
@@ -330,8 +329,7 @@ def test_an_older_database_is_not_upgraded(tmp_path: Path, monkeypatch: pytest.M
     old = tmp_path / "old.db"
     older = "7723b1f65327"  # the head v0.1.0 shipped
     engine = make_engine(old)
-    config = Config()
-    config.set_main_option("script_location", str(_MIGRATIONS))
+    config = alembic_config()
     with engine.begin() as connection:
         config.attributes["connection"] = connection
         command.upgrade(config, older)

@@ -1,8 +1,13 @@
 """Database plumbing: the Money type, the engine factory, schema creation."""
 
+import glob
+import logging
 import os
+import sqlite3
 import sys
+import tempfile
 import threading
+from contextlib import closing
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import TYPE_CHECKING, override
@@ -12,7 +17,7 @@ from sqlalchemy.orm import DeclarativeBase
 from sqlalchemy.types import TypeDecorator
 
 if TYPE_CHECKING:
-    import sqlite3
+    from alembic.config import Config
 
 
 class Base(DeclarativeBase):
@@ -82,10 +87,9 @@ class ExactDecimal(TypeDecorator[Decimal]):
         return Decimal(value)
 
 
-# NOTE: resolved against the source checkout, so an installed wheel would not find it.
-# That is already true of the default database path below, and this app is run from its
-# own directory; packaging the migrations is the fix if that ever stops holding.
-_MIGRATIONS = Path(__file__).parents[2] / "migrations"
+_MIGRATIONS = Path(__file__).parent / "migrations"
+_BACKUPS_KEPT = 3
+_log = logging.getLogger(__name__)
 
 
 def default_db_path() -> Path:
@@ -138,6 +142,99 @@ def create_all(engine: Engine) -> None:
     Base.metadata.create_all(engine)
 
 
+def alembic_config() -> Config:
+    """An Alembic config pointed at the packaged migrations, with no ini file."""
+    from alembic.config import Config  # noqa: PLC0415 -- alembic is not shipped to wasm
+
+    config = Config()
+    config.set_main_option("script_location", str(_MIGRATIONS))
+    return config
+
+
+def _head() -> str | None:
+    from alembic.script import ScriptDirectory  # noqa: PLC0415 -- alembic is not shipped to wasm
+
+    return ScriptDirectory.from_config(alembic_config()).get_current_head()
+
+
+def _revision(path: Path) -> str | None:
+    """The revision the SQLite file at `path` is stamped with, read without writing to it.
+
+    None for a file Alembic never touched. Raises `sqlite3.Error` for a locked or
+    unreadable file, which must not pass for "never migrated".
+    """
+    # closing(): a sqlite3 connection's own context manager commits but never closes.
+    with closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)) as conn:
+        try:
+            row = conn.execute("SELECT version_num FROM alembic_version").fetchone()
+        except sqlite3.OperationalError as e:
+            if "no such table" not in str(e):
+                raise
+            return None
+    return row[0] if row else None
+
+
+def at_head(path: Path) -> bool:
+    """Whether the SQLite file at `path` has every migration applied.
+
+    Reads the file only, so a reader that must not upgrade (the MCP server) can ask.
+    Raises `sqlite3.Error` for a locked or unreadable file.
+    """
+    return _revision(path) == _head()
+
+
+def _backup_before_upgrade(path: Path) -> None:
+    """Copy a database that is about to be migrated to `<name>.pre-<rev>.bak` beside it.
+
+    Several migrations drop columns or rewrite stored overrides, and the file is often
+    the only copy of someone's plan. A file with tables but no revision (from before
+    Alembic) is copied as `pre-unversioned`. Only the newest few backups are kept.
+
+    Raises `RuntimeError` naming the file and its folder when the copy fails (a full
+    disk, a read-only folder), so the upgrade never runs without one.
+    """
+    if not path.is_file():
+        return
+    tmp: Path | None = None
+    try:
+        if _revision(path) == _head():
+            return
+        fd, name = tempfile.mkstemp(dir=path.parent, prefix=f"{path.name}.", suffix=".tmp")
+        os.close(fd)
+        tmp = Path(name)
+        # backup() copies a consistent snapshot, WAL contents included; a file copy would not.
+        with (
+            closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)) as src,
+            closing(sqlite3.connect(tmp)) as dst,
+        ):
+            src.backup(dst)
+            # Read the revision from the copy, not the file: another process may have
+            # migrated the file since the check above.
+            tables = {r[0] for r in dst.execute("SELECT name FROM sqlite_master")}
+            rev = (
+                dst.execute("SELECT version_num FROM alembic_version").fetchone()[0]
+                if "alembic_version" in tables
+                else None
+            )
+        if not tables or rev == _head():
+            tmp.unlink()
+            return
+        target = path.with_name(f"{path.name}.pre-{rev or 'unversioned'}.bak")
+        tmp.replace(target)
+    except (OSError, sqlite3.Error) as e:
+        if tmp is not None:
+            tmp.unlink(missing_ok=True)
+        msg = f"could not back up {path} into {path.parent} before migrating it: {e}"
+        raise RuntimeError(msg) from e
+    _log.warning("backed up %s to %s before migrating it", path, target)
+    others = sorted(
+        (p for p in path.parent.glob(f"{glob.escape(path.name)}.pre-*.bak") if p != target),
+        key=lambda p: p.stat().st_mtime_ns,
+    )
+    for old in others[: max(len(others) - (_BACKUPS_KEPT - 1), 0)]:
+        old.unlink()
+
+
 # Alembic's EnvironmentContext installs and removes its proxies in process-global module
 # dicts, so two upgrades running at once corrupt each other's state — the symptom is a
 # KeyError on teardown, not a database error. The app hits this on a cold start, where
@@ -149,7 +246,8 @@ def upgrade_to_head(engine: Engine) -> None:
     """Run every migration `engine`'s database has not seen yet.
 
     On an empty file that means creating the schema from scratch, so this is the only
-    call the app needs at startup.
+    call the app needs at startup. A file that is behind gets a backup beside it first
+    (see `_backup_before_upgrade`); when that copy fails, nothing is migrated.
 
     A no-op in the browser: alembic is not shipped to wasm (no wheel, and there are no
     migrations to replay against a database created fresh in MEMFS every load). The
@@ -160,10 +258,11 @@ def upgrade_to_head(engine: Engine) -> None:
         return
 
     from alembic import command  # noqa: PLC0415 -- alembic loads env.py, which imports this module
-    from alembic.config import Config  # noqa: PLC0415
 
-    config = Config()
-    config.set_main_option("script_location", str(_MIGRATIONS))
-    with _UPGRADE_LOCK, engine.begin() as connection:
-        config.attributes["connection"] = connection
-        command.upgrade(config, "head")
+    config = alembic_config()
+    with _UPGRADE_LOCK:
+        if engine.url.database not in {None, "", ":memory:"}:
+            _backup_before_upgrade(Path(engine.url.database))
+        with engine.begin() as connection:
+            config.attributes["connection"] = connection
+            command.upgrade(config, "head")

@@ -92,6 +92,7 @@ src/vuurtoren/
   domain.py       frozen value objects — the projection engine's only input
   tables.py       SQLAlchemy 2.0 storage, mapped to domain objects
   db.py           SQLite engine (WAL, foreign keys) and migration to head
+  migrations/     Alembic revisions, shipped in the wheel
   seed.py         loads a household from TOML
   mortgage.py     annuity maths (country-neutral)
   mortality.py    Dutch life table: the survival half of the projection
@@ -184,13 +185,16 @@ read what it produced, and commit both together:
 uv run alembic revision --autogenerate -m "what changed"
 ```
 
-The app runs `upgrade_to_head` when it opens the database, so nobody has to remember an
-upgrade step. The tests build their schemas with `create_all`, because replaying
+The revisions live in `src/vuurtoren/migrations/`, inside the package, so an installed
+wheel can migrate its own database. The app runs `upgrade_to_head` when it opens the
+database, so nobody has to remember an upgrade step, and it backs up a file that is behind
+head first (see the README). The tests build their schemas with `create_all`, because replaying
 migrations per test is slow. `tests/test_migrations.py` stops the two drifting apart: it
 fails on a mapping the migrations do not account for, which otherwise shows up as
 `no such column` in a running server.
 
-A database from before Alembic needs `uv run alembic stamp head` once.
+A database from before Alembic needs `uv run alembic stamp head` once. Until then the app
+stops at startup with "table ... already exists", after saving a `pre-unversioned` copy.
 
 ## The golden baselines
 
