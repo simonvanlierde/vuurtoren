@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import sqlite3
 from datetime import date
+from decimal import Decimal
 from typing import TYPE_CHECKING, Literal
 
 import pytest
@@ -16,14 +17,18 @@ from mcp.server.mcpserver.exceptions import ToolError, UnexpectedToolError
 from sqlalchemy.orm import sessionmaker
 
 from vuurtoren import mcp_server
+from vuurtoren.api import compute
 from vuurtoren.api.deps import _engine
 from vuurtoren.api.schemas import AssumptionsIn
 from vuurtoren.db import _MIGRATIONS, make_engine
 from vuurtoren.seed import EXAMPLE_HOUSEHOLD_PATHS, load_household_spec, seed_household
+from vuurtoren.solve import FireBy, Knob, SolveResult
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
     from pathlib import Path
+
+    from vuurtoren.engine import PlanInput
 
 START = "2026-01-01"
 BASE_FI, NO_GROWTH_FI, NO_GROWTH_DELTA = "2041-06-01", "2053-03-01", 141
@@ -184,34 +189,23 @@ def test_solve_fi_target_matches_the_app() -> None:
 
 @pytest.mark.parametrize("knob", ["monthly_spending", "monthly_contributions"])
 def test_solve_fi_target_passes_the_knob_and_scenario(
-    knob: Literal["monthly_spending", "monthly_contributions"],
+    knob: Literal["monthly_spending", "monthly_contributions"], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The knob and the saved scenario both reach the solver."""
-    # Contributions only converge before the base plan's own FI year (2041).
-    target = 2040
     scenario_id = _save_scenario("Higher SWR", {"assumptions": {"swr": "0.05"}})
+    calls: list[tuple[str, float, FireBy]] = []
+
+    def recorder(plan: PlanInput, used: Knob, goal: FireBy, **_: object) -> SolveResult:
+        calls.append((used, plan.assumptions.swr, goal))
+        return SolveResult(used, Decimal(1000), Decimal(1234), 2040.0, converged=True)
+
+    # The route imports `solve` by name; `matches_the_app` runs the real one.
+    monkeypatch.setattr(compute, "solve", recorder)
     start = date.fromisoformat(START)
-    for sid in (None, scenario_id):
-        with TestClient(mcp_server.app) as client:
-            expected = client.post(
-                "/api/solve",
-                json={
-                    "start": START,
-                    "scenario_id": sid,
-                    "knob": knob,
-                    "goal": {"type": "fire_by", "year": target},
-                },
-            ).json()
-        result = mcp_server.solve_fi_target(target, knob=knob, scenario_id=sid, start=start)
-        assert result.solved_monthly == pytest.approx(expected["solved_monthly"], abs=0.01)
-    base = mcp_server.solve_fi_target(target, knob=knob, start=start)
-    other = "monthly_contributions" if knob == "monthly_spending" else "monthly_spending"
-    assert (
-        base.solved_monthly
-        != mcp_server.solve_fi_target(target, knob=other, start=start).solved_monthly
-    )
-    scenario = mcp_server.solve_fi_target(target, knob=knob, scenario_id=scenario_id, start=start)
-    assert scenario.solved_monthly != base.solved_monthly
+    result = mcp_server.solve_fi_target(2040, knob=knob, scenario_id=scenario_id, start=start)
+    base = mcp_server.solve_fi_target(2040, knob=knob, start=start)
+    assert calls == [(knob, 0.05, FireBy(2040)), (knob, 0.04, FireBy(2040))]
+    assert result.solved_monthly == base.solved_monthly == 1234
 
 
 def test_explain_tax_returns_dated_sources() -> None:
