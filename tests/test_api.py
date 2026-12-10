@@ -7,7 +7,9 @@ per test so the real `data/vuurtoren.db` default path is never touched.
 
 from __future__ import annotations
 
+import functools
 import json
+import operator
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
@@ -24,7 +26,7 @@ from vuurtoren.seed import EXAMPLE_HOUSEHOLD_PATHS, load_household_spec
 from vuurtoren.tables import ScenarioRow
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterator
     from pathlib import Path
     from typing import Any
 
@@ -1118,10 +1120,15 @@ def test_export_roundtrip_preserves_legacy_tax_override_fields(client: TestClien
     """Adding a price year leaves legacy scalar entries intact through backup and restore."""
     hh_id = _seed_rich_household(client)
     legacy = client.get("/api/export").json()
-    scalar_fields = {"box3_rate": "2", "old_override": "10"}
+    # A rate and a year carry no price year, so they stay bare scalars.
+    scalar_fields = {"box3_rate": "0.4", "regime_switch_year": "2030"}
     legacy["scenarios"][0]["overrides"]["tax"] = {
         "NL": {
-            "2027": {"box3_allowance_per_person": "60000", "ewf_threshold": "-1", **scalar_fields}
+            "2027": {
+                "box3_allowance_per_person": "60000",
+                "ewf_threshold": "90000",
+                **scalar_fields,
+            }
         }
     }
     assert client.delete(f"/api/households/{hh_id}/all").status_code == 204
@@ -1131,7 +1138,7 @@ def test_export_roundtrip_preserves_legacy_tax_override_fields(client: TestClien
     assert upgraded["version"] == 2
     assert upgraded["scenarios"][0]["overrides"]["tax"]["NL"]["2027"] == {
         "box3_allowance_per_person": {"value": "60000", "source_year": 2026},
-        "ewf_threshold": {"value": "-1", "source_year": 2026},
+        "ewf_threshold": {"value": "90000", "source_year": 2026},
         **scalar_fields,
     }
     assert client.delete(f"/api/households/{hh_id}/all").status_code == 204
@@ -1141,11 +1148,248 @@ def test_export_roundtrip_preserves_legacy_tax_override_fields(client: TestClien
 
 
 def test_import_into_a_populated_database_is_a_409(client: TestClient) -> None:
-    """Preserving ids means a colliding id is refused, not silently merged."""
+    """Preserving ids means a populated database is refused, not silently merged."""
     _seed_projectable_household(client)
     doc = client.get("/api/export").json()
     resp = client.post("/api/import", json=doc)
     assert resp.status_code == 409
+
+
+_SHIFT = 1000
+
+
+def _shifted_export(doc: dict[str, Any]) -> dict[str, Any]:
+    """`doc` (a `_seed_rich_household` export) with every id moved up by `_SHIFT`.
+
+    The result names no row in the database, so a reference set back to an original
+    id points outside the document at a row that exists.
+    """
+
+    def bump(row: dict[str, Any], *keys: str) -> None:
+        for k in keys:
+            if row.get(k) is not None:
+                row[k] += _SHIFT
+
+    doc = json.loads(json.dumps(doc))
+    bump(doc["household"], "id")
+    for p in doc["people"]:
+        bump(p, "id", "household_id")
+    for a in doc["accounts"]:
+        bump(a, "id", "household_id", "owner_person_id")
+    for pp in doc["price_points"]:
+        bump(pp, "id", "account_id")
+    for c in doc["cash_flows"]:
+        bump(c, "id", "household_id", "owner_person_id", "target_account_id")
+    for m in doc["milestones"]:
+        bump(m, "id", "household_id", "age_person_id")
+        bump(m["params"], "person_id", "cash_flow_id")
+    for s in doc["scenarios"]:
+        bump(s, "id", "household_id")
+        cfs = s["overrides"]["cash_flows"]
+        s["overrides"]["cash_flows"] = {str(int(k) + _SHIFT): v for k, v in cfs.items()}
+    return doc
+
+
+def _row_count(client: TestClient) -> int:
+    paths = ("households", "people", "accounts", "price-points", "cash-flows")
+    return sum(len(client.get(f"/api/{p}").json()) for p in (*paths, "milestones", "scenarios"))
+
+
+# Each case: where in a shifted export to write, and what, so it names a seeded row.
+_OUTSIDE: dict[str, tuple[tuple[str | int, ...], Callable[[dict[str, int]], object]]] = {
+    "person.household_id": (("people", 0, "household_id"), lambda i: i["household"]),
+    "account.household_id": (("accounts", 0, "household_id"), lambda i: i["household"]),
+    "account.owner_person_id": (("accounts", 0, "owner_person_id"), lambda i: i["person"]),
+    "cash_flow.owner_person_id": (("cash_flows", 0, "owner_person_id"), lambda i: i["person"]),
+    "cash_flow.target_account_id": (
+        ("cash_flows", 0, "target_account_id"),
+        lambda i: i["account"],
+    ),
+    "price_point.account_id": (("price_points", 0, "account_id"), lambda i: i["account"]),
+    "milestone.age_person_id": (("milestones", 0, "age_person_id"), lambda i: i["person"]),
+    "milestone.params.person_id": (("milestones", 0, "params", "person_id"), lambda i: i["person"]),
+    "milestone.params.cash_flow_id": (
+        ("milestones", 1, "params", "cash_flow_id"),
+        lambda i: i["cash_flow"],
+    ),
+    "milestone.params.target_account_id": (
+        ("milestones", 1, "params"),
+        lambda i: {"type": "lump_sum_in", "amount": "1", "target_account_id": i["account"]},
+    ),
+    "milestone.params.buyer_person_id": (
+        ("milestones", 1, "params"),
+        lambda i: {
+            "type": "buy_property",
+            "price": "1",
+            "mortgage": "0",
+            "annual_rate": "0.04",
+            "buyer_person_id": i["person"],
+        },
+    ),
+    "milestone.params.retag": (
+        ("milestones", 1, "params"),
+        lambda i: {
+            "type": "change_tax_residence",
+            "country": "AT",
+            "retag": {str(i["account"]): "at.kest"},
+        },
+    ),
+    "scenario.household_id": (("scenarios", 0, "household_id"), lambda i: i["household"]),
+    "scenario.overrides.accounts": (
+        ("scenarios", 0, "overrides", "accounts"),
+        lambda i: {str(i["account"]): {"manual_value": "1"}},
+    ),
+    "scenario.overrides.cash_flows": (
+        ("scenarios", 0, "overrides", "cash_flows"),
+        lambda i: {str(i["cash_flow"]): {"amount_monthly": "1"}},
+    ),
+    "scenario.overrides.added_milestones": (
+        ("scenarios", 0, "overrides", "added_milestones"),
+        lambda i: [
+            {
+                "id": _SHIFT + 99,
+                "household_id": _SHIFT + i["household"],
+                "label": "Retire",
+                "on_date": "2050-01-01",
+                "params": {"type": "retire", "person_id": i["person"]},
+            }
+        ],
+    ),
+}
+
+
+@pytest.mark.parametrize("case", _OUTSIDE)
+def test_import_refuses_a_reference_outside_the_document(client: TestClient, case: str) -> None:
+    """Every id a row names must be a row of the same document, or nothing is written.
+
+    Otherwise an import grafts people or accounts onto a household it does not describe.
+    """
+    hh = _seed_rich_household(client)
+    doc = client.get("/api/export").json()
+    ids = {
+        "household": hh,
+        "person": doc["people"][0]["id"],
+        "account": doc["accounts"][0]["id"],
+        "cash_flow": doc["cash_flows"][0]["id"],
+    }
+    shifted = _shifted_export(doc)
+    path, value = _OUTSIDE[case]
+    parent: Any = functools.reduce(operator.getitem, path[:-1], shifted)
+    parent[path[-1]] = value(ids)
+    before = _row_count(client)
+
+    resp = client.post("/api/import", json=shifted)
+
+    assert resp.status_code == 422, resp.text
+    assert "outside" in resp.text
+    assert _row_count(client) == before
+
+
+@pytest.mark.parametrize("version", [1, 2])
+@pytest.mark.parametrize(
+    ("group", "patch"),
+    [
+        ("assumptions", {"inflation": 5}),
+        ("tax", {"NL": {"2026": {"bogus_field": "1"}}}),
+    ],
+)
+def test_import_refuses_a_scenario_override_a_save_would_refuse(
+    client: TestClient, version: int, group: str, patch: dict[str, Any]
+) -> None:
+    """Import runs the scenario save checks, so a stored scenario can always project."""
+    hh_id = _seed_rich_household(client)
+    doc = client.get("/api/export").json()
+    doc["version"] = version
+    doc["scenarios"][0]["overrides"][group] = patch
+    assert client.delete(f"/api/households/{hh_id}/all").status_code == 204
+
+    resp = client.post("/api/import", json=doc)
+
+    assert resp.status_code == 422, resp.text
+    assert _row_count(client) == 0
+
+
+def test_import_refuses_while_any_household_exists(client: TestClient) -> None:
+    """Import fills an empty database only, even when no id collides."""
+    _seed_rich_household(client)
+    shifted = _shifted_export(client.get("/api/export").json())
+    before = _row_count(client)
+
+    resp = client.post("/api/import", json=shifted)
+
+    assert resp.status_code == 409
+    assert _row_count(client) == before
+
+
+def test_a_shifted_export_imports_into_an_empty_database(client: TestClient) -> None:
+    """The control for the refusals above: the shifted document itself is valid."""
+    hh_id = _seed_rich_household(client)
+    shifted = _shifted_export(client.get("/api/export").json())
+    assert client.delete(f"/api/households/{hh_id}/all").status_code == 204
+
+    assert client.post("/api/import", json=shifted).status_code == 201
+    assert client.get("/api/export", params={"household_id": hh_id + _SHIFT}).json() == shifted
+
+
+def _empty_db_export(client: TestClient) -> dict[str, Any]:
+    """A rich export, with the database emptied so only the document decides."""
+    hh_id = _seed_rich_household(client)
+    doc = client.get("/api/export").json()
+    assert client.delete(f"/api/households/{hh_id}/all").status_code == 204
+    return doc
+
+
+def _added_retire(doc: dict[str, Any], person_id: object) -> list[dict[str, Any]]:
+    """An `added_milestones` entry, stored untyped, that retires `person_id`."""
+    return [
+        {
+            "id": 99,
+            "household_id": doc["household"]["id"],
+            "label": "Retire",
+            "on_date": "2050-01-01",
+            "params": {"type": "retire", "person_id": person_id},
+        }
+    ]
+
+
+@pytest.mark.parametrize("person_id", [[1], {"id": 1}, True, "abc"])
+def test_import_refuses_a_reference_that_is_not_an_id(
+    client: TestClient, person_id: object
+) -> None:
+    """An untyped override holding a list, dict, bool or word where an id belongs is a 422."""
+    doc = _empty_db_export(client)
+    doc["scenarios"][0]["overrides"]["added_milestones"] = _added_retire(doc, person_id)
+
+    resp = client.post("/api/import", json=doc)
+
+    assert resp.status_code == 422, resp.text
+    assert "outside" in resp.text
+    assert _row_count(client) == 0
+
+
+def test_import_accepts_an_added_milestone_id_stored_as_a_string(client: TestClient) -> None:
+    """Projection coerces `"1"` to person 1, so a household holding one still round-trips."""
+    doc = _empty_db_export(client)
+    person_id = doc["people"][0]["id"]
+    doc["scenarios"][0]["overrides"]["added_milestones"] = _added_retire(doc, str(person_id))
+
+    assert client.post("/api/import", json=doc).status_code == 201, doc
+    assert client.get("/api/export").json() == doc
+
+
+@pytest.mark.parametrize(
+    "section", ["people", "accounts", "price_points", "cash_flows", "milestones", "scenarios"]
+)
+def test_import_refuses_two_rows_with_one_id(client: TestClient, section: str) -> None:
+    """A duplicate id is a malformed document (422), not a populated database (409)."""
+    doc = _empty_db_export(client)
+    doc[section].append(doc[section][0])
+
+    resp = client.post("/api/import", json=doc)
+
+    assert resp.status_code == 422, resp.text
+    assert "share id" in resp.text
+    assert _row_count(client) == 0
 
 
 def test_import_accepts_a_0_1_0_export_with_an_empty_milestones_override(

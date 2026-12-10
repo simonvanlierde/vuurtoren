@@ -433,14 +433,11 @@ export interface paths {
         put?: never;
         /**
          * Import Household
-         * @description Load a whole household from an export document.
+         * @description Load a whole household from an export document into an empty database.
          *
-         *     Ids are preserved verbatim, which keeps every foreign key valid without remapping —
-         *     including the ones buried in milestone `params` and scenario `overrides` dict-keys.
-         *     That makes the target an *empty* database: the browser build opens one each session
-         *     and a restore starts clean, so a colliding id is refused with 409 rather than merged.
-         *     NOTE: preserve-ids-into-empty-DB. Merging into a populated database would mean
-         *     remapping every id (and rewriting those embedded references) — the reason it 409s.
+         *     See `import_document`. A document whose rows name anything outside it, or whose
+         *     scenario a save would refuse, is a 422; a database that already holds a household
+         *     is a 409. Either way nothing is written.
          */
         post: operations["import_household_api_import_post"];
         delete?: never;

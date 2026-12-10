@@ -83,12 +83,24 @@ def export_household(session: SessionDep, household_id: int | None = None) -> di
 
 @router.post("/api/import", status_code=201)
 def import_household(doc: ImportDocument, session: SessionDep) -> dict[str, Any]:
-    """Load a whole household from an export document.
+    """Load a whole household from an export document into an empty database.
+
+    See `import_document`. A document whose rows name anything outside it, or whose
+    scenario a save would refuse, is a 422; a database that already holds a household
+    is a 409. Either way nothing is written.
+    """
+    return import_document(session, doc)
+
+
+def import_document(session: Session, doc: ImportDocument) -> dict[str, Any]:
+    """Write `doc` as the database's only household, or refuse before writing anything.
 
     Ids are preserved verbatim, which keeps every foreign key valid without remapping —
     including the ones buried in milestone `params` and scenario `overrides` dict-keys.
     That makes the target an *empty* database: the browser build opens one each session
-    and a restore starts clean, so a colliding id is refused with 409 rather than merged.
+    and a restore starts clean, so any existing household is refused with 409 rather
+    than merged. `ImportDocument` has already checked that every reference stays inside
+    the document.
     NOTE: preserve-ids-into-empty-DB. Merging into a populated database would mean
     remapping every id (and rewriting those embedded references) — the reason it 409s.
     """
@@ -108,30 +120,23 @@ def import_household(doc: ImportDocument, session: SessionDep) -> dict[str, Any]
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     # Import writes accounts straight to the table, bypassing the create/update gate, so
-    # it runs the same check itself — before the collision check, because a malformed
+    # it runs the same check itself — before the emptiness check, because a malformed
     # document is wrong whatever the target database holds.
     for account in doc.accounts:
         check_treatment(doc.household.tax_country, account.tax_treatment)
 
-    incoming: dict[str, tuple[type[Any], list[int]]] = {
-        "household": (HouseholdRow, [doc.household.id]),
-        "person": (PersonRow, [p.id for p in doc.people]),
-        "account": (AccountRow, [a.id for a in doc.accounts]),
-        "price_point": (PricePointRow, [pp.id for pp in doc.price_points]),
-        "cash_flow": (CashFlowRow, [c.id for c in doc.cash_flows]),
-        "milestone": (MilestoneRow, [m.id for m in doc.milestones]),
-        "scenario": (ScenarioRow, [s.id for s in doc.scenarios]),
-    }
-    for label, (row_cls, ids) in incoming.items():
-        if ids and session.query(row_cls.id).filter(row_cls.id.in_(ids)).first() is not None:
-            raise HTTPException(
-                status_code=409,
-                detail=f"a {label} with an imported id exists; import into an empty database",
-            )
+    # Every other table hangs off a household by foreign key, so no household means
+    # no row an imported id could collide with.
+    if session.query(HouseholdRow.id).first() is not None:
+        raise HTTPException(
+            status_code=409,
+            detail="this database already holds a household; import fills an empty one",
+        )
 
     # These tables carry ForeignKey columns but no ORM relationship(), so the unit of
     # work cannot order a bulk insert itself. Flush each level before the rows that
-    # reference it, or SQLite's per-row FK check fails.
+    # reference it, or SQLite's per-row FK check fails. One commit at the end: a failure
+    # part-way rolls back with the session.
     session.add(HouseholdRow(**doc.household.model_dump()))
     session.flush()
     session.add_all(PersonRow(**p.model_dump()) for p in doc.people)

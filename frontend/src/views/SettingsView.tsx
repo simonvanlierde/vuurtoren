@@ -322,8 +322,8 @@ function StartEmptySection({ household }: { household: Household }) {
 }
 
 /** Backup & restore: export the whole household as one JSON document, and
- * import one back. Import lands only into an empty database — the server 409s on any
- * id collision — so the failure is surfaced rather than a merge attempted. This is
+ * import one back. Import lands only into an empty database — the server 409s while
+ * any household exists — so the failure is surfaced rather than a merge attempted. This is
  * also the browser (Pyodide) build's persistence: export to save, import to restore. */
 function BackupSection({ household }: { household: Household | undefined }) {
   const t = useT();
