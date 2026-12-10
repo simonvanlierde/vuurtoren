@@ -31,15 +31,8 @@ if TYPE_CHECKING:
 _LIMITATIONS = (
     Limitation(
         direction="understates",
-        nl=(
-            "AOW wordt niet vanzelf meegeteld. Voer het in als inkomen vanaf je "
-            "AOW-datum. Laat de eigenaar leeg, anders stopt het ook als je stopt met "
-            "werken."
-        ),
-        en=(
-            "AOW is not added for you. Enter it as an income from your AOW date. Leave "
-            "its owner empty, or stopping work also stops it."
-        ),
+        nl=("AOW wordt niet vanzelf meegeteld. Voer het in als inkomen vanaf je AOW-datum."),
+        en=("AOW is not added for you. Enter it as an income from your AOW date."),
     ),
     Limitation(
         direction="either",
