@@ -3,7 +3,10 @@ import { defineConfig } from "@playwright/test";
 // E2E_PORT serves the seeded household, E2E_PORT+1 the empty first-run one. A server
 // already on either port is an error unless E2E_REUSE=1: reusing it would silently test
 // whatever checkout started it.
-const port = Number(process.env.E2E_PORT ?? 8123);
+// `||`, not `??`: an empty E2E_PORT means the default, not port 0.
+export const port = Number(process.env.E2E_PORT || 8123);
+if (!Number.isInteger(port))
+  throw new Error(`E2E_PORT must be an integer, got ${process.env.E2E_PORT}`);
 const reuseExistingServer = process.env.E2E_REUSE === "1";
 
 // The smoke test and the first-run onboarding path share

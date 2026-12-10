@@ -12,6 +12,11 @@ import { defineConfig, type Plugin } from "vite";
 // GitHub Pages serves a project site under /<repo>/, so the deploy workflow passes that
 // path as VITE_BASE (from actions/configure-pages). Defaults to "/" for a root/custom-domain
 // site. import.meta.env.BASE_URL then carries it to the worker for its /pyodide/* fetches.
+// `||`, not `??`: an empty VUURTOREN_PORT means the default.
+const apiPort = Number(process.env.VUURTOREN_PORT || 8000);
+if (!Number.isInteger(apiPort)) {
+  throw new Error(`VUURTOREN_PORT must be an integer, got ${process.env.VUURTOREN_PORT}`);
+}
 const rawBase = process.env.VITE_BASE || "/";
 const base = rawBase.endsWith("/") ? rawBase : `${rawBase}/`;
 
@@ -50,7 +55,7 @@ export default defineConfig({
   worker: { format: "es" },
   server: {
     proxy: {
-      "/api": `http://127.0.0.1:${process.env.VUURTOREN_PORT ?? 8000}`,
+      "/api": `http://127.0.0.1:${apiPort}`,
     },
   },
   test: {

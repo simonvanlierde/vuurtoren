@@ -119,4 +119,4 @@ def main() -> None:
     """Serve the app on loopback at `VUURTOREN_PORT` (default 8000): the `vuurtoren` script."""
     import uvicorn  # noqa: PLC0415 -- deferred so importing the app does not start the server
 
-    uvicorn.run(app, host="127.0.0.1", port=int(os.environ.get("VUURTOREN_PORT", "8000")))
+    uvicorn.run(app, host="127.0.0.1", port=int(os.environ.get("VUURTOREN_PORT") or "8000"))

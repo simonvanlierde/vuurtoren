@@ -1,11 +1,12 @@
 import { defineConfig } from "@playwright/test";
+import { port as e2ePort } from "./playwright.config";
 
 // Isolated from playwright.config.ts (which serves the FastAPI build): the browser build
 // is pure static files served by `vite preview`, and its Pyodide cold boot is slow, so it
 // gets its own config, testDir, and generous timeouts. Run: pnpm exec playwright test
 // --config playwright.pyodide.config.ts
 // Port E2E_PORT+2, so it never meets playwright.config.ts's two servers; reuse as there.
-const port = Number(process.env.E2E_PORT ?? 8123) + 2;
+const port = e2ePort + 2;
 export default defineConfig({
   testDir: "e2e-pyodide",
   workers: process.env.CI ? 1 : undefined,
