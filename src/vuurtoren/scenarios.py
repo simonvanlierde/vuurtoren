@@ -111,9 +111,15 @@ ASSUMPTION_RANGES: dict[str, tuple[float, float]] = {
     "usd_to_eur": (0.01, 100.0),
     "guardrail_band": (0.0, 1.0),
     "guardrail_cut": (0.0, 1.0),
+    "state_pension_growth_months_per_decade": (0, 24),
+    "coast_target_age": (0, 130),
+    "cash_buffer_months": (0, 1200),
+    "cash_buffer_deadband": (1, 100),
+    "cash_buffer_fixed": (0, 1e13),
 }
-"""Inclusive bounds on the annual rates (and the exchange rate). Wide on purpose: they
-exist to stop an absurd value (1e308) overflowing the engine, not to second-guess a plan."""
+"""Inclusive bounds on every numeric `Assumptions` field (`test_scenarios` checks none is
+missing). Wide on purpose: they exist to stop an absurd value (1e308) overflowing the
+engine, not to second-guess a plan."""
 
 
 def check_assumption_overrides(patch: dict[str, object]) -> None:

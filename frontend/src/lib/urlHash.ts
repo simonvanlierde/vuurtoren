@@ -47,23 +47,31 @@ export function decodeShareState(hash: string): ShareState {
     const n = Number(value);
     return Number.isFinite(n) ? n : undefined;
   };
-  const inflation = num("inflation");
+  // A knob outside its AssumptionsRail slider bounds is dropped too: the slider could not
+  // show it, and the server would refuse some of them.
+  const within = (key: string, lo: number, hi: number): number | undefined => {
+    const n = num(key);
+    return n != null && n >= lo && n <= hi ? n : undefined;
+  };
+  const inflation = within("inflation", 0, 0.06);
   if (inflation != null) out.inflation = inflation;
-  const swr = num("swr");
+  const swr = within("swr", 0.02, 0.08);
   if (swr != null) out.swr = swr;
-  const house = num("house");
+  const house = within("house", 0, 0.06);
   if (house != null) out.houseAppreciation = house;
   if (p.get("guardrail") === "1") {
     out.guardrail = true;
-    const band = num("band");
-    if (band != null && band >= 0 && band <= 1) out.guardrailBand = band;
-    const cut = num("cut");
-    if (cut != null && cut >= 0 && cut <= 0.5) out.guardrailCut = cut;
+    const band = within("band", 0, 1);
+    if (band != null) out.guardrailBand = band;
+    const cut = within("cut", 0, 0.5);
+    if (cut != null) out.guardrailCut = cut;
   }
   const real = p.get("real");
   if (real === "1" || real === "0") out.realTerms = real === "1";
+  // ±1e13 mirrors the server's `Amount` bound; the floor itself is an unbounded float there,
+  // so this only keeps an absurd hand-edited figure out of the field.
   const floor = p.get("floor");
-  if (floor && Number.isFinite(Number(floor))) out.minEndNetWorth = floor;
+  if (floor && within("floor", -1e13, 1e13) != null) out.minEndNetWorth = floor;
   return out;
 }
 

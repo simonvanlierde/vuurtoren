@@ -4,6 +4,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException
 
+from vuurtoren import domain
 from vuurtoren.api.deps import SessionDep, get_or_404, household_or_404, scenario_from_row
 from vuurtoren.api.schemas import TaxConfigOut, TaxFieldOut
 from vuurtoren.seed import is_example_household
@@ -21,7 +22,7 @@ def get_tax_config(
     session: SessionDep,
     year: int,
     country: str | None = None,
-    scenario_id: int | None = None,
+    scenario_id: domain.Id | None = None,
 ) -> TaxConfigOut:
     """Return the resolved tax config for a year, per field with its provenance.
 

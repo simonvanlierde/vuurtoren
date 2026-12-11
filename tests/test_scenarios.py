@@ -1,5 +1,6 @@
 """Scenario application: which override groups reach the engine, and isolation between scenarios."""
 
+import dataclasses
 from datetime import date
 from decimal import Decimal
 
@@ -16,7 +17,7 @@ from vuurtoren.domain import (
     ScenarioOverrides,
 )
 from vuurtoren.engine import Assumptions, PlanInput, Projection, project
-from vuurtoren.scenarios import apply_scenario
+from vuurtoren.scenarios import apply_scenario, check_assumption_overrides
 
 START = date(2026, 1, 1)
 
@@ -290,3 +291,18 @@ def test_a_tax_country_override_with_no_regime_raises() -> None:
     """Unchecked, the unknown country surfaced as a KeyError inside the projection."""
     with pytest.raises(ValueError, match="ZZ"):
         apply_scenario(baseline_plan(), _scenario(household={"tax_country": "ZZ"}))
+
+
+_NUMERIC_ASSUMPTIONS = [
+    f.name
+    for f in dataclasses.fields(Assumptions)
+    if type(getattr(Assumptions(), f.name)) in {int, float, Decimal}
+]
+
+
+@pytest.mark.parametrize("name", _NUMERIC_ASSUMPTIONS)
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), 1e308])
+def test_every_numeric_assumption_override_is_range_checked(name: str, value: float) -> None:
+    """An unbounded field saved a NaN scenario with a 201 that every projection then 500s on."""
+    with pytest.raises(ValueError, match=name):
+        check_assumption_overrides({name: value})

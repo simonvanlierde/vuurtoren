@@ -24,6 +24,8 @@ from vuurtoren.db import at_head, default_db_path
 from vuurtoren.tax.explanation import TaxExplanationOut
 
 mcp = MCPServer("vuurtoren")
+_Finite = Annotated[float, Field(allow_inf_nan=False)]
+"""A rate argument: NaN or inf would reach the API's JSON encoder and crash with no reason."""
 _READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 
 
@@ -138,10 +140,10 @@ def get_tax_config(year: int, country: str | None = None) -> dict[str, Any]:
 @mcp.tool(annotations=_READ_ONLY)
 def project(
     start: str | None = None,
-    inflation: float | None = None,
-    swr: float | None = None,
-    house_appreciation: float | None = None,
-    equity_return: float | None = None,
+    inflation: _Finite | None = None,
+    swr: _Finite | None = None,
+    house_appreciation: _Finite | None = None,
+    equity_return: _Finite | None = None,
     scenario_id: int | None = None,
 ) -> dict[str, Any]:
     """Run the deterministic projection and return the headline numbers.
