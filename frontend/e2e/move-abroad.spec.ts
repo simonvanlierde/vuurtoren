@@ -17,8 +17,7 @@ test("a move abroad retags the accounts and the plan still projects", async ({ p
     await drawer.getByLabel("Date", { exact: true }).fill("2030-01-01");
     await drawer.getByLabel("Country").selectOption("AT");
 
-    // Read from the API rather than hard-coded: the smoke spec shares this database and
-    // renames an account.
+    // Read from the API rather than hard-coded, so the spec follows the seed's accounts.
     const austrian: Record<string, string> = {
       "nl.box3_bank": "AT · bank savings",
       "nl.box3_investment": "AT · investments",

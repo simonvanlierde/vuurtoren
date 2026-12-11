@@ -29,27 +29,34 @@ test("all surfaces render non-zero headlines and no console errors", async ({ pa
   await page.goto("/#today");
   await expectNonZeroFigure(page.locator("dd.text-3xl").first());
 
-  // Today: rename an account through the drawer.
-  await page.getByRole("button", { name: "Edit" }).first().click();
-  const drawer = page.getByRole("dialog");
-  await expect(drawer).toBeVisible();
-  await drawer.getByLabel("Name").fill("Renamed account");
-  await drawer.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(drawer).not.toBeVisible();
-  await expect(page.getByRole("cell", { name: "Renamed account", exact: true })).toBeVisible();
-
-  // Legacy hash redirects.
-  await page.goto("/#accounts");
-  await expectNonZeroFigure(page.locator("dd.text-3xl").first());
-
-  // Plan — Composition lens (default): headline strip figure + the beam chart.
-  await page.goto("/#plan");
-  await expectNonZeroFigure(page.locator("dd.text-2xl").first());
-  await expect(page.locator("svg").first()).toBeVisible();
-
-  // Plan — add a milestone from the deck, with a live create-preview.
+  // The other specs share this database: put back what this test changes, by id.
+  const seeded: { id: number }[] = await (await request.get("/api/accounts")).json();
+  let renamedId: number | undefined;
   let milestoneId: number | undefined;
   try {
+    // Today: rename an account through the drawer.
+    await page.getByRole("button", { name: "Edit" }).first().click();
+    const drawer = page.getByRole("dialog");
+    await expect(drawer).toBeVisible();
+    await drawer.getByLabel("Name").fill("Renamed account");
+    const renamed = page.waitForResponse(
+      (r) => /\/api\/accounts\/\d+$/.test(r.url()) && r.request().method() === "PUT",
+    );
+    await drawer.getByRole("button", { name: "Save", exact: true }).click();
+    renamedId = (await (await renamed).json()).id;
+    await expect(drawer).not.toBeVisible();
+    await expect(page.getByRole("cell", { name: "Renamed account", exact: true })).toBeVisible();
+
+    // Legacy hash redirects.
+    await page.goto("/#accounts");
+    await expectNonZeroFigure(page.locator("dd.text-3xl").first());
+
+    // Plan — Composition lens (default): headline strip figure + the beam chart.
+    await page.goto("/#plan");
+    await expectNonZeroFigure(page.locator("dd.text-2xl").first());
+    await expect(page.locator("svg").first()).toBeVisible();
+
+    // Plan — add a milestone from the deck, with a live create-preview.
     await page.getByRole("tab", { name: "Milestones" }).click();
     await page.getByRole("button", { name: "+ milestone" }).click();
     const milestoneDrawer = page.getByRole("dialog");
@@ -109,7 +116,8 @@ test("all surfaces render non-zero headlines and no console errors", async ({ pa
 
     expect(errors).toEqual([]);
   } finally {
-    // The other specs share this database; leave it as the seed made it.
     if (milestoneId !== undefined) await request.delete(`/api/milestones/${milestoneId}`);
+    const original = seeded.find((account) => account.id === renamedId);
+    if (original) await request.put(`/api/accounts/${original.id}`, { data: original });
   }
 });
