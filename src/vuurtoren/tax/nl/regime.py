@@ -113,18 +113,28 @@ _LIMITATIONS = (
         ),
     ),
     Limitation(
-        direction="either",
+        direction="understates",
         nl=(
-            "In het jaar dat je naar Nederland verhuist of vertrekt, wordt Box 3 niet "
-            "per maand verdeeld. Vertrek je, dan wordt over de Nederlandse maanden geen "
-            "Box 3 berekend. Kom je vóór 2028, dan telt het forfaitaire rendement voor "
-            "het hele jaar, alleen begrensd door het werkelijk rendement sinds je komst."
+            "In het jaar dat je Nederland verlaat, wordt over de Nederlandse maanden geen "
+            "Box 3 berekend. Het WWR-wetsvoorstel (36748, art. 5.12 lid 2) belast die "
+            "maanden wel."
         ),
         en=(
-            "In the year you move to or from the Netherlands, Box 3 is not split by "
-            "month. When you leave, the Dutch months carry no Box 3. When you arrive "
-            "before 2028, the forfait counts for the whole year, capped only by the "
-            "actual return since you arrived."
+            "In the year you leave the Netherlands, the Dutch months carry no Box 3. The "
+            "WWR bill (36748, art. 5.12 lid 2) does tax those months."
+        ),
+    ),
+    Limitation(
+        direction="overstates",
+        nl=(
+            "In het jaar dat je naar Nederland komt, vóór 2028, telt het forfaitaire "
+            "rendement voor het hele jaar en niet alleen voor de maanden hier. Alleen het "
+            "werkelijk rendement sinds je komst begrenst het."
+        ),
+        en=(
+            "In the year you come to the Netherlands, before 2028, the forfait counts for "
+            "the whole year rather than only the months here. Only the actual return since "
+            "you arrived caps it."
         ),
     ),
     Limitation(
