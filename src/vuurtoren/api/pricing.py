@@ -5,7 +5,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from vuurtoren import prices
+from vuurtoren import domain, prices
 from vuurtoren.api.deps import SessionDep, get_or_404, household_or_404
 from vuurtoren.api.schemas import ManualPriceIn, PricePointOut
 from vuurtoren.prices import PriceUnavailable, record_manual_price
@@ -29,7 +29,9 @@ def create_manual_price(body: ManualPriceIn, session: SessionDep) -> BaseModel:
 
 
 @router.post("/api/refresh-prices")
-def refresh_prices(session: SessionDep, household_id: int | None = None) -> list[dict[str, Any]]:
+def refresh_prices(
+    session: SessionDep, household_id: domain.Id | None = None
+) -> list[dict[str, Any]]:
     """Serve the "Refresh prices" button.
 
     A single account's failure is an entry in the result, never an error response: the

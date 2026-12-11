@@ -163,6 +163,16 @@ def test_compare_scenarios_refuses_an_absurd_rate_with_a_reason(
     assert reason in str(excinfo.value)
 
 
+@pytest.mark.parametrize("value", [float("nan"), float("inf")])
+@pytest.mark.parametrize("arg", ["inflation", "swr", "house_appreciation", "equity_return"])
+def test_project_refuses_a_non_finite_rate_with_a_reason(arg: str, value: float) -> None:
+    """NaN crashed the JSON encoder inside the tool, which the client saw with no reason."""
+    with pytest.raises(ToolError) as excinfo:
+        asyncio.run(mcp_server.mcp.call_tool("project", {"start": START, arg: value}))
+    assert not isinstance(excinfo.value, UnexpectedToolError)
+    assert "finite" in str(excinfo.value)
+
+
 def test_solve_fi_target_matches_the_app() -> None:
     """A monthly spending target uses the same model and convergence flag as the app."""
     result = mcp_server.solve_fi_target(2045, start=date.fromisoformat(START))

@@ -81,7 +81,7 @@ def _register_crud(
 
     @router.put(f"/api/{path}/{{item_id}}", response_model=out_schema, name=f"update_{name}")
     def update(
-        item_id: int,
+        item_id: domain.Id,
         body: in_schema,  # ty: ignore[invalid-type-form]
         session: SessionDep,
     ) -> BaseModel:
@@ -95,7 +95,7 @@ def _register_crud(
         return to_domain(row)
 
     @router.delete(f"/api/{path}/{{item_id}}", status_code=204, name=f"delete_{name}")
-    def delete(item_id: int, session: SessionDep) -> None:
+    def delete(item_id: domain.Id, session: SessionDep) -> None:
         session.delete(get_or_404(session, row_cls, item_id))
         session.commit()
 

@@ -77,7 +77,7 @@ def _export_household(session: Session, household_id: int | None) -> dict[str, A
 
 
 @router.get("/api/export")
-def export_household(session: SessionDep, household_id: int | None = None) -> dict[str, Any]:
+def export_household(session: SessionDep, household_id: domain.Id | None = None) -> dict[str, Any]:
     """Return one household and everything hanging off it as a single JSON document."""
     return _export_household(session, household_id)
 
@@ -185,7 +185,7 @@ def _scenario_row(s: domain.Scenario, *, legacy: bool) -> ScenarioRow:
 
 
 @router.delete("/api/households/{household_id}/all", status_code=204)
-def delete_household_and_everything(household_id: int, session: SessionDep) -> None:
+def delete_household_and_everything(household_id: domain.Id, session: SessionDep) -> None:
     """Delete one household and every row that hangs off it, leaving import a clean target.
 
     The plain household DELETE refuses while people or accounts still reference it. This

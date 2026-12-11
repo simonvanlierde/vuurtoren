@@ -18,6 +18,10 @@ Amount = Annotated[Decimal, Field(ge=Decimal(-(10**13)), le=Decimal(10**13), all
 """A euro amount or unit count, in either sign (debts are negative)."""
 AnnualRate = Annotated[float, Field(ge=-1.0, le=1.0, allow_inf_nan=False)]
 """A yearly return, volatility, fee or yield as a fraction: 1.0 is 100 %."""
+Id = Annotated[int, Field(ge=-(2**63), le=2**63 - 1)]
+"""A row id: SQLite's INTEGER is signed 64-bit, and a larger one cannot be bound (a 500)."""
+QuoteSymbol = Annotated[str, Field(max_length=32)]
+"""An ISIN or a ticker; it is sent in the quote URL, so its length is bounded."""
 PensionAge = Annotated[str, Field(pattern=r"^\d+y(\d+m)?$", max_length=12)]
 """'67y' or '67y3m', the form `Person.pension_age_override` is read in."""
 
@@ -138,7 +142,7 @@ class BuyProperty(_Frozen):
     annual_rate: Decimal
     term_months: int = 360
     vve_monthly: Decimal = Decimal(0)
-    buyer_person_id: int | None = None
+    buyer_person_id: Id | None = None
     gift_used: Decimal = Decimal(0)
     own_occupancy: bool = True
 
@@ -168,7 +172,7 @@ class IncomeChange(_Frozen):
     """Milestone params: reset an income cash flow's monthly amount."""
 
     type: Literal["income_change"] = "income_change"
-    cash_flow_id: int
+    cash_flow_id: Id
     new_amount_monthly: Decimal
 
 
@@ -176,7 +180,7 @@ class ExpenseChange(_Frozen):
     """Milestone params: reset an expense cash flow's monthly amount."""
 
     type: Literal["expense_change"] = "expense_change"
-    cash_flow_id: int
+    cash_flow_id: Id
     new_amount_monthly: Decimal
 
 
@@ -185,7 +189,7 @@ class LumpSumIn(_Frozen):
 
     type: Literal["lump_sum_in"] = "lump_sum_in"
     amount: Decimal
-    target_account_id: int | None = None
+    target_account_id: Id | None = None
     is_gift_exemption: bool = False
 
 
@@ -207,14 +211,14 @@ class Retire(_Frozen):
     """
 
     type: Literal["retire"] = "retire"
-    person_id: int
+    person_id: Id
 
 
 class ContributionChange(_Frozen):
     """Milestone params: reset a recurring contribution's monthly amount."""
 
     type: Literal["contribution_change"] = "contribution_change"
-    cash_flow_id: int
+    cash_flow_id: Id
     new_amount_monthly: Decimal
 
 
@@ -300,7 +304,7 @@ class ScenarioOverrides(_Frozen):
 class Household(_Frozen):
     """The unit every other row hangs off, and the owner of the tax country."""
 
-    id: int
+    id: Id
     name: str
     tax_country: str = "NL"
     fiscal_partners: bool = False
@@ -324,8 +328,8 @@ Sex = Literal["female", "male"]
 class Person(_Frozen):
     """A household member. `birth_date` drives AOW age and age-triggered milestones."""
 
-    id: int
-    household_id: int
+    id: Id
+    household_id: Id
     name: str
     birth_date: date = date(1990, 1, 1)
     tax_residence: str = "NL"
@@ -353,8 +357,8 @@ class Account(_Frozen):
     the country-scoped key only the regime interprets. DEBT balances are negative.
     """
 
-    id: int
-    household_id: int
+    id: Id
+    household_id: Id
     name: str
     kind: AccountKind
     tax_treatment: str
@@ -372,8 +376,8 @@ class Account(_Frozen):
     household with no US person.
     """
 
-    owner_person_id: int | None = None
-    isin: str | None = None
+    owner_person_id: Id | None = None
+    isin: QuoteSymbol | None = None
     price_source: PriceSource = PriceSource.MANUAL
     # Quote currency, for the price layer only. The engine reads EUR values throughout.
     currency: Currency = "EUR"
@@ -417,13 +421,13 @@ class Account(_Frozen):
 class CashFlow(_Frozen):
     """A recurring monthly income, expense or contribution."""
 
-    id: int
-    household_id: int
+    id: Id
+    household_id: Id
     label: str
     amount_monthly: Amount
     kind: CashFlowKind
-    owner_person_id: int | None = None
-    target_account_id: int | None = None
+    owner_person_id: Id | None = None
+    target_account_id: Id | None = None
     start_date: date | None = None
     end_date: date | None = None
     inflation_linked: bool = True
@@ -437,19 +441,19 @@ class Milestone(_Frozen):
     id order.
     """
 
-    id: int
-    household_id: int
+    id: Id
+    household_id: Id
     label: str
     params: MilestoneParams
     on_date: date | None = None
-    age_person_id: int | None = None
+    age_person_id: Id | None = None
     age_years: int | None = None
 
 
 class Scenario(_Frozen):
     """A named what-if: the stored plan plus a set of overrides."""
 
-    id: int
-    household_id: int
+    id: Id
+    household_id: Id
     name: str
     overrides: ScenarioOverrides = ScenarioOverrides()

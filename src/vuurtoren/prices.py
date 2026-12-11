@@ -15,13 +15,15 @@ an endpoint.
 """
 
 import json
+import time
 import urllib.parse
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from http.client import HTTPException
 from typing import TYPE_CHECKING
-from urllib.request import Request, urlopen
+from urllib.error import HTTPError
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 from xml.etree import ElementTree as ET
 
 from sqlalchemy import select
@@ -31,6 +33,8 @@ from vuurtoren.tables import AccountRow, PricePointRow
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+    from http.client import HTTPMessage
+    from typing import IO
 
     from sqlalchemy.orm import Session
 
@@ -143,16 +147,55 @@ def parse_ecb_daily_xml(text: str, currency: str = "USD") -> EcbRate:
     return EcbRate(date=on, currency=currency, rate=rate)
 
 
+_MAX_BODY_BYTES = 2_000_000
+"""A quote or a rate feed is a few kB; past this the response is not one."""
+_BODY_DEADLINE_S = 30
+"""The whole body's budget: `timeout` bounds each socket read, so a trickle never trips it."""
+
+
+class _SameHostRedirect(HTTPRedirectHandler):
+    """Follow a redirect only to https on the host already asked: callers' URLs are fixed."""
+
+    def redirect_request(
+        self,
+        req: Request,
+        fp: IO[bytes],
+        code: int,
+        msg: str,
+        headers: HTTPMessage,
+        newurl: str,
+    ) -> Request | None:
+        old, new = urllib.parse.urlsplit(req.full_url), urllib.parse.urlsplit(newurl)
+        if new.scheme != "https" or new.netloc != old.netloc:
+            reason = f"redirect from {old.netloc} to {newurl!r} refused"
+            raise HTTPError(newurl, code, reason, headers, fp)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+urlopen = build_opener(_SameHostRedirect).open
+
+
 def http_get(url: str) -> str:
     """GET `url` and return the body as text: stdlib urllib, a short timeout.
 
-    Shared with `reporting/treasury_rates.py`. Callers pass fixed https URLs only.
+    Shared with `reporting/treasury_rates.py`. Callers pass fixed https URLs only. The
+    body is capped at `_MAX_BODY_BYTES` and `_BODY_DEADLINE_S`, past which it is an OSError.
     """
     # Yahoo rejects urllib's default User-Agent; a plain browser-ish UA is enough.
     request = Request(url, headers={"User-Agent": "Mozilla/5.0 (vuurtoren)"})  # noqa: S310 -- callers pass fixed https URLs
     try:
-        with urlopen(request, timeout=10) as response:  # noqa: S310 -- callers pass fixed https URLs
-            return response.read().decode("utf-8")
+        with urlopen(request, timeout=10) as response:
+            body = bytearray()
+            give_up = time.monotonic() + _BODY_DEADLINE_S
+            while chunk := response.read(65536):
+                body += chunk
+                if len(body) > _MAX_BODY_BYTES or time.monotonic() > give_up:
+                    msg = (
+                        f"stopped reading {request.full_url}: over {_MAX_BODY_BYTES} bytes"
+                        f" or {_BODY_DEADLINE_S} s"
+                    )
+                    raise OSError(msg)
+            return body.decode("utf-8")
     except (HTTPException, UnicodeDecodeError) as e:
         # A truncated or non-UTF-8 body is not an OSError, but callers treat it as one.
         msg = f"bad response from {request.full_url}: {e!r}"

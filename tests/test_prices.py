@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
-from http.client import BadStatusLine, IncompleteRead
+from http.client import BadStatusLine, HTTPMessage, IncompleteRead
+from io import BytesIO
 from pathlib import Path
 from typing import TYPE_CHECKING, Self
+from urllib.request import Request
 
 import pytest
 from sqlalchemy.orm import Session, sessionmaker
@@ -481,9 +483,62 @@ def test_http_get_turns_a_non_utf8_body_into_oserror(monkeypatch: pytest.MonkeyP
         def __exit__(self, *_a: object) -> None:
             return None
 
-        def read(self) -> bytes:
-            return b"\xff\xfe"
+        def __init__(self) -> None:
+            self.chunks = [b"\xff\xfe"]
+
+        def read(self, _size: int = -1) -> bytes:
+            return self.chunks.pop() if self.chunks else b""
 
     monkeypatch.setattr(prices, "urlopen", lambda *_a, **_k: Body())
     with pytest.raises(OSError, match="bad response"):
         prices.http_get("https://example.invalid/x")
+
+
+class _Endless:
+    """A response that never ends: one 64 KiB chunk per read."""
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, *_a: object) -> None:
+        return None
+
+    def read(self, size: int = -1) -> bytes:
+        return b"x" * size
+
+
+@pytest.mark.parametrize("limit", ["size", "time"])
+def test_http_get_stops_reading_an_endless_or_trickling_body(
+    monkeypatch: pytest.MonkeyPatch, limit: str
+) -> None:
+    """`timeout` is per socket read, so only a cap on the whole body bounds the request."""
+    monkeypatch.setattr(prices, "urlopen", lambda *_a, **_k: _Endless())
+    if limit == "time":
+        monkeypatch.setattr(prices, "_MAX_BODY_BYTES", 10**12)
+        clock = iter(range(0, 10**6, 10))  # ten seconds pass per read
+        monkeypatch.setattr(prices.time, "monotonic", lambda: next(clock))
+    with pytest.raises(OSError, match="stopped reading"):
+        prices.http_get("https://example.invalid/x")
+
+
+@pytest.mark.parametrize(
+    ("target", "followed"),
+    [
+        ("https://query1.example.invalid/elsewhere", True),
+        ("http://query1.example.invalid/x", False),
+        ("https://attacker.example.invalid/x", False),
+        ("file:///etc/passwd", False),
+    ],
+)
+def test_a_redirect_is_followed_only_to_https_on_the_same_host(
+    target: str, *, followed: bool
+) -> None:
+    """The fetch URLs are fixed; a redirect must not take the request anywhere else."""
+    request = Request("https://query1.example.invalid/x")
+    handler = prices._SameHostRedirect()  # noqa: SLF001
+    args = (request, BytesIO(), 302, "Found", HTTPMessage(), target)
+    if followed:
+        assert handler.redirect_request(*args)
+    else:
+        with pytest.raises(OSError, match="redirect"):
+            handler.redirect_request(*args)

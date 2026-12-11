@@ -2879,3 +2879,176 @@ def test_import_takes_the_write_lock_before_checking_the_target_is_empty(
 
         monkeypatch.setattr(importer, "add", add_then_probe)
         import_document(importer, doc)
+
+
+# --- input bounds ---
+
+_BIG_ID = 2**63  # one past SQLite's signed 64-bit INTEGER
+
+
+def _id_cases() -> list[tuple[str, str, dict[str, Any]]]:
+    """Every id a client can send: each id path and query parameter, plus body fields."""
+    cases: list[tuple[str, str, dict[str, Any]]] = []
+    for path, ops in app.openapi()["paths"].items():
+        for method, op in ops.items():
+            for param in op.get("parameters", []):
+                name = param["name"]
+                if not (name == "item_id" or name.endswith("_id")):
+                    continue
+                if param["in"] == "path" and method in {"delete", "put"}:
+                    url = path.replace(f"{{{name}}}", str(_BIG_ID))
+                    body = {} if method == "delete" else {"json": _VALID_BODIES[path.split("/")[2]]}
+                    cases.append((method, url, body))
+                elif param["in"] == "query":
+                    query = {name: _BIG_ID, **({"year": 2026} if "tax-config" in path else {})}
+                    cases.append((method, path, {"params": query}))
+    plan = {"start": "2026-01-01"}
+    cases += [
+        ("post", "/api/project", {"json": {**plan, "household_id": _BIG_ID}}),
+        ("post", "/api/project", {"json": {**plan, "scenario_id": _BIG_ID}}),
+        (
+            "post",
+            "/api/people",
+            {"json": {"household_id": _BIG_ID, "name": "Sam", "birth_date": "1990-01-01"}},
+        ),
+        (
+            "post",
+            "/api/price-points/manual",
+            {"json": {"account_id": _BIG_ID, "date": "2026-01-01", "value": "1"}},
+        ),
+        ("post", "/api/retirement", {"json": {**plan, "person_ids": [_BIG_ID], "n_runs": 10}}),
+    ]
+    return cases
+
+
+_VALID_BODIES: dict[str, dict[str, Any]] = {
+    "households": {"name": "H"},
+    "people": {"household_id": 1, "name": "Sam", "birth_date": "1990-01-01"},
+    "accounts": {"household_id": 1, "name": "A", "kind": "cash", "tax_treatment": "nl.box3_bank"},
+    "cash-flows": {"household_id": 1, "label": "Rent", "kind": "expense", "amount_monthly": "100"},
+    "milestones": {
+        "household_id": 1,
+        "label": "M",
+        "on_date": "2030-01-01",
+        "params": {"type": "retire", "person_id": 1},
+    },
+    "scenarios": {"household_id": 1, "name": "S"},
+    "price-points": {
+        "account_id": 1,
+        "date": "2026-01-01",
+        "price_native": "1",
+        "currency": "EUR",
+        "fx_rate_to_eur": "1",
+        "value_eur": "1",
+        "source": "manual",
+    },
+}
+
+
+@pytest.mark.parametrize(("method", "url", "kwargs"), _id_cases())
+def test_an_id_past_int64_is_a_422(
+    client: TestClient, method: str, url: str, kwargs: dict[str, Any]
+) -> None:
+    """SQLite cannot bind it, so the route answered 500; the schema now bounds every id."""
+    _seed_projectable_household(client)
+    resp = client.request(method, url, **kwargs)
+    assert resp.status_code == 422, resp.text
+
+
+@pytest.mark.parametrize("section", ["accounts", "price_points", "scenarios"])
+def test_import_refuses_an_id_past_int64(client: TestClient, section: str) -> None:
+    """An import file is a client too: 2**70 as a row id is a 422 with nothing written."""
+    hh_id = _seed_rich_household(client)
+    doc = client.get("/api/export").json()
+    doc[section][0]["id"] = 2**70
+    assert client.delete(f"/api/households/{hh_id}/all").status_code == 204
+    assert client.post("/api/import", json=doc).status_code == 422
+    assert client.get("/api/households").json() == []
+
+
+def _request_models() -> list[Any]:
+    from fastapi.routing import APIRoute  # noqa: PLC0415
+
+    from vuurtoren.api import compute, crud, export, meta, pricing, reporting  # noqa: PLC0415
+
+    models = {
+        b.field_info.annotation
+        for m in (crud, reporting, compute, export, meta, pricing)
+        for r in m.router.routes
+        if isinstance(r, APIRoute)
+        for b in r.dependant.body_params
+    }
+    return sorted(models, key=str)
+
+
+def _non_finite_numbers(schema: object, path: str = "", *, model_allows: bool = True) -> list[str]:
+    """Paths in a pydantic core schema to a float or Decimal that would take NaN or inf.
+
+    A model's `allow_inf_nan` config covers its own fields, not a nested model's.
+    """
+    found: list[str] = []
+    if isinstance(schema, dict):
+        kind = schema.get("type")
+        if kind == "model":
+            model_allows = schema.get("config", {}).get("allow_inf_nan", True)
+        if kind == "float" and schema.get("allow_inf_nan", model_allows):
+            found.append(path)
+        if kind == "decimal" and schema.get("allow_inf_nan", False):
+            found.append(path)
+        for key, value in schema.items():
+            found += _non_finite_numbers(value, f"{path}.{key}", model_allows=model_allows)
+    elif isinstance(schema, list):
+        for i, value in enumerate(schema):
+            found += _non_finite_numbers(value, f"{path}[{i}]", model_allows=model_allows)
+    return found
+
+
+@pytest.mark.parametrize("model", _request_models(), ids=lambda m: m.__name__)
+def test_no_request_model_takes_nan_or_inf(model: type[Any]) -> None:
+    """A NaN floor read as "every run fails" with a 200; any non-finite number is a 422."""
+    assert _non_finite_numbers(model.__pydantic_core_schema__) == []
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"start": "0001-01-01"},
+        {"start": "9999-01-01"},
+        {
+            "start": "2026-01-01",
+            "assumptions": {"state_pension_growth_months_per_decade": 999999999},
+        },
+        {"start": "2026-01-01", "assumptions": {"state_pension_growth_months_per_decade": -1}},
+        {"start": "2026-01-01", "min_end_net_worth": float("nan")},
+    ],
+    ids=[
+        "start-year-1",
+        "start-year-9999",
+        "pension-growth-huge",
+        "pension-growth-negative",
+        "nan-floor",
+    ],
+)
+def test_an_out_of_range_plan_is_a_422(client: TestClient, body: dict[str, Any]) -> None:
+    """Year 1 projected 25 000 months in seconds; a huge pension drift crashed date maths."""
+    _seed_projectable_household(client)
+    resp = client.post(
+        "/api/project",
+        content=json.dumps({"n_runs": 1, **body}),
+        headers={"content-type": "application/json"},
+    )
+    assert resp.status_code == 422, resp.text
+
+
+@pytest.mark.parametrize("via", ["create", "import"])
+def test_a_quote_symbol_past_32_characters_is_a_422(client: TestClient, via: str) -> None:
+    """The symbol goes into the quote URL; an ISIN is 12 characters, a ticker fewer."""
+    hh_id = _seed_rich_household(client)
+    if via == "create":
+        body = {**_VALID_BODIES["accounts"], "household_id": hh_id, "isin": "X" * 33}
+        assert client.post("/api/accounts", json=body).status_code == 422
+        return
+    doc = client.get("/api/export").json()
+    doc["accounts"][0]["isin"] = "X" * 33
+    assert client.delete(f"/api/households/{hh_id}/all").status_code == 204
+    assert client.post("/api/import", json=doc).status_code == 422

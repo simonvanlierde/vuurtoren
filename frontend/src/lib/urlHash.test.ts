@@ -37,6 +37,17 @@ describe("share-state hash round-trip", () => {
     expect(encodeShareState({ guardrail: false, guardrailBand: 0.25, guardrailCut: 0.1 })).toBe("");
   });
 
+  it.each([
+    ["inflation", "-0.01"],
+    ["inflation", "5"],
+    ["swr", "0.01"],
+    ["swr", "-1"],
+    ["house", "0.07"],
+    ["floor", "1e14"],
+  ])("drops %s=%s, outside the slider or the amount bounds", (key, value) => {
+    expect(decodeShareState(`#${key}=${value}`)).toEqual({});
+  });
+
   it("reads real=0 as nominal and real=1 as today's euros", () => {
     expect(decodeShareState("#real=0").realTerms).toBe(false);
     expect(decodeShareState("#real=1").realTerms).toBe(true);

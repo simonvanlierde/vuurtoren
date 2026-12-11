@@ -57,7 +57,7 @@ def _check_country(value: str) -> str:
 class PersonIn(BaseModel):
     """Request body for a person in the household."""
 
-    household_id: int
+    household_id: domain.Id
     name: str
     birth_date: PastDate
     tax_residence: str = "NL"
@@ -75,8 +75,8 @@ class PersonIn(BaseModel):
 class AccountIn(BaseModel):
     """Request body for an account."""
 
-    household_id: int
-    owner_person_id: int | None = None
+    household_id: domain.Id
+    owner_person_id: domain.Id | None = None
     name: str = ""
     kind: domain.AccountKind = domain.AccountKind.CASH
     # Required, no default. `""` is not a treatment any regime lists, so defaulting it
@@ -84,7 +84,7 @@ class AccountIn(BaseModel):
     # nobody sent; pydantic names the field instead.
     tax_treatment: str
     overlay_treatment: str | None = None
-    isin: str | None = None
+    isin: domain.QuoteSymbol | None = None
     price_source: domain.PriceSource = domain.PriceSource.MANUAL
     currency: domain.Currency = "EUR"
     units: domain.Amount | None = None
@@ -106,12 +106,12 @@ class AccountIn(BaseModel):
 class CashFlowIn(BaseModel):
     """Request body for a recurring cash flow."""
 
-    household_id: int
-    owner_person_id: int | None = None
+    household_id: domain.Id
+    owner_person_id: domain.Id | None = None
     label: str = ""
     amount_monthly: domain.Amount = Decimal(0)
     kind: domain.CashFlowKind = domain.CashFlowKind.EXPENSE
-    target_account_id: int | None = None
+    target_account_id: domain.Id | None = None
     start_date: date | None = None
     end_date: date | None = None
     inflation_linked: bool = True
@@ -139,10 +139,10 @@ def _check_cash_flow(f: CashFlowIn | domain.CashFlow) -> None:
 class MilestoneIn(BaseModel):
     """Request body for a milestone; `params` is the domain discriminated union."""
 
-    household_id: int
+    household_id: domain.Id
     label: str = ""
     on_date: date | None = None
-    age_person_id: int | None = None
+    age_person_id: domain.Id | None = None
     age_years: int | None = None
     params: domain.MilestoneParams
 
@@ -150,7 +150,7 @@ class MilestoneIn(BaseModel):
 class ScenarioIn(BaseModel):
     """Request body for a scenario and its override groups."""
 
-    household_id: int
+    household_id: domain.Id
     name: str = ""
     overrides: domain.ScenarioOverrides = domain.ScenarioOverrides()
 
@@ -165,7 +165,7 @@ class ScenarioIn(BaseModel):
 class PricePointIn(BaseModel):
     """Request body for a price point."""
 
-    account_id: int
+    account_id: domain.Id
     date: date
     price_native: domain.Amount
     currency: domain.Currency
@@ -180,13 +180,13 @@ class PricePointOut(PricePointIn):
     model_config = ConfigDict(
         from_attributes=True, json_schema_serialization_defaults_required=True
     )
-    id: int
+    id: domain.Id
 
 
 class ManualPriceIn(BaseModel):
     """Request body for /api/price-points/manual: the server does the FX."""
 
-    account_id: int
+    account_id: domain.Id
     date: date
     price: domain.Amount | None = None
     value: domain.Amount | None = None
@@ -242,12 +242,13 @@ class PlanRequestBase(BaseModel):
     run a different plan than the caller meant.
     """
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
-    household_id: int | None = None
+    household_id: domain.Id | None = None
     """None picks the sole household — there is exactly one in v1."""
-    scenario_id: int | None = None
-    start: date
+    scenario_id: domain.Id | None = None
+    start: date = Field(ge=date(1900, 1, 1), le=date(2200, 12, 31))
+    """Wide on purpose: past it a projection runs for millennia, not a plan."""
     assumptions: AssumptionsIn = AssumptionsIn()
     overrides: domain.ScenarioOverrides | None = None
     """Inline scenario overrides, applied through `apply_scenario` and never persisted."""
@@ -282,6 +283,7 @@ class TaxExplanationRequest(PlanRequestBase):
 class SolveGoal(BaseModel):
     """The target /api/solve bisects toward. Fields used depend on `type`."""
 
+    model_config = ConfigDict(allow_inf_nan=False)
     type: Literal["fire_by", "net_worth_at", "success_at_least"]
     year: int | None = None
     """fire_by / net_worth_at: reach the goal on or before December of this year."""
@@ -318,7 +320,7 @@ class RetirementRequest(PlanRequestBase):
     `min_end_net_worth` mean nothing here, and the run count is the only knob wanted.
     """
 
-    person_ids: list[int] = Field(min_length=1)
+    person_ids: list[domain.Id] = Field(min_length=1)
     """Whose income stops. One id solves one person's date; several solve a shared one —
     "retire together" is a longer list, not a second mode."""
     residual_monthly: domain.Amount = Decimal(0)
