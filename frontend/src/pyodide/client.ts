@@ -61,6 +61,15 @@ function ensureWorker(): Worker {
       }
     }
   });
+  // An error the worker's own handler did not catch: no reply will come for the request in
+  // flight, so fail it and let the queue move on.
+  worker.addEventListener("error", (e: ErrorEvent) => {
+    if (inFlight === null) return;
+    const req = pending.get(inFlight);
+    if (req) note(req);
+    req?.reject(new Error(e.message || "Pyodide worker error"));
+    settle(inFlight);
+  });
   return worker;
 }
 
@@ -72,6 +81,9 @@ export function bootWorker(onProgress: (stage: string) => void): Promise<void> {
     w.addEventListener("message", (e: MessageEvent) => {
       if (e.data?.type === "error" && e.data.id == null) reject(new Error(e.data.message));
     });
+    w.addEventListener("error", (e: ErrorEvent) =>
+      reject(new Error(e.message || "Pyodide worker error")),
+    );
     // Absolute site base (origin + Vite's base path) so the worker's asset fetches work
     // at root or under a project subpath (GitHub Pages serves under /<repo>/).
     const base = new URL(import.meta.env.BASE_URL, location.href).href;
