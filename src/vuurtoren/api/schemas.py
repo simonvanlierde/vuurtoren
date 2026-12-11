@@ -222,10 +222,15 @@ class AssumptionsIn(BaseModel):
 
 
 _MAX_PROJECT_RUNS = 10_000
-MAX_SOLVE_RUNS = 2000
-MAX_SWEEP_POINTS = 60
 """Each run is a full (n_months,) series per account; past this a request is a memory
 problem, not a sharper fan chart."""
+
+MAX_SOLVE_RUNS = 2000
+"""Monte Carlo runs per step on solve, retirement and sweep, which repeat the simulation
+many times per request."""
+
+MAX_SWEEP_POINTS = 60
+"""Curve points per sweep; each point is its own Monte Carlo evaluation."""
 
 
 class PlanRequestBase(BaseModel):
