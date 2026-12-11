@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { InlineOverrides } from "./api";
+import { translators } from "./i18n";
 import {
   aflossenVsBeleggenScenarios,
   allocationScenarios,
   buildOverlayRows,
   changesSomething,
+  equitySharePct,
+  glidepathProblem,
   glidepathScenarios,
   hasUserTaxOverride,
   incomeShockScenarios,
@@ -354,19 +357,23 @@ describe("changesSomething", () => {
 
 describe("glidepathScenarios", () => {
   type Ms = {
+    id: number;
     on_date?: string;
     age_person_id?: number;
     age_years?: number;
     params: { type: string; equity_share: string };
   };
+  const en = (k: Parameters<typeof translators.en._>[0]) => translators.en._(k);
+  const nl = (k: Parameters<typeof translators.nl._>[0]) => translators.nl._(k);
   const milestones = (s: { overrides: InlineOverrides }) => s.overrides.added_milestones as Ms[];
-  const [glide, flat] = glidepathScenarios({
+  const byDate = {
     householdId: 7,
     startPct: 80,
     endPct: 40,
     years: 10,
     trigger: { onDate: "2040-01-01" },
-  });
+  };
+  const [glide, flat] = glidepathScenarios(byDate, en);
 
   it("emits one rebalance a year, start and end included", () => {
     const ms = milestones(glide);
@@ -398,38 +405,46 @@ describe("glidepathScenarios", () => {
 
   it("writes shares with no float drift, rounded to a tenth of a point", () => {
     // 0.7 - 0.1 * 3 is 0.39999999999999997 in floats; a third of a point is not a tenth.
-    const [s] = glidepathScenarios({
-      householdId: 7,
-      startPct: 72.5,
-      endPct: 40,
-      years: 3,
-      trigger: { onDate: "2040-01-01" },
-    });
+    const [s] = glidepathScenarios({ ...byDate, startPct: 72.5, years: 3 }, en);
     expect(milestones(s).map((m) => m.params.equity_share)).toEqual([
       "0.725",
       "0.617",
       "0.508",
       "0.400",
     ]);
-    expect(s.name).toBe("Glidepath 72,5% → 40%");
+  });
+
+  it("names both scenarios after the shares, the years and the start, in the UI language", () => {
+    expect(glide.name).toBe("Glidepath 80% → 40%, 10 yrs from 2040-01");
+    expect(flat.name).toBe("No glide 80%, 10 yrs from 2040-01");
+    const [nlGlide, nlFlat] = glidepathScenarios({ ...byDate, startPct: 72.5 }, nl);
+    expect(nlGlide.name).toBe("Glijpad 72,5% → 40%, 10 j vanaf 2040-01");
+    expect(nlFlat.name).toBe("Geen glijpad 72,5%, 10 j vanaf 2040-01");
+    // A rerun over other dates or years is a new pair, not a silent no-op.
+    const other = glidepathScenarios({ ...byDate, years: 5 }, en).map((s) => s.name);
+    expect(other).not.toContain(glide.name);
+    expect(other).not.toContain(flat.name);
   });
 
   it("pairs the glide with a twin that rebalances to the start share on the same dates", () => {
     const ms = milestones(flat);
-    expect(flat.name).toBe("No glide 80%");
     expect(ms).toHaveLength(11);
     expect(ms.map((m) => m.on_date)).toEqual(milestones(glide).map((m) => m.on_date));
     expect(new Set(ms.map((m) => m.params.equity_share))).toEqual(new Set(["0.800"]));
   });
 
   it("fires by age, one year of age per step", () => {
-    const [s] = glidepathScenarios({
-      householdId: 7,
-      startPct: 90,
-      endPct: 50,
-      years: 2,
-      trigger: { personId: 3, age: 55 },
-    });
+    const [s] = glidepathScenarios(
+      {
+        ...byDate,
+        startPct: 90,
+        endPct: 50,
+        years: 2,
+        trigger: { personId: 3, personName: "Robin", age: 55 },
+      },
+      en,
+    );
+    expect(s.name).toBe("Glidepath 90% → 50%, 2 yrs from age 55 (Robin)");
     const ms = milestones(s);
     expect(ms.map((m) => [m.age_person_id, m.age_years, m.on_date])).toEqual([
       [3, 55, undefined],
@@ -437,6 +452,110 @@ describe("glidepathScenarios", () => {
       [3, 57, undefined],
     ]);
     // Synthetic ids, negative and distinct so the engine fires them in order.
-    expect(new Set(ms.map((m) => (m as unknown as { id: number }).id)).size).toBe(3);
+    expect(new Set(ms.map((m) => m.id)).size).toBe(3);
+  });
+});
+
+describe("glidepathProblem", () => {
+  const ok = {
+    startText: "80",
+    endText: "40",
+    years: 10,
+    firstMonth: "2030-01",
+    thisMonth: "2026-12",
+    endMonth: "2080-06",
+  };
+
+  it("accepts a glide inside the projection", () => {
+    expect(glidepathProblem(ok)).toBeNull();
+  });
+
+  it.each([["1e1"], ["0x10"], [""], ["100,5"], ["-5"], ["72,"]])(
+    "refuses %j as a share",
+    (text) => {
+      expect(glidepathProblem({ ...ok, startText: text })).toEqual({
+        field: "start",
+        key: "plan.scenarios.glidepath.error.share",
+      });
+    },
+  );
+
+  it("reads a Dutch decimal comma and a dot alike", () => {
+    expect(glidepathProblem({ ...ok, startText: "72,5" })).toBeNull();
+    expect(glidepathProblem({ ...ok, endText: "40.5" })).toBeNull();
+  });
+
+  it("refuses a glide that goes nowhere", () => {
+    expect(glidepathProblem({ ...ok, endText: "80,0" })).toEqual({
+      field: "end",
+      key: "plan.scenarios.glidepath.error.same",
+    });
+  });
+
+  it("refuses a start in the past, which the engine rejects with a 400", () => {
+    expect(glidepathProblem({ ...ok, firstMonth: "2026-11" })).toEqual({
+      field: "when",
+      key: "plan.scenarios.glidepath.error.past",
+    });
+    expect(glidepathProblem({ ...ok, firstMonth: "2026-12" })).toBeNull();
+  });
+
+  it("refuses a last step at or after the end of the projection", () => {
+    // 2030-01 plus 50 years is 2080-01, the last month before 2080-06.
+    expect(glidepathProblem({ ...ok, years: 50 })).toBeNull();
+    expect(glidepathProblem({ ...ok, firstMonth: "2030-06", years: 50 })).toEqual({
+      field: "years",
+      key: "plan.scenarios.glidepath.error.overrun",
+    });
+  });
+
+  it("refuses fractional or zero years and a missing start", () => {
+    expect(glidepathProblem({ ...ok, years: 0 })?.field).toBe("years");
+    expect(glidepathProblem({ ...ok, years: 2.5 })?.field).toBe("years");
+    expect(glidepathProblem({ ...ok, firstMonth: null })).toEqual({
+      field: "when",
+      key: "plan.scenarios.glidepath.error.when",
+    });
+  });
+});
+
+describe("equitySharePct", () => {
+  const account = (
+    id: number,
+    kind: string,
+    manual: string,
+    liquid_from: string | null = null,
+  ) => ({
+    id,
+    kind,
+    manual_value: manual,
+    liquid_from,
+  });
+
+  it("values an account at its latest price point, as the projection opens it", () => {
+    const accounts = [account(1, "equity", "10000.00"), account(2, "bond", "10000.00")];
+    const points = [
+      { account_id: 1, date: "2026-01-01", value_eur: "20000.00" },
+      { account_id: 1, date: "2026-06-01", value_eur: "30000.00" },
+    ];
+    expect(equitySharePct(accounts, points, "2030-01-01")).toBe(75);
+  });
+
+  it("counts only what is liquid when the glide starts", () => {
+    const accounts = [
+      account(1, "equity", "6000.00"),
+      account(2, "bond", "4000.00"),
+      account(3, "equity", "90000.00", "2035-01-01"),
+      account(4, "pension", "50000.00"),
+      account(5, "cash", "5000.00"),
+    ];
+    expect(equitySharePct(accounts, [], "2030-01-01")).toBe(60);
+    expect(equitySharePct(accounts, [], "2035-01-01")).toBe(96);
+  });
+
+  it("has no share when the equity and bond accounts hold nothing", () => {
+    expect(
+      equitySharePct([account(1, "equity", "0.00"), account(2, "bond", "0.00")], [], "2030-01-01"),
+    ).toBeNull();
   });
 });

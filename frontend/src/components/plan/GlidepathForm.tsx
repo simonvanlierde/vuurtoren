@@ -2,18 +2,20 @@
  * as yearly `rebalance` milestones, beside a twin that holds the start share. */
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { useAccounts, usePeople } from "../../lib/api";
-import { monthsFromNow, todayLocal } from "../../lib/dates";
+import { useAccounts, useHouseholds, usePeople, usePricePoints } from "../../lib/api";
+import { todayLocal } from "../../lib/dates";
 import { useT } from "../../lib/i18n";
-import { glidepathScenarios } from "../../lib/scenarioCompare";
+import {
+  equitySharePct,
+  glidepathProblem,
+  glidepathScenarios,
+  parseSharePct,
+} from "../../lib/scenarioCompare";
 import { LabelledInput, LabelledSelect, type TemplateFormProps } from "./templateForm";
 
-/** Percentage points as typed, Dutch comma or dot; null unless a number from 0 to 100. */
-function parsePct(text: string): number | null {
-  if (text.trim() === "") return null;
-  const n = Number(text.replace(",", "."));
-  return Number.isFinite(n) && n >= 0 && n <= 100 ? n : null;
-}
+/** YYYY-MM of `birth_date` plus `years`: the month an age-timed milestone fires. */
+const birthdayMonth = (birthDate: string, years: number): string =>
+  `${Number(birthDate.slice(0, 4)) + years}-${birthDate.slice(5, 7)}`;
 
 export function GlidepathForm({
   householdId,
@@ -23,31 +25,24 @@ export function GlidepathForm({
 }: TemplateFormProps) {
   const t = useT();
   const accountsQuery = useAccounts();
-  const people = usePeople().data ?? [];
+  const points = usePricePoints().data ?? [];
+  const household = useHouseholds().data?.find((h) => h.id === householdId);
+  const people = (usePeople().data ?? []).filter((p) => p.household_id === householdId);
+  const accounts = (accountsQuery.data ?? []).filter((a) => a.household_id === householdId);
 
-  // The accounts a rebalance moves: liquid equity and bonds, pensions and locked money aside.
-  const today = todayLocal();
-  const investable = (accountsQuery.data ?? []).filter(
-    (a) => (a.kind === "equity" || a.kind === "bond") && (!a.liquid_from || a.liquid_from <= today),
-  );
-  const sum = (kind: string) =>
-    investable.filter((a) => a.kind === kind).reduce((s, a) => s + Number(a.manual_value ?? 0), 0);
-  const equityNow = sum("equity");
-  const total = equityNow + sum("bond");
-  const currentPct = total > 0 ? Math.round((equityNow / total) * 1000) / 10 : 0;
-  const currentText = String(currentPct).replace(".", ",");
-
+  const thisMonth = todayLocal().slice(0, 7);
   const [startText, setStartText] = useState<string | null>(null);
   const [endText, setEndText] = useState("40");
   const [timing, setTiming] = useState<"date" | "age">("date");
-  const [startMonth, setStartMonth] = useState(() => monthsFromNow(12));
+  const [startMonth, setStartMonth] = useState(thisMonth);
   const [personId, setPersonId] = useState<number | undefined>(undefined);
   const [ageText, setAgeText] = useState("55");
   const [yearsText, setYearsText] = useState("10");
+  const [skipped, setSkipped] = useState<string[]>([]);
 
-  const hasBoth =
-    investable.some((a) => a.kind === "equity") && investable.some((a) => a.kind === "bond");
   // Same refusal as the engine: a rebalance with no bond side has nowhere to put the rest.
+  const hasBoth =
+    accounts.some((a) => a.kind === "equity") && accounts.some((a) => a.kind === "bond");
   if (!accountsQuery.isLoading && !hasBoth) {
     return (
       <p className="text-ink-navy/70 dark:text-paper/60 mt-3 text-sm">
@@ -56,37 +51,54 @@ export function GlidepathForm({
     );
   }
 
-  // Until the user types, the start share follows today's, which arrives with the accounts.
-  const shownStart = startText ?? currentText;
-  const startPct = parsePct(shownStart);
-  const endPct = parsePct(endText);
-  const years = Number(yearsText);
-  const age = Number(ageText);
   const person = people.find((p) => p.id === personId) ?? people[0];
-  const trigger =
+  const age = /^\d+$/.test(ageText.trim()) ? Number(ageText) : null;
+  const firstMonth =
     timing === "date"
-      ? startMonth
-        ? { onDate: `${startMonth}-01` }
-        : null
-      : person && Number.isInteger(age) && age > 0
-        ? { personId: person.id, age }
+      ? startMonth || null
+      : person?.birth_date && age !== null
+        ? birthdayMonth(person.birth_date, age)
         : null;
-  const valid =
-    startPct !== null &&
-    endPct !== null &&
-    Number.isInteger(years) &&
-    years >= 1 &&
-    years <= 60 &&
-    trigger !== null;
+  // The projection ends in the youngest person's life-expectancy birthday month.
+  const youngest = people
+    .map((p) => p.birth_date)
+    .filter((d): d is string => Boolean(d))
+    .sort()
+    .at(-1);
+  const endMonth =
+    household && youngest ? birthdayMonth(youngest, household.life_expectancy_age) : null;
+
+  // Today's share of what will be liquid when the glide starts; empty when that is nothing.
+  const current = equitySharePct(accounts, points, `${firstMonth ?? thisMonth}-01`);
+  const currentText = current === null ? "" : String(current).replace(".", ",");
+  const shownStart = startText ?? currentText;
+  const years = /^\d+$/.test(yearsText.trim()) ? Number(yearsText) : Number.NaN;
+  const problem = glidepathProblem({
+    startText: shownStart,
+    endText,
+    years,
+    firstMonth,
+    thisMonth,
+    endMonth,
+  });
+  const errorFor = (field: "start" | "end" | "when" | "years") =>
+    problem?.field === field ? t(problem.key) : undefined;
 
   function submit() {
-    if (startPct === null || endPct === null || trigger === null) return;
-    const payloads = glidepathScenarios({ householdId, startPct, endPct, years, trigger });
+    const startPct = parseSharePct(shownStart);
+    const endPct = parseSharePct(endText);
+    if (problem || startPct === null || endPct === null || firstMonth === null) return;
+    const trigger =
+      timing === "date"
+        ? { onDate: `${firstMonth}-01` }
+        : { personId: person.id, personName: person.name, age: age ?? 0 };
+    const payloads = glidepathScenarios({ householdId, startPct, endPct, years, trigger }, t);
+    setSkipped(payloads.filter((p) => existingNames.has(p.name)).map((p) => p.name));
     onCreate(payloads.filter((p) => !existingNames.has(p.name)));
   }
 
   return (
-    <div className="mt-3 flex flex-wrap items-end gap-4">
+    <div className="mt-3 flex flex-wrap items-start gap-4">
       <LabelledInput
         id="glide-start"
         label={t("plan.scenarios.glidepath.startLabel")}
@@ -94,7 +106,7 @@ export function GlidepathForm({
         inputMode="decimal"
         value={shownStart}
         onChange={(e) => setStartText(e.target.value)}
-        aria-invalid={startPct === null}
+        error={errorFor("start")}
       />
       <LabelledInput
         id="glide-end"
@@ -103,7 +115,7 @@ export function GlidepathForm({
         inputMode="decimal"
         value={endText}
         onChange={(e) => setEndText(e.target.value)}
-        aria-invalid={endPct === null}
+        error={errorFor("end")}
       />
 
       <LabelledSelect
@@ -122,8 +134,10 @@ export function GlidepathForm({
           id="glide-month"
           label={t("plan.scenarios.glidepath.monthLabel")}
           type="month"
+          min={thisMonth}
           value={startMonth}
           onChange={(e) => setStartMonth(e.target.value)}
+          error={errorFor("when")}
         />
       ) : (
         <>
@@ -146,6 +160,7 @@ export function GlidepathForm({
             step="1"
             value={ageText}
             onChange={(e) => setAgeText(e.target.value)}
+            error={errorFor("when")}
           />
         </>
       )}
@@ -158,14 +173,29 @@ export function GlidepathForm({
         min="1"
         value={yearsText}
         onChange={(e) => setYearsText(e.target.value)}
+        error={errorFor("years")}
       />
 
-      <Button type="button" onClick={submit} disabled={pending || !valid} variant="emphasis">
+      <Button
+        type="button"
+        className="mt-5"
+        onClick={submit}
+        disabled={pending || problem !== null}
+        variant="emphasis"
+      >
         {t("plan.scenarios.glidepath.addButton")}
       </Button>
 
+      <p role="status" className="w-full max-w-prose text-sm empty:hidden">
+        {skipped.length > 0 &&
+          t("plan.scenarios.glidepath.skipped").replace("{names}", skipped.join("; "))}
+      </p>
+
       <p className="text-ink-navy/70 dark:text-paper/50 w-full max-w-prose text-xs">
-        {t("plan.scenarios.glidepath.hint").replace("{current}", `${currentText}%`)}
+        {t("plan.scenarios.glidepath.hint").replace(
+          "{current}",
+          current === null ? "—" : `${currentText}%`,
+        )}
       </p>
     </div>
   );

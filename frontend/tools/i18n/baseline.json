@@ -645,7 +645,18 @@
     "plan.scenarios.glidepath.monthLabel": "Month",
     "plan.scenarios.glidepath.yearsLabel": "Over (years)",
     "plan.scenarios.glidepath.addButton": "Add glidepath scenarios",
-    "plan.scenarios.glidepath.hint": "You are at {current} equity today. One rebalance a year moves the liquid equity and bond accounts in a straight line from the start share to the end share. A twin rebalances to the start share on the same dates, so the comparison shows the glide and not the cost of rebalancing. Pensions and locked accounts stay as they are."
+    "plan.scenarios.glidepath.hint": "You are at {current} equity today. One rebalance a year moves the liquid equity and bond accounts in a straight line from the start share to the end share. A twin rebalances to the start share on the same dates, so the two differ only in the share path. Pensions and locked accounts stay as they are.",
+    "plan.scenarios.glidepath.glideName": "Glidepath {from} → {to}, {span}",
+    "plan.scenarios.glidepath.flatName": "No glide {from}, {span}",
+    "plan.scenarios.glidepath.spanDate": "{years} yrs from {month}",
+    "plan.scenarios.glidepath.spanAge": "{years} yrs from age {age} ({person})",
+    "plan.scenarios.glidepath.error.share": "Enter a share from 0 to 100, like 72,5.",
+    "plan.scenarios.glidepath.error.same": "The end share equals the start share, so there is nothing to glide.",
+    "plan.scenarios.glidepath.error.when": "Pick a month, or a person and a whole age.",
+    "plan.scenarios.glidepath.error.past": "This start is in the past. Pick this month or later.",
+    "plan.scenarios.glidepath.error.years": "Enter a whole number of years, 1 or more.",
+    "plan.scenarios.glidepath.error.overrun": "The last step falls after the plan ends, when the youngest person reaches the life expectancy. Start earlier or glide over fewer years.",
+    "plan.scenarios.glidepath.skipped": "Already there, not added again: {names}"
   },
   "nl": {
     "app.loading": "Laden…",
@@ -1293,6 +1304,17 @@
     "plan.scenarios.glidepath.monthLabel": "Maand",
     "plan.scenarios.glidepath.yearsLabel": "Over (jaren)",
     "plan.scenarios.glidepath.addButton": "Glijpadscenario's toevoegen",
-    "plan.scenarios.glidepath.hint": "Je zit nu op {current} aandelen. Eén herbalancering per jaar brengt de vrij opneembare aandelen- en obligatierekeningen in een rechte lijn van het startaandeel naar het eindaandeel. Een tweeling herbalanceert op dezelfde data naar het startaandeel, zodat de vergelijking het glijpad laat zien en niet de kosten van herbalanceren. Pensioenen en vastgezette rekeningen blijven zoals ze zijn."
+    "plan.scenarios.glidepath.hint": "Je zit nu op {current} aandelen. Eén herbalancering per jaar brengt de vrij opneembare aandelen- en obligatierekeningen in een rechte lijn van het startaandeel naar het eindaandeel. Een tweeling herbalanceert op dezelfde data naar het startaandeel, zodat de twee alleen in het verloop van het aandeel verschillen. Pensioenen en vastgezette rekeningen blijven zoals ze zijn.",
+    "plan.scenarios.glidepath.glideName": "Glijpad {from} → {to}, {span}",
+    "plan.scenarios.glidepath.flatName": "Geen glijpad {from}, {span}",
+    "plan.scenarios.glidepath.spanDate": "{years} j vanaf {month}",
+    "plan.scenarios.glidepath.spanAge": "{years} j vanaf {age} jaar ({person})",
+    "plan.scenarios.glidepath.error.share": "Vul een aandeel van 0 tot 100 in, zoals 72,5.",
+    "plan.scenarios.glidepath.error.same": "Het eindaandeel is gelijk aan het startaandeel, dus er valt niets te glijden.",
+    "plan.scenarios.glidepath.error.when": "Kies een maand, of een persoon en een hele leeftijd.",
+    "plan.scenarios.glidepath.error.past": "Dit begin ligt in het verleden. Kies deze maand of later.",
+    "plan.scenarios.glidepath.error.years": "Vul een heel aantal jaren in, 1 of meer.",
+    "plan.scenarios.glidepath.error.overrun": "De laatste stap valt na het einde van het plan, als de jongste persoon de levensverwachting bereikt. Begin eerder of neem minder jaren.",
+    "plan.scenarios.glidepath.skipped": "Bestaat al, niet opnieuw toegevoegd: {names}"
   }
 }

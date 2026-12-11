@@ -1346,7 +1346,40 @@ msgid "plan.scenarios.glidepath.addButton"
 msgstr "Add glidepath scenarios"
 
 msgid "plan.scenarios.glidepath.hint"
-msgstr "You are at '{'current'}' equity today. One rebalance a year moves the liquid equity and bond accounts in a straight line from the start share to the end share. A twin rebalances to the start share on the same dates, so the comparison shows the glide and not the cost of rebalancing. Pensions and locked accounts stay as they are."
+msgstr "You are at '{'current'}' equity today. One rebalance a year moves the liquid equity and bond accounts in a straight line from the start share to the end share. A twin rebalances to the start share on the same dates, so the two differ only in the share path. Pensions and locked accounts stay as they are."
+
+msgid "plan.scenarios.glidepath.glideName"
+msgstr "Glidepath '{'from'}' → '{'to'}', '{'span'}'"
+
+msgid "plan.scenarios.glidepath.flatName"
+msgstr "No glide '{'from'}', '{'span'}'"
+
+msgid "plan.scenarios.glidepath.spanDate"
+msgstr "'{'years'}' yrs from '{'month'}'"
+
+msgid "plan.scenarios.glidepath.spanAge"
+msgstr "'{'years'}' yrs from age '{'age'}' ('{'person'}')"
+
+msgid "plan.scenarios.glidepath.error.share"
+msgstr "Enter a share from 0 to 100, like 72,5."
+
+msgid "plan.scenarios.glidepath.error.same"
+msgstr "The end share equals the start share, so there is nothing to glide."
+
+msgid "plan.scenarios.glidepath.error.when"
+msgstr "Pick a month, or a person and a whole age."
+
+msgid "plan.scenarios.glidepath.error.past"
+msgstr "This start is in the past. Pick this month or later."
+
+msgid "plan.scenarios.glidepath.error.years"
+msgstr "Enter a whole number of years, 1 or more."
+
+msgid "plan.scenarios.glidepath.error.overrun"
+msgstr "The last step falls after the plan ends, when the youngest person reaches the life expectancy. Start earlier or glide over fewer years."
+
+msgid "plan.scenarios.glidepath.skipped"
+msgstr "Already there, not added again: '{'names'}'"
 
 msgid "plan.scenarios.allocation.heading"
 msgstr "Allocation"
