@@ -36,11 +36,21 @@ moves `uv run vuurtoren` and the `/api` proxy of `pnpm -C frontend dev`.
 `uv run ruff format .` and `pnpm -C frontend fix` write the fixes; the gate uses
 `ruff format --check` so it reports unformatted code instead of rewriting your tree.
 
-The frontend's API types are generated, and `lib/api.ts` names them; only the routes that
-return an untyped dict keep hand-written types. After changing a request or response model
-in `api/schemas.py` or `domain.py`, run `pnpm -C frontend run gen:api` and commit the two
-files it writes (`frontend/src/lib/openapi.json` and `api.gen.ts`); a test in each gate
-fails while either is stale.
+The frontend's API types are generated, and `lib/api.ts` names them: every route declares
+a response model, so none needs a hand-written type. After changing a request or response
+model in `api/schemas.py` or `domain.py`, run `pnpm -C frontend run gen:api` and commit the
+two files it writes (`frontend/src/lib/openapi.json` and `api.gen.ts`); a test in each gate
+fails while either is stale. A field's docstring becomes its description in the schema.
+
+On a pull request, CI's "API breaking changes" job runs
+[oasdiff](https://github.com/oasdiff/oasdiff) `breaking` on the base branch's
+`openapi.json` against the pull request's, and fails on an error-level change: a removed
+route or response field, a request field that became required, a changed field type. The only
+client is this frontend, which changes in the same pull request, so a break can be
+intended. Then add the `api-break` label to the pull request, which skips the comparison,
+and say in the pull request what breaks. `ExportDocument` is the exception: users keep
+export files, so a change that breaks old exports needs a new export `version` and an
+upgrade on import, not a label.
 
 `ty` is [Astral's type checker](https://github.com/astral-sh/ty). Its suppression comment
 is `# ty: ignore[rule]`, not mypy's `# type: ignore[rule]`, which `ty` ignores. Ruff runs
