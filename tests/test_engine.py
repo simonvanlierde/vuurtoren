@@ -3379,6 +3379,146 @@ def test_a_wwr_loss_pool_waits_out_a_year_closed_abroad() -> None:
     assert box3_2030(crash=True) == 0.0
 
 
+def _spy_actual_returns(monkeypatch: pytest.MonkeyPatch) -> dict[int, list[float]]:
+    """Record the actual return each Box 3 taxpayer is assessed on, per year, run 0."""
+    seen: dict[int, list[float]] = {}
+    box3 = NLTaxRegime._box3  # noqa: SLF001
+
+    def spy(self, b, actual_return, s, cfg, loss_carry=None, steps=None):  # noqa: ANN001, ANN202
+        # steps is set only by the explanation; the drag metric re-runs a year with
+        # hypothetical balances, so keep the first call per taxpayer: December's close.
+        if actual_return is not None and steps is None:
+            seen.setdefault(s.year, []).append(float(actual_return[0]))
+        return box3(self, b, actual_return, s, cfg, loss_carry, steps)
+
+    monkeypatch.setattr(NLTaxRegime, "_box3", spy)
+    return seen
+
+
+def _two_people_plan(
+    *, country: str, partners: bool, accounts: list[Account], start: date = TODAY
+) -> PlanInput:
+    household = Household(
+        id=1, name="T", fiscal_partners=partners, life_expectancy_age=95, tax_country=country
+    )
+    people = [
+        Person(id=1, household_id=1, name="A", birth_date=date(1980, 1, 1)),
+        Person(id=2, household_id=1, name="B", birth_date=date(1980, 1, 1)),
+    ]
+    return simple_plan(
+        household=household,
+        people=people,
+        accounts=accounts,
+        start=start,
+        assumptions=Assumptions(inflation=0.0, cash_buffer_mode="off"),
+    )
+
+
+def _account(id_: int, kind: AccountKind, treatment: str, value: int, rate: float) -> Account:
+    return Account(
+        id=id_,
+        household_id=1,
+        owner_person_id=1,
+        name=f"a{id_}",
+        kind=kind,
+        tax_treatment=treatment,
+        manual_value=Decimal(value),
+        cost_basis=Decimal(value),
+        return_assumption=rate,
+    )
+
+
+@pytest.mark.parametrize("partners", [True, False])
+def test_a_move_to_nl_assesses_box3_on_the_months_since_the_move(
+    monkeypatch: pytest.MonkeyPatch, *, partners: bool
+) -> None:
+    """AT -> NL on 2029-07-01: the WWR actual return is July-December's, for either filing.
+
+    Art. 5.12 of the WWR bill reads "the start of the year" as the start of resident
+    liability. Partners were re-based at the move; non-partners once summed the whole
+    year's growth, six Austrian months included.
+    """
+    seen = _spy_actual_returns(monkeypatch)
+    accounts = [
+        _account(1, AccountKind.CASH, "at.bank", 100_000, 0.02),
+        _account(2, AccountKind.EQUITY, "at.investment", 1_000_000, 0.12),
+    ]
+    move = Milestone(
+        id=1,
+        household_id=1,
+        label="move",
+        on_date=date(2029, 7, 1),
+        params=ChangeTaxResidence(country="NL", retag={1: "nl.box3_bank", 2: "nl.box3_investment"}),
+    )
+    plan = replace(
+        _two_people_plan(
+            country="AT", partners=partners, accounts=accounts, start=date(2029, 1, 1)
+        ),
+        milestones=[move],
+    )
+    project(plan)
+
+    def since_july(value: float, rate: float) -> float:
+        g = (1.0 + rate / 12.0) ** 6
+        return value * g * (g - 1.0)
+
+    expected = since_july(100_000, 0.02) + since_july(1_000_000, 0.12)
+    # Partners are one taxpayer; non-partners are two, and A holds everything.
+    assert seen[2029][: 1 if partners else 2] == pytest.approx(
+        [expected] if partners else [expected, 0.0]
+    )
+
+
+def test_a_move_to_at_charges_kest_on_interest_since_the_move() -> None:
+    """NL -> AT on 2029-07-01: Austria's December KESt falls on July-December's interest.
+
+    The Dutch months' interest is not Austrian income; the bank's growth since 1 January
+    once reached the Austrian charge whole.
+    """
+    accounts = [_account(1, AccountKind.CASH, "nl.box3_bank", 200_000, 0.02)]
+    move = Milestone(
+        id=1,
+        household_id=1,
+        label="move",
+        on_date=date(2029, 7, 1),
+        params=ChangeTaxResidence(country="AT", retag={1: "at.bank"}),
+    )
+    plan = replace(
+        _two_people_plan(country="NL", partners=True, accounts=accounts, start=date(2029, 1, 1)),
+        milestones=[move],
+    )
+    g = (1.0 + 0.02 / 12.0) ** 6
+    interest_since_move = 200_000 * g * (g - 1.0)
+    charged = float(project(plan).tax_paid["investment_tax"][0, 0])
+    assert charged == pytest.approx(0.25 * interest_since_move)
+
+
+@pytest.mark.parametrize("partners", [True, False])
+def test_box3_actual_return_deducts_debt_interest(
+    monkeypatch: pytest.MonkeyPatch, *, partners: bool
+) -> None:
+    """Interest on a Box 3 debt comes off the actual return, with no debt threshold.
+
+    Belastingdienst's worked example for the tegenbewijs: 2,000 bank interest + 12,500
+    investment return - 1,500 debt interest = 13,000. The WWR bill (art. 5.7 lid 2) counts
+    the interest due as a negative regular benefit. Checked in a tegenbewijs year (2026)
+    and a WWR year (2029); A, who owns the debt, is the first taxpayer either way.
+    """
+    seen = _spy_actual_returns(monkeypatch)
+    cash = _account(1, AccountKind.CASH, "nl.box3_bank", 10_000, 0.0)
+    invest = _account(2, AccountKind.EQUITY, "nl.box3_investment", 100_000, 0.05)
+    debt = _account(3, AccountKind.DEBT, "nl.box3_debt", -50_000, 0.05)
+    project(_two_people_plan(country="NL", partners=partners, accounts=[cash, invest]))
+    without_debt = {year: seen[year][0] for year in (2026, 2029)}
+    seen.clear()
+    project(_two_people_plan(country="NL", partners=partners, accounts=[cash, invest, debt]))
+    g = 1.0 + 0.05 / 12.0
+    for year in (2026, 2029):
+        interest = 50_000 * g ** (12 * (year - 2026)) * (g**12 - 1.0)
+        assert seen[year][0] == pytest.approx(without_debt[year] - interest)
+    assert 2_500 < without_debt[2026] - seen[2026][0] < 2_600
+
+
 def test_net_swr_drag_offsets_the_wwr_loss_carry() -> None:
     """The FI-year drag is the tax the engine charged, loss carry included (issue 86).
 

@@ -760,6 +760,11 @@ class _TaxYear:
     """Gains the fund itself realised by trading, per account."""
     growth: dict[int, np.ndarray] = field(init=False)
     """The year's growth from returns alone, per account."""
+    accrued_before_move: dict[str, dict[int, np.ndarray]] = field(init=False)
+    """`income`, `fund_gains` and `growth` as they stood at this year's last change of
+    residence; empty without one. The residence regime is handed only what accrued after
+    it (WWR bill art. 5.12: resident liability starts the year, lid 1, and ends it, lid
+    2); an overlay taxes its citizen all year and keeps the whole of it. See `since_move`."""
     earned_income: dict[int | None, np.ndarray] = field(init=False)
     """Earned income per person, for a citizenship overlay and for a payout taxed on top
     of it; None holds the income flows nobody owns. Household-level income is
@@ -801,6 +806,7 @@ class _TaxYear:
         self.income = {i: np.zeros(n) for i in self.account_ids}
         self.fund_gains = {i: np.zeros(n) for i in self.account_ids}
         self.growth = {i: np.zeros(n) for i in self.account_ids}
+        self.accrued_before_move = {}
         self.interest = np.zeros(n)
         self.sold_home_value = np.zeros(n)
         self.unowned_home_value = np.zeros(n)
@@ -826,6 +832,18 @@ class _TaxYear:
         """Re-open the actual-return base mid-year, as on a change of residence."""
         self.year_start_investments = invested
         self.net_inflow = np.zeros(self.n_runs)
+        # Shallow copies suffice: accruals rebind each array rather than add in place.
+        self.accrued_before_move = {
+            "income": dict(self.income),
+            "fund_gains": dict(self.fund_gains),
+            "growth": dict(self.growth),
+        }
+
+    def since_move(self, name: str, account_id: int) -> np.ndarray:
+        """The account's `income`, `fund_gains` or `growth` since the year's last move."""
+        accrued = getattr(self, name)[account_id]
+        before = self.accrued_before_move.get(name)
+        return accrued if before is None else accrued - before[account_id]
 
     def add_inflow(self, amount: np.ndarray | float) -> None:
         self.net_inflow = self.net_inflow + amount
@@ -924,10 +942,13 @@ class _TaxYear:
                 "realized_gain": self.realized_gain_by_account.get(account.id, np.zeros(n_runs)),
             }
             _accrue_to_maps(target, account, **year_of_account, key=account.overlay_treatment)
+            since_move = {
+                name: self.since_move(name, account.id) for name in self.accrued_before_move
+            }
             _accrue_to_maps(
                 by_owner.setdefault(account.owner_person_id, TreatmentMaps()),
                 account,
-                **year_of_account,
+                **(year_of_account | since_move),
                 key=account.tax_treatment,
             )
         by_person = {
@@ -1917,8 +1938,9 @@ def _step_up_basis(run: _Run, step_up_by_treatment: dict[str, np.ndarray]) -> No
         if not np.any(step_up != 0.0):
             continue
         ids = [a.id for a in run.plan.accounts if a.id is not None and a.tax_treatment == treatment]
-        deemed = {i: ty.income[i] + ty.fund_gains[i] for i in ids}
-        grown = {i: np.maximum(ty.growth[i], 0.0) for i in ids}
+        # The residence regime's year: the step-up is what it charged, on accruals since a move.
+        deemed = {i: ty.since_move("income", i) + ty.since_move("fund_gains", i) for i in ids}
+        grown = {i: np.maximum(ty.since_move("growth", i), 0.0) for i in ids}
         total_deemed = sum(deemed.values(), start=np.zeros(run.n_runs))
         total_grown = sum(grown.values(), start=np.zeros(run.n_runs))
         by_income = total_deemed > 0.0

@@ -32,6 +32,10 @@ fund, Austria's higher purchase costs, and the Regelpensionsalter.
 7. Bank interest is floored at zero per owner and treatment, not per account, so a
    deposit with negative growth offsets another's interest. § 27 Abs 8 EStG excludes
    bank interest from loss offsetting, so this **understates** the tax.
+8. The annual KESt is charged in December by whichever country the household lives in
+   then. In a year the household leaves Austria, the Austrian months' bank interest and
+   deemed fund income are charged by nobody, which **understates** the tax. KESt on a
+   sale is charged when it happens, so sales are not affected.
 
 Figures: `parameters.yaml`. Sources are BMF, BMJ, WKO, AK, sozialversicherung.at and PV;
 verified 2026-07-28.
@@ -131,6 +135,19 @@ _LIMITATIONS = (
             "Bank interest is summed across deposits before negatives are set to zero, so "
             "a deposit that loses value lowers the KESt on another's interest, which "
             "§ 27 Abs 8 EStG does not allow."
+        ),
+    ),
+    Limitation(
+        direction="understates",
+        nl=(
+            "In het jaar dat je Oostenrijk verlaat, wordt over de Oostenrijkse maanden "
+            "geen jaarlijkse KESt berekend op rente en het fictieve inkomen van fondsen. "
+            "KESt bij verkoop telt wel mee."
+        ),
+        en=(
+            "In the year you leave Austria, no annual KESt is charged for the Austrian "
+            "months on bank interest or a fund's deemed income. KESt on a sale still "
+            "counts."
         ),
     ),
 )

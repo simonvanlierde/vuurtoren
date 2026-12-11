@@ -113,6 +113,31 @@ _LIMITATIONS = (
         ),
     ),
     Limitation(
+        direction="understates",
+        nl=(
+            "In het jaar dat je Nederland verlaat, wordt over de Nederlandse maanden geen "
+            "Box 3 berekend. Het WWR-wetsvoorstel (36748, art. 5.12 lid 2) belast die "
+            "maanden wel."
+        ),
+        en=(
+            "In the year you leave the Netherlands, the Dutch months carry no Box 3. The "
+            "WWR bill (36748, art. 5.12 lid 2) does tax those months."
+        ),
+    ),
+    Limitation(
+        direction="overstates",
+        nl=(
+            "In het jaar dat je naar Nederland komt, vóór 2028, telt het forfaitaire "
+            "rendement voor het hele jaar en niet alleen voor de maanden hier. Alleen het "
+            "werkelijk rendement sinds je komst begrenst het."
+        ),
+        en=(
+            "In the year you come to the Netherlands, before 2028, the forfait counts for "
+            "the whole year rather than only the months here. Only the actual return since "
+            "you arrived caps it."
+        ),
+    ),
+    Limitation(
         direction="either",
         nl=(
             "Box 3 rekent met de saldi aan het eind van het jaar, niet met de "
@@ -178,9 +203,11 @@ NONE = "nl.none"
 
 _TREATMENTS = frozenset({BANK, INVESTMENT, DEBT, HOME, PENSION, NONE})
 # The investments, whose actual return the engine derives as value change net of
-# deposits and withdrawals. The actual return also counts the interest on BANK, read from
-# its value growth instead: a bank balance carries the household's income and spending,
-# and the engine records growth at the growth step, apart from every flow.
+# deposits and withdrawals. The actual return also counts the interest on BANK and, as a
+# negative, on DEBT, read from their value growth instead: those balances carry the
+# household's income, spending and repayments, and the engine records growth at the
+# growth step, apart from every flow. Debt interest counts in full: the actual return has
+# no debt threshold.
 _ACTUAL_RETURN_TREATMENTS = frozenset({INVESTMENT})
 _BOX3 = frozenset({BANK, INVESTMENT, DEBT})
 # Taking money out of a Box 3 investment is not a taxable event; a lijfrente uitkering
@@ -248,7 +275,8 @@ class NLTaxRegime:
         if s.fiscal_partners or len(people) < 2:
             gain = None
             if s.investment_gain is not None:
-                gain = s.investment_gain + s.value_growth_by_treatment.get(BANK, zero)
+                growth = s.value_growth_by_treatment
+                gain = s.investment_gain + growth.get(BANK, zero) + growth.get(DEBT, zero)
             yield None, s.balances_by_treatment, gain
             return
         joint = s.by_owner.get(None, TreatmentMaps())
@@ -260,15 +288,15 @@ class NLTaxRegime:
                 for k in {*owned.balances, *joint.balances}
                 if k is not None
             }
-            # Their own value growth on the investments and their bank interest, so the
-            # tegenbewijs and the WWR see each person's own return. None stays None: no
-            # figure.
+            # Their own value growth on the investments, bank interest and debt interest,
+            # so the tegenbewijs and the WWR see each person's own return. None stays
+            # None: no figure.
             gain = None
             if s.investment_gain is not None:
                 gain = sum(
                     (
                         owned.value_growth.get(k, zero) + share * joint.value_growth.get(k, zero)
-                        for k in (*_ACTUAL_RETURN_TREATMENTS, BANK)
+                        for k in (*_ACTUAL_RETURN_TREATMENTS, BANK, DEBT)
                     ),
                     start=zero,
                 )
