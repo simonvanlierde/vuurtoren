@@ -1370,6 +1370,45 @@
         }
       }
     },
+    "/api/import/actual/preview": {
+      "post": {
+        "summary": "Preview Actual",
+        "description": "Accounts with balances, 12-month spending per category group, and income.\n\nAnything that is not a readable Actual Budget export is a 422 that says why.",
+        "operationId": "preview_actual_api_import_actual_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActualFileIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActualPreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/tax-config": {
       "get": {
         "summary": "Get Tax Config",
@@ -2108,6 +2147,115 @@
         ],
         "title": "AccountKind",
         "description": "Economic nature. Country-neutral. The ENGINE reads this.\n\nDEBT-kind account balances are stored NEGATIVE (the amount owed, signed): a\nEUR50,000 loan is ``manual_value = Decimal(\"-50000\")``. Net worth sums the\ncomponents, so debt must carry its own sign."
+      },
+      "ActualAccount": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "balance": {
+            "type": "string",
+            "title": "Balance"
+          },
+          "offbudget": {
+            "type": "boolean",
+            "title": "Offbudget"
+          },
+          "closed": {
+            "type": "boolean",
+            "title": "Closed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "balance",
+          "offbudget",
+          "closed"
+        ],
+        "title": "ActualAccount",
+        "description": "One account and its balance in euros."
+      },
+      "ActualFileIn": {
+        "properties": {
+          "file_b64": {
+            "type": "string",
+            "maxLength": 27962028,
+            "title": "File B64"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file_b64"
+        ],
+        "title": "ActualFileIn",
+        "description": "An Actual Budget export zip, as Actual's \"Export data\" saves it."
+      },
+      "ActualPreview": {
+        "properties": {
+          "budget_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Name"
+          },
+          "as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "months": {
+            "type": "integer",
+            "title": "Months"
+          },
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/ActualAccount"
+            },
+            "type": "array",
+            "title": "Accounts"
+          },
+          "spending": {
+            "items": {
+              "$ref": "#/components/schemas/GroupSpending"
+            },
+            "type": "array",
+            "title": "Spending"
+          },
+          "income_monthly_average": {
+            "type": "string",
+            "title": "Income Monthly Average"
+          }
+        },
+        "type": "object",
+        "required": [
+          "budget_name",
+          "as_of",
+          "months",
+          "accounts",
+          "spending",
+          "income_monthly_average"
+        ],
+        "title": "ActualPreview",
+        "description": "What an export would bring in."
       },
       "AssumptionsIn": {
         "properties": {
@@ -3105,6 +3253,32 @@
         ],
         "title": "FlowTotalsOut",
         "description": "Monthly flow totals, run-independent. Index 0 is the opening position."
+      },
+      "GroupSpending": {
+        "properties": {
+          "group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group"
+          },
+          "monthly_average": {
+            "type": "string",
+            "title": "Monthly Average"
+          }
+        },
+        "type": "object",
+        "required": [
+          "group",
+          "monthly_average"
+        ],
+        "title": "GroupSpending",
+        "description": "A category group's average monthly spending in euros."
       },
       "HTTPValidationError": {
         "properties": {
