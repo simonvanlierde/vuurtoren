@@ -23,7 +23,12 @@ export default defineConfig({
     ...(["firefox", "webkit"] as const).map((browserName) => ({
       name: browserName,
       use: { browserName },
-      testMatch: ["**/smoke.spec.ts", "**/settings-save.spec.ts", "**/responsive.spec.ts"],
+      testMatch: [
+        "**/smoke.spec.ts",
+        "**/settings-save.spec.ts",
+        "**/responsive.spec.ts",
+        "**/forced-colors.spec.ts",
+      ],
     })),
   ],
   use: { baseURL: `http://127.0.0.1:${port}`, locale: "en-US" },
