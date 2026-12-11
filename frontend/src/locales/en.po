@@ -1592,10 +1592,13 @@ msgid "flows.chartHeading"
 msgstr "Projected flows by year"
 
 msgid "flows.chartNote"
-msgstr "Income stacks above the axis; expenses, contributions and housing (mortgage + VvE) stack below it."
+msgstr "Income stacks above the axis; expenses, contributions and housing (mortgage + VvE) stack below it. Lighter bars are partial years."
 
 msgid "flows.partialYear"
-msgstr "'{'year'}' (partial: '{'months'}' of 12 months)"
+msgstr "'{'year'}' ('{'months'}' of 12 months)"
+
+msgid "flows.partialYears"
+msgstr "Partial years"
 
 msgid "flows.loadError"
 msgstr "Could not load the projection."

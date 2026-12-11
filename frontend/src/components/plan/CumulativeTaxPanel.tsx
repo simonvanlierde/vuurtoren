@@ -19,7 +19,6 @@ import type { PlanRequestBody, ProjectionResponse } from "../../lib/api";
 import { SERIES } from "../../lib/chartColors";
 import { useT } from "../../lib/i18n";
 import { formatEuros, formatEuroTick, formatPercent } from "../../lib/money";
-import { BELOW_SM, useMediaQuery } from "../../lib/useMediaQuery";
 import { ChartFigure } from "../ChartFigure";
 import { CsvButton } from "./CsvButton";
 import { TaxExplanationPanel } from "./TaxExplanationPanel";
@@ -48,7 +47,6 @@ export function CumulativeTaxPanel({
 }) {
   const t = useT();
   const nl = country === "NL";
-  const narrow = useMediaQuery(BELOW_SM);
   // Tax years are the years of the simulated months: every label but the last.
   const years = [...new Set(data.months.slice(0, -1).map((m) => Number(m.slice(0, 4))))];
   const keys = Object.keys(data.tax_paid);
@@ -114,7 +112,7 @@ export function CumulativeTaxPanel({
             <YAxis
               tick={{ fontSize: 12 }}
               stroke="currentColor"
-              width={narrow ? 64 : 72}
+              width="auto"
               tickFormatter={formatEuroTick}
             />
             <Tooltip

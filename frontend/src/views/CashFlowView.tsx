@@ -26,10 +26,21 @@ import {
 } from "../lib/api";
 import { SERIES as PALETTE } from "../lib/chartColors";
 import { todayLocal } from "../lib/dates";
-import { aggregateFlowsByYear, type YearlyFlowTotals } from "../lib/flowTotals";
+import {
+  aggregateFlowsByYear,
+  isPartialYear,
+  type YearlyFlowTotals,
+  yearLabel,
+} from "../lib/flowTotals";
 import { useT } from "../lib/i18n";
 import { formatCents, formatEuroTick, formatMoney } from "../lib/money";
 import { BELOW_SM, useMediaQuery } from "../lib/useMediaQuery";
+
+/** A partial year's bars, lighter than a whole year's. 0.75 is the lowest step that keeps
+ * every flow series at 3:1 on its background (WCAG 1.4.11), measured as the blend over
+ * paper: green 3.14, brick 3.32, blue 3.17, violet 3.55; over night sea 4.41 to 5.46.
+ * At 0.45 the light theme fell to 1.90. */
+const PARTIAL_OPACITY = 0.75;
 
 /** Roughly how many bars a 320px plot can draw at a legible width. */
 const NARROW_BAR_TARGET = 12;
@@ -117,6 +128,7 @@ export function CashFlowView() {
     housingCents: -y.housingCents,
   }));
   const shownSeries = visibleFlowSeries(chartData);
+  const partialYears = yearly.filter(isPartialYear).map((y) => y.year);
   // A 60-year horizon in a 320px plot left each bar under a pixel wide and Recharts drew
   // nothing at all — an empty chart with intact axes, which reads as "no data" rather than
   // "too narrow". Thin to roughly a dozen categories so the bars have real width; the
@@ -334,6 +346,9 @@ export function CashFlowView() {
             summary={[
               `${t("chart.start")} ${chartData[0]?.year ?? ""}`,
               `${t("chart.end")} ${chartData.at(-1)?.year ?? ""}`,
+              ...(partialYears.length > 0
+                ? [`${t("flows.partialYears")}: ${partialYears.join(", ")}`]
+                : []),
               ...shownSeries.map(
                 (s) =>
                   `${seriesLabels.get(s.key) ?? s.key} ${formatCents(
@@ -356,18 +371,16 @@ export function CashFlowView() {
                 <YAxis
                   tick={{ fontSize: 12 }}
                   stroke="currentColor"
-                  width={narrow ? 64 : 88}
+                  width="auto"
                   tickFormatter={(value: number) => formatEuroTick(value / 100)}
                 />
                 <Tooltip
-                  labelFormatter={(year) => {
-                    const months = chartData.find((d) => d.year === year)?.months ?? 12;
-                    return months < 12
-                      ? t("flows.partialYear")
-                          .replace("{year}", String(year))
-                          .replace("{months}", String(months))
-                      : String(year);
-                  }}
+                  labelFormatter={(year) =>
+                    yearLabel(
+                      chartData.find((d) => d.year === year) ?? { year: Number(year), months: 12 },
+                      t("flows.partialYear"),
+                    )
+                  }
                   formatter={(value, name) => [
                     formatCents(Math.abs(value as number)),
                     seriesLabels.get(name as string) ?? name,
@@ -379,7 +392,7 @@ export function CashFlowView() {
                 {shownSeries.map((s) => (
                   <Bar key={s.key} dataKey={s.key} stackId="flow" fill={s.color} name={s.key}>
                     {narrowChartData.map((d) => (
-                      <Cell key={d.year} fillOpacity={d.months < 12 ? 0.45 : 1} />
+                      <Cell key={d.year} fillOpacity={isPartialYear(d) ? PARTIAL_OPACITY : 1} />
                     ))}
                   </Bar>
                 ))}

@@ -55,3 +55,19 @@ export function aggregateFlowsByYear(
   });
   return [...byYear.values()].sort((a, b) => a.year - b.year);
 }
+
+/** A year the horizon covers only part of: the start year and the final one. */
+export function isPartialYear(y: Pick<YearlyFlowTotals, "months">): boolean {
+  return y.months < 12;
+}
+
+/** The year as a chart label: `partialTemplate` ("{year} ({months} of 12 months)") fills
+ * in for a partial year, so its smaller total does not read as less money per month. */
+export function yearLabel(
+  y: Pick<YearlyFlowTotals, "year" | "months">,
+  partialTemplate: string,
+): string {
+  return isPartialYear(y)
+    ? partialTemplate.replace("{year}", String(y.year)).replace("{months}", String(y.months))
+    : String(y.year);
+}

@@ -1592,10 +1592,13 @@ msgid "flows.chartHeading"
 msgstr "Verwachte stromen per jaar"
 
 msgid "flows.chartNote"
-msgstr "Inkomen stapelt boven de as; uitgaven, inleg en wonen (hypotheek + VvE) eronder."
+msgstr "Inkomen stapelt boven de as; uitgaven, inleg en wonen (hypotheek + VvE) eronder. Lichtere balken zijn onvolledige jaren."
 
 msgid "flows.partialYear"
-msgstr "'{'year'}' (onvolledig: '{'months'}' van 12 maanden)"
+msgstr "'{'year'}' ('{'months'}' van 12 maanden)"
+
+msgid "flows.partialYears"
+msgstr "Onvolledige jaren"
 
 msgid "flows.loadError"
 msgstr "Kon de projectie niet laden."

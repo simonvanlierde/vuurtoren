@@ -29,7 +29,6 @@ import {
   type OverlayColumn,
   standardTaxScenarios,
 } from "../../lib/scenarioCompare";
-import { BELOW_SM, useMediaQuery } from "../../lib/useMediaQuery";
 import type { usePlanState } from "../../lib/usePlanState";
 import { ChartFigure } from "../ChartFigure";
 import { ChartLegend } from "../ChartLegend";
@@ -75,7 +74,6 @@ export function ScenariosLens({
 }) {
   const t = useT();
   const [locale] = useLocale();
-  const narrow = useMediaQuery(BELOW_SM);
   const household = plan.household;
   const scenarios = useScenarios();
   const createScenario = useCreateScenario();
@@ -201,7 +199,7 @@ export function ScenariosLens({
               <YAxis
                 tick={{ fontSize: 12 }}
                 stroke="currentColor"
-                width={narrow ? 64 : 88}
+                width="auto"
                 tickFormatter={(value: number) => formatEuroTick(value)}
               />
               <Tooltip

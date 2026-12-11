@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aggregateFlowsByYear } from "./flowTotals";
+import { aggregateFlowsByYear, isPartialYear, yearLabel } from "./flowTotals";
 
 /** `n + 1` month-start labels from `start`: the engine's shape, index 0 the opening position. */
 function labels(start: string, n: number): string[] {
@@ -71,5 +71,18 @@ describe("aggregateFlowsByYear", () => {
   it("rounds fractional euros to whole cents without drifting across many months", () => {
     const [year] = aggregateFlowsByYear(labels("2026-01-01", 12), flows(12, 1000.005));
     expect(year.incomeCents).toBe(12 * Math.round(1000.005 * 100));
+  });
+});
+
+describe("yearLabel", () => {
+  const template = "{year} ({months} of 12 months)";
+
+  it.each([
+    [1, true, "2026 (1 of 12 months)"],
+    [11, true, "2026 (11 of 12 months)"],
+    [12, false, "2026"],
+  ])("a year of %i months is partial: %s", (months, partial, label) => {
+    expect(isPartialYear({ months })).toBe(partial);
+    expect(yearLabel({ year: 2026, months }, template)).toBe(label);
   });
 });
