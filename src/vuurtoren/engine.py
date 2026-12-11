@@ -135,7 +135,14 @@ class Assumptions:
     (mortgage payment and VvE) exceed income, so the portfolio funds spending. Flows and
     housing are the same in every run, so drawdown starts in the same month in all of
     them; the rates differ. The withdrawal rate uses up to twelve months of funded
-    spending, annualised and divided by cash plus liquid investments at month-end.
+    spending, annualised, plus the tax the portfolio pays (the annual tax and the
+    withdrawal tax of the last calendar year wholly inside the spell; see
+    `_portfolio_tax`), divided by cash plus every account the cash sweep may sell at
+    month-end (an unlocked pension counts; an account before its `liquid_from` does not).
+    Until that first full year closes, the rate leaves tax out; its first bill then joins
+    the starting rate, so only a tax that grows faster than spending moves the rate.
+    A realization tax that rises per withdrawn euro as gains build up (Austrian KESt)
+    counts in full, because it is money leaving the portfolio.
     Each run starts from its first finite positive rate with a positive balance.
     A run also cuts when that balance is exhausted and planned expenses plus housing
     still exceed income. Twelve months in a row of income covering spending end the
@@ -363,6 +370,9 @@ def _accrue_to_maps(
 
 def _horizon_months(plan: PlanInput) -> int:
     """Months from `plan.start` to the youngest person's life-expectancy birthday month."""
+    if not plan.people:
+        msg = "add a person to the household before projecting"
+        raise ValueError(msg)
     youngest_birth_date = max(p.birth_date for p in plan.people)
     end_year = youngest_birth_date.year + plan.household.life_expectancy_age
     months = (end_year - plan.start.year) * 12 + (youngest_birth_date.month - plan.start.month)
@@ -1010,6 +1020,10 @@ class _Run:
     """Each run's starting withdrawal rate. Zero until the run has a finite positive rate."""
     covered_months: int = 0
     """Consecutive months in drawdown that income covered spending; twelve end the spell."""
+    sold: np.ndarray = field(init=False)
+    """Per run and tax year, the gross the cash sweep sold, before any withdrawal tax."""
+    anchor_has_tax: np.ndarray = field(init=False)
+    """Per run, whether the spell's initial rate includes a closed year's tax bill."""
     cutting: np.ndarray = field(init=False)
     """Per run, whether the guardrail is cutting spending this month."""
     spending_cut: np.ndarray = field(init=False)
@@ -1018,6 +1032,7 @@ class _Run:
     def __post_init__(self) -> None:
         self.spending_cut = np.zeros_like(self.investment_income)
         self.cutting = np.zeros(self.n_runs, dtype=bool)
+        self.sold = np.zeros_like(self.investment_drag)
         self.accounts_by_id = {a.id: a for a in self.plan.accounts if a.id is not None}
         self.people_by_id = {p.id: p for p in self.plan.people}
         self.derive_state_pension_dates()
@@ -1534,19 +1549,61 @@ def _spending_factor(run: _Run, i: int) -> np.ndarray | float:
         totals["expenses"][window] + totals["housing"][window] - totals["income"][window]
     ) - run.spending_cut[:, window]
     annual = funded.sum(axis=1) * 12.0 / (window.stop - window.start)
-    spendable = run.recorded["cash"][:, i] + run.recorded["liquid_investments"][:, i]
+    # What the sweep could sell at that close, so an unlocked pension counts and a locked
+    # brokerage account does not: the money spending is actually drawn from.
+    closed = run.calc_months[max(i - 1, 0)]
+    sellable = sellable_accounts(run.plan.accounts, closed, a.cash_sweep_order)
+    spendable = run.recorded["cash"][:, i] + sum(
+        (run.history[acc.id][:, i] for acc in sellable if acc.id is not None),
+        start=np.zeros(run.n_runs),
+    )
     has_balance = spendable > 0.0
-    rate = np.divide(annual, spendable, out=np.zeros(run.n_runs), where=has_balance)
+    tax = _portfolio_tax(run, i, annual)
+    known = tax is not None
+    tax = np.zeros(run.n_runs) if tax is None else tax
+    rate = np.divide(annual + tax, spendable, out=np.zeros(run.n_runs), where=has_balance)
     if run.initial_rate is None:
         run.initial_rate = np.zeros(run.n_runs)
+        run.anchor_has_tax = np.zeros(run.n_runs, dtype=bool)
     establish_rate = (run.initial_rate == 0.0) & (rate > 0.0) & np.isfinite(rate)
     np.copyto(run.initial_rate, rate, where=establish_rate)
+    if known:
+        # The spell anchored before its first full year closed, with no bill to count;
+        # that first bill joins the anchor, or its arrival alone would read as a jump in
+        # spending and cut. A bill that rises later still counts.
+        late = (run.initial_rate > 0.0) & ~run.anchor_has_tax & ~establish_rate
+        run.initial_rate += np.divide(tax, spendable, out=np.zeros(run.n_runs), where=late)
+        run.anchor_has_tax |= run.initial_rate > 0.0
     # Use the planned gap so a full cut cannot switch itself off while money is still needed.
     exhausted = ~has_balance & (planned_gap > 0.0)
     # Between the initial rate and the top of the band, a run keeps what it was doing.
     above_band = rate > run.initial_rate * (1.0 + a.guardrail_band)
     run.cutting = exhausted | above_band | (run.cutting & (rate > run.initial_rate))
     return np.where(run.cutting, 1.0 - a.guardrail_cut, 1.0)
+
+
+def _portfolio_tax(run: _Run, i: int, annual: np.ndarray) -> np.ndarray | None:
+    """The yearly tax the portfolio pays alongside `annual` spending, per run.
+
+    Read from the last year closed by record index `i`, a whole calendar year at a
+    time: the annual tax lands in one December, and a progressive withdrawal tax charges
+    more each month as the year's payouts climb the brackets. The annual tax counts as
+    billed. The withdrawal tax counts as its share of what the sweep raised that year,
+    applied to `annual`, so a year whose sales started late still says what each euro
+    of spending costs in tax. Only a year wholly inside the drawdown spell counts;
+    None until the first such year closes.
+    """
+    began = run.calc_months[(run.drawdown_from or i) - 1]
+    first_full = began.year if began.month == 1 else began.year + 1
+    closed = run.calc_months[i - 1]
+    year = closed.year if closed.month == 12 else closed.year - 1
+    if year < first_full:
+        return None
+    yi = run.year_index[year]
+    sale_tax = run.tax_paid["withdrawal_tax"][:, yi]
+    raised = run.sold[:, yi] - sale_tax
+    per_euro = np.divide(sale_tax, raised, out=np.zeros(run.n_runs), where=raised > 0.0)
+    return run.tax_paid["investment_tax"][:, yi] + annual * per_euro
 
 
 def _fire_milestone(run: _Run, milestone: Milestone, when: date, inflation_factor: float) -> None:
@@ -1575,7 +1632,11 @@ def _fire_milestone(run: _Run, milestone: Milestone, when: date, inflation_facto
         run.flows.stopped.update(
             f.id
             for f in run.plan.cash_flows
-            if f.kind is CashFlowKind.INCOME and f.owner_person_id == params.person_id
+            if f.kind is CashFlowKind.INCOME
+            and f.owner_person_id == params.person_id
+            # Income starting this month or later (their own AOW) is not a job they leave;
+            # this month's flows already ran, so the stop takes effect from the next.
+            and (f.start_date is None or f.start_date < when)
         )
     elif isinstance(params, SellProperty):
         _sell_property(run, milestone, params, when)
@@ -1919,6 +1980,7 @@ def _sweep_cash(run: _Run, when: date, inflation_factor: float, vve_now: float) 
         if not np.any(delta):
             # Nothing moved: every update below would add zero.
             continue
+        run.sold[:, run.year_index[when.year]] += np.maximum(-delta, 0.0)
         if run.accounts_by_id[account_id].tax_treatment in regime.actual_return_treatments():
             run.tax_year.add_inflow(delta)
         realized_gains[account_id] = _apply_basis_move(run.basis, run.balances, account_id, delta)

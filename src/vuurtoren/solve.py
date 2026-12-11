@@ -371,27 +371,33 @@ def retire_at(
     flow's share of the residual (shares keep their relative sizes, and the amount is
     quoted in the euros of the retirement month). `residual_monthly=0` is full
     retirement and a positive figure is baristaFIRE, one code path rather than two;
-    joint flows keep flowing. Nothing to retire from returns the plan untouched rather
-    than dividing by zero.
+    joint flows keep flowing, and so does owned income that starts in or after the
+    retirement month (their own AOW). A flow that ended before it is left alone. Nothing
+    to retire from returns the plan untouched rather than dividing by zero.
 
     `PlanInput` carries `start`, not a month list, so the date is arithmetic: no
     projection happens here, which matters because this runs on every bisection step.
     """
+    zero = plan.start.year * 12 + (plan.start.month - 1) + month_index
+    on_date = date(zero // 12, zero % 12 + 1, 1)
+    after = date((zero + 1) // 12, (zero + 1) % 12 + 1, 1)
     owned = [
         f
         for f in plan.cash_flows
-        if f.kind is CashFlowKind.INCOME and f.owner_person_id in person_ids
+        if f.kind is CashFlowKind.INCOME
+        and f.owner_person_id in person_ids
+        # Running before the retirement month: not a job that already ended, and not
+        # income (their own AOW) that starts in or after it.
+        and (f.start_date is None or f.start_date < on_date)
+        and (f.end_date is None or f.end_date >= on_date)
     ]
     total = sum((f.amount_monthly for f in owned), Decimal(0))
     if total <= 0:
         return plan
-    zero = plan.start.year * 12 + (plan.start.month - 1) + month_index
-    on_date = date(zero // 12, zero % 12 + 1, 1)
-    after = date((zero + 1) // 12, (zero + 1) % 12 + 1, 1)
     factor = residual_monthly / total
     # Synthetic ids: negative, so they exist only inside this candidate plan.
     residual = {
-        f.id: f.model_copy(update={"id": -(i + 1), "start_date": max(f.start_date or after, after)})
+        f.id: f.model_copy(update={"id": -(i + 1), "start_date": after})
         for i, f in enumerate(owned)
     }
     ended = {

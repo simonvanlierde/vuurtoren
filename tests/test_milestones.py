@@ -258,6 +258,33 @@ def test_retire_stops_that_persons_income_and_nobody_elses() -> None:
     assert cash_delta(p, date(2026, 7, 1)) == pytest.approx(1000.0)
 
 
+@pytest.mark.parametrize(
+    ("starts", "june"),
+    [
+        pytest.param(date(2026, 6, 1), 4500.0, id="in-the-retire-month"),
+        pytest.param(date(2026, 7, 1), 3000.0, id="after-the-retire-month"),
+    ],
+)
+def test_retire_leaves_the_persons_income_that_has_not_started(starts: date, june: float) -> None:
+    """A person-owned flow that starts in or after the Retire month (their AOW) still pays.
+
+    Retire takes effect the month after it fires, so a flow starting in its month is
+    one the person never earned while working.
+    """
+    aow = income("1500", flow_id=2, owner=1).model_copy(update={"start_date": starts})
+    flows = [income("3000", flow_id=1, owner=1), aow]
+    m = Milestone(
+        id=1,
+        household_id=1,
+        label="retire",
+        params=Retire(person_id=1),
+        on_date=date(2026, 6, 1),
+    )
+    p = project(flat_cash_plan(cash_flows=flows, milestones=[m]))
+    assert cash_delta(p, date(2026, 6, 1)) == pytest.approx(june)
+    assert cash_delta(p, date(2026, 8, 1)) == pytest.approx(1500.0)
+
+
 def test_retire_with_an_unknown_person_fails_loudly() -> None:
     """A Retire milestone with no matching person_id raises rather than silently no-opping."""
     m = Milestone(
