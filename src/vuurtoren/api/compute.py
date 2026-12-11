@@ -55,9 +55,6 @@ router = APIRouter()
 # response_model with pydantic's own JSON writer, which spells floats differently from
 # Python's json (0.00001 against 1e-05), and every float here is a chart value.
 
-_MAX_SOLVE_RUNS = 2000
-_MAX_SWEEP_POINTS = 60
-
 
 @router.post("/api/tax-explanation", response_model=TaxExplanationOut)
 def explain_tax(body: TaxExplanationRequest, session: SessionDep) -> TaxExplanationOut:
@@ -226,7 +223,7 @@ def _to_solve_goal(g: SolveGoal) -> FireBy | NetWorthAt | SuccessAtLeast:
         raise HTTPException(status_code=400, detail="success_at_least needs probability")
     return SuccessAtLeast(
         probability=g.probability,
-        n_runs=min(g.n_runs, _MAX_SOLVE_RUNS),
+        n_runs=g.n_runs,
         min_end_net_worth=g.min_end_net_worth,
     )
 
@@ -264,7 +261,7 @@ def run_retirement(body: RetirementRequest, session: SessionDep) -> dict[str, An
     unknown = sorted(set(body.person_ids) - {p.id for p in plan.people})
     if unknown:
         raise HTTPException(status_code=422, detail=f"unknown person id(s) {unknown}")
-    n_runs = min(body.n_runs, _MAX_SOLVE_RUNS)
+    n_runs = body.n_runs
     with plan_errors_as_400():
         if body.at_date is not None:
             at_month = (body.at_date.year - body.start.year) * 12 + (
@@ -306,8 +303,8 @@ def run_sweep(body: SweepRequest, session: SessionDep) -> dict[str, Any]:
         rows = sweep(
             plan,
             body.knob,
-            points=min(body.points, _MAX_SWEEP_POINTS),
-            n_runs=min(body.n_runs, _MAX_SOLVE_RUNS),
+            points=body.points,
+            n_runs=body.n_runs,
             tax_overrides=tax_overrides,
         )
     return {

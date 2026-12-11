@@ -483,6 +483,21 @@ def test_the_residual_splits_over_running_flows_and_later_ones_stay_untouched() 
     assert {aow_now, aow_later, old_job} <= set(out.cash_flows)
 
 
+@pytest.mark.parametrize("starts", [date(2026, 12, 15), date(2027, 1, 15)])
+def test_retire_at_leaves_income_that_first_pays_in_or_after_its_month(starts: date) -> None:
+    """A mid-month start first pays on the next 1st, so its first payment month is what counts."""
+    aow = (
+        _plan()
+        .cash_flows[0]
+        .model_copy(
+            update={"id": 8, "label": "AOW", "amount_monthly": Decimal(1500), "start_date": starts}
+        )
+    )
+    plan = replace(_plan(), cash_flows=[*_plan().cash_flows, aow])
+    out = retire_at(plan, 12, person_ids=[1], residual_monthly=Decimal(0))
+    assert aow in out.cash_flows
+
+
 @pytest.mark.parametrize("at_month", [-1, 10_000])
 def test_retirement_success_refuses_a_month_outside_the_window(at_month: int) -> None:
     """A date outside the projection is an error, not a clamped answer (issue 86)."""

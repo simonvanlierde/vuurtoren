@@ -29,7 +29,14 @@ from .domain import (
     ScenarioOverrides,
     TaxOverrides,
 )
-from .engine import closing_year, flow_active, project, projection_months, year_close_indices
+from .engine import (
+    closing_year,
+    flow_active,
+    pays_before,
+    project,
+    projection_months,
+    year_close_indices,
+)
 from .returns import gaussian_returns
 from .scenarios import apply_scenario
 
@@ -371,8 +378,8 @@ def retire_at(
     flow's share of the residual (shares keep their relative sizes, and the amount is
     quoted in the euros of the retirement month). `residual_monthly=0` is full
     retirement and a positive figure is baristaFIRE, one code path rather than two;
-    joint flows keep flowing, and so does owned income that starts in or after the
-    retirement month (their own AOW). A flow that ended before it is left alone. Nothing
+    joint flows keep flowing, and so does owned income whose first payment falls in or
+    after the retirement month (their own AOW). A flow that ended before it is left alone. Nothing
     to retire from returns the plan untouched rather than dividing by zero.
 
     `PlanInput` carries `start`, not a month list, so the date is arithmetic: no
@@ -387,8 +394,8 @@ def retire_at(
         if f.kind is CashFlowKind.INCOME
         and f.owner_person_id in person_ids
         # Running before the retirement month: not a job that already ended, and not
-        # income (their own AOW) that starts in or after it.
-        and (f.start_date is None or f.start_date < on_date)
+        # income (their own AOW) whose first payment falls in or after it.
+        and pays_before(f, on_date)
         and (f.end_date is None or f.end_date >= on_date)
     ]
     total = sum((f.amount_monthly for f in owned), Decimal(0))

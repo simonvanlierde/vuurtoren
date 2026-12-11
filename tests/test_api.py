@@ -10,17 +10,22 @@ from __future__ import annotations
 import functools
 import json
 import operator
+from datetime import date
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, inspect, text
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import sessionmaker
 
 from vuurtoren import prices
 from vuurtoren.api import _engine, app, get_session
+from vuurtoren.api.export import import_document
+from vuurtoren.api.schemas import ImportDocument
 from vuurtoren.db import create_all, make_engine
+from vuurtoren.demo import demo_document
 from vuurtoren.returns_data import START_YEARS
 from vuurtoren.seed import EXAMPLE_HOUSEHOLD_PATH, load_household_spec
 from vuurtoren.tables import ScenarioRow
@@ -889,6 +894,40 @@ def test_sweep_returns_a_curve_of_points(client: TestClient) -> None:
     data = resp.json()
     assert len(data["points"]) == 5
     assert all("success" in p and "monthly" in p for p in data["points"])
+
+
+@pytest.mark.parametrize("points", [0, 1, -3, 61])
+def test_sweep_refuses_an_out_of_range_point_count(client: TestClient, points: int) -> None:
+    """A degenerate or oversized curve is a 422, not an empty 200 or a silent clamp."""
+    _seed_projectable_household(client)
+    resp = client.post(
+        "/api/sweep",
+        json={"start": "2026-01-01", "knob": "monthly_spending", "points": points},
+    )
+    assert resp.status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("path", "body"),
+    [
+        ("/api/sweep", {"knob": "monthly_spending"}),
+        ("/api/retirement", {"person_ids": [1], "probability": 0.9}),
+        (
+            "/api/solve",
+            {"knob": "monthly_spending", "goal": {"type": "success_at_least", "probability": 0.9}},
+        ),
+    ],
+)
+def test_monte_carlo_run_count_over_the_limit_is_a_422(
+    client: TestClient, path: str, body: dict[str, object]
+) -> None:
+    """The solver endpoints refuse more than 2000 runs instead of clamping silently."""
+    _seed_projectable_household(client)
+    target = body.get("goal", body)
+    assert isinstance(target, dict)
+    target["n_runs"] = 2001
+    resp = client.post(path, json={"start": "2026-01-01", **body})
+    assert resp.status_code == 422
 
 
 def test_project_reports_net_swr(client: TestClient) -> None:
@@ -2768,3 +2807,28 @@ def test_retirement_refuses_a_date_outside_the_projection(client: TestClient, at
         },
     )
     assert resp.status_code == 400
+
+
+def test_import_takes_the_write_lock_before_checking_the_target_is_empty(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A second writer is blocked by import's check, so two imports cannot both pass it."""
+    engine = make_engine(tmp_path / "race.db")
+    create_all(engine)
+    doc = ImportDocument.model_validate(demo_document(date(2026, 1, 1)))
+    with sessionmaker(bind=engine)() as importer, engine.connect() as other:
+        # busy_timeout is per connection: 0 makes the refusal immediate.
+        other.exec_driver_sql("PRAGMA busy_timeout=0")
+        other.commit()
+        original = importer.add
+
+        def add_then_probe(instance: object) -> None:
+            # The check has passed by now. Without the lock the file is still writable.
+            with pytest.raises(OperationalError, match="locked"):
+                other.exec_driver_sql("DELETE FROM household WHERE 0")
+            other.rollback()
+            monkeypatch.undo()
+            original(instance)
+
+        monkeypatch.setattr(importer, "add", add_then_probe)
+        import_document(importer, doc)

@@ -263,6 +263,9 @@ def test_retire_stops_that_persons_income_and_nobody_elses() -> None:
     [
         pytest.param(date(2026, 6, 1), 4500.0, id="in-the-retire-month"),
         pytest.param(date(2026, 7, 1), 3000.0, id="after-the-retire-month"),
+        # Mid-month starts first pay on the next 1st (`flow_active`): June, then July.
+        pytest.param(date(2026, 5, 15), 4500.0, id="mid-month-before-first-paying-in-it"),
+        pytest.param(date(2026, 6, 15), 3000.0, id="mid-month-in-the-retire-month"),
     ],
 )
 def test_retire_leaves_the_persons_income_that_has_not_started(starts: date, june: float) -> None:
