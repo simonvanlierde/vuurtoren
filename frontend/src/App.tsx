@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import markMarkup from "./assets/vuurtoren.svg?raw";
 import { Tabs } from "./components/Tabs";
@@ -6,6 +6,7 @@ import { useMeta } from "./lib/api";
 import { useT } from "./lib/i18n";
 import { useHash } from "./lib/useHash";
 import { PYODIDE } from "./pyodide/flag";
+import { isUnsaved, subscribeUnsaved } from "./pyodide/unsaved";
 
 // One chunk per surface. The app shipped as a single 947 kB bundle, so Settings — which
 // draws no charts at all — was downloading Recharts to render three selects. A route
@@ -34,6 +35,8 @@ export function App() {
   const t = useT();
   const meta = useMeta();
   const [dismissed, setDismissed] = useState(false);
+  // Edits the browser build would lose on reload keep the strip up until they are exported.
+  const unsaved = useSyncExternalStore(subscribeUnsaved, isUnsaved);
   // Two separate claims that happen to share a strip, and both can be true at once.
   //
   // Whose numbers these are was gated on PYODIDE, so a visitor to a hosted *server* build
@@ -74,33 +77,40 @@ export function App() {
         />
         <p className="font-display text-lg font-bold tracking-tight">vuurtoren</p>
       </header>
-      {!dismissed && showBanner && (
-        <div className="mx-4 mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded bg-ink-navy/5 px-3 py-2 text-sm dark:bg-paper/10">
-          <span>
-            {exampleData && `${t("demo.exampleData")} `}
-            {PYODIDE && `${t("demo.banner")} ${t("demo.banner.reload")}`}
-          </span>
-          <span className="flex shrink-0 items-center gap-2">
-            {/* The way forward is the primary action; dismissing only hides the strip. The
-                link lands on the Start-empty button itself, not just the Settings page. */}
-            {exampleData && (
-              <Button asChild variant="emphasis">
-                <a href="#settings/start-empty" className="px-3">
-                  {t("demo.exampleData.replace")}
-                </a>
-              </Button>
-            )}
-            <Button
-              type="button"
-              onClick={() => setDismissed(true)}
-              variant="ghost"
-              className="px-3 text-foreground/70"
-            >
-              {t("demo.banner.dismiss")}
-            </Button>
-          </span>
-        </div>
-      )}
+      {/* Always rendered, so a screen reader announces the strip when it turns to unsaved.
+          Only the browser build changes it, and the server build's forms have their own status. */}
+      <div role={PYODIDE ? "status" : undefined}>
+        {(!dismissed || unsaved) && showBanner && (
+          <div className="mx-4 mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded bg-ink-navy/5 px-3 py-2 text-sm dark:bg-paper/10">
+            <span>
+              {exampleData && `${t("demo.exampleData")} `}
+              {PYODIDE &&
+                `${t("demo.banner")} ${t(unsaved ? "demo.banner.unsaved" : "demo.banner.reload")}`}
+            </span>
+            <span className="flex shrink-0 items-center gap-2">
+              {/* The way forward is the primary action; dismissing only hides the strip. The
+                  link lands on the Start-empty button itself, not just the Settings page. */}
+              {exampleData && (
+                <Button asChild variant="emphasis">
+                  <a href="#settings/start-empty" className="px-3">
+                    {t("demo.exampleData.replace")}
+                  </a>
+                </Button>
+              )}
+              {!unsaved && (
+                <Button
+                  type="button"
+                  onClick={() => setDismissed(true)}
+                  variant="ghost"
+                  className="px-3 text-foreground/70"
+                >
+                  {t("demo.banner.dismiss")}
+                </Button>
+              )}
+            </span>
+          </div>
+        )}
+      </div>
       <Tabs active={view} onSelect={navigate} />
       {/* Clears the fixed bottom nav on a phone; from `sm` up the nav is back on top. */}
       {/* tabIndex -1: the browser build's gate moves focus here once the engine is ready,

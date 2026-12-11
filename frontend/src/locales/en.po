@@ -1852,6 +1852,9 @@ msgstr "Replace it in Settings."
 msgid "demo.banner.reload"
 msgstr "A reload discards your edits, so export them from Settings first."
 
+msgid "demo.banner.unsaved"
+msgstr "Unsaved changes: export them from Settings, or a reload discards them."
+
 msgid "demo.banner"
 msgstr "Your data never leaves this browser: the Network tab shows only this site and the compiled Python packages from cdn.jsdelivr.net."
 
