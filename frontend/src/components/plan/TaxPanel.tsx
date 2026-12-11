@@ -42,10 +42,9 @@ export function StatusChip({ status }: { status: TaxStatus }) {
   }
   return (
     <span
-      className={`rounded border px-1.5 py-0.5 text-xs font-medium text-ink-navy dark:text-paper ${
-        status === "proposed"
-          ? "border-dashed border-beacon-amber bg-beacon-amber/15"
-          : "border-beacon-amber bg-beacon-amber/15"
+      // A hairline, not amber: provenance is not "look here" (DESIGN.md, the One Light Rule).
+      className={`rounded border border-ink-navy/20 px-1.5 py-0.5 text-xs font-medium text-ink-navy dark:border-paper/20 dark:text-paper ${
+        status === "proposed" ? "border-dashed" : ""
       }`}
     >
       {t(`plan.tax.${status}`)}
