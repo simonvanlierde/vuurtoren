@@ -107,3 +107,19 @@ test("the inflation slider shows keyboard focus in forced colors", async ({ page
   await expect(slider).toHaveCSS("outline-style", "solid");
   await expect(slider).toHaveCSS("outline-width", "2px");
 });
+
+test("an unreadable percentage is flagged and keeps the slider where it was", async ({ page }) => {
+  await page.goto("/#plan");
+  const slider = page.getByRole("slider", { name: "Inflation" });
+  const before = await slider.inputValue();
+  const box = page.getByRole("textbox", { name: "Inflation" });
+  await box.fill("abc");
+  await expect(box).toHaveAttribute("aria-invalid", "true");
+  const error = page.getByRole("alert").filter({ hasText: "Not a number" });
+  await expect(error).toBeVisible();
+  await expect(box).toHaveAttribute("aria-describedby", (await error.getAttribute("id")) ?? "");
+  await expect(slider).toHaveValue(before);
+  await box.fill("2,5");
+  await expect(error).toHaveCount(0);
+  await expect(slider).toHaveValue("0.025");
+});

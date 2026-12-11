@@ -17,7 +17,7 @@ import { ShareButton } from "./ShareButton";
 
 const SliderReleaseContext = createContext<(() => void) | null>(null);
 
-function Assumption({
+export function Assumption({
   label,
   value,
   min,
@@ -32,7 +32,10 @@ function Assumption({
 }) {
   const onRelease = useContext(SliderReleaseContext);
   const id = useId();
+  const t = useT();
   const [text, setText] = useState(() => percentInputText(value));
+  // Empty counts as unfinished, not wrong: clearing the box to retype is normal.
+  const invalid = text.trim() !== "" && parsePercentInput(text) === null;
   // Reformat only when the value has moved somewhere the typed text does not already
   // say: dragging the slider rewrites the box, but typing "3,50" is not snapped to "3,5"
   // under the cursor.
@@ -72,11 +75,18 @@ function Assumption({
               // like 50% inflation straight into the request.
               if (parsed !== null) onChange(Math.min(max, Math.max(min, parsed)));
             }}
+            aria-invalid={invalid}
+            aria-describedby={invalid ? `${id}-msg` : undefined}
             className="w-16 px-1 text-right text-sm"
           />
           %
         </span>
       </div>
+      {invalid && (
+        <p id={`${id}-msg`} role="alert" className="text-xs text-brick">
+          {t("plan.assumptions.notAPercent")}
+        </p>
+      )}
       <input
         type="range"
         className="slider"
@@ -85,6 +95,7 @@ function Assumption({
         max={max}
         step={0.001}
         value={value}
+        aria-valuetext={formatPercent(value)}
         onChange={(e) => onChange(Number(e.target.value))}
         onPointerDown={() => setBefore(value)}
         onPointerUp={release}

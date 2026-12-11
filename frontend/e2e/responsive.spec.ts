@@ -251,3 +251,57 @@ test("the final age label fits the Dutch chart at 320px", async ({ browser, requ
     await page.close();
   }
 });
+
+// WCAG 2.5.8: a pointer target at least 24 by 24 CSS px. The wide chart box scales down
+// most at 640px, the narrow one at 375px.
+for (const width of [375, 640, 1280]) {
+  test(`${width}px milestone markers and the terms summary are 24px targets`, async ({
+    browser,
+    request,
+    baseURL,
+  }) => {
+    const [household] = await (await request.get("/api/households")).json();
+    const created = await request.post("/api/milestones", {
+      data: {
+        household_id: household.id,
+        label: "Target size check",
+        on_date: "2030-01-01",
+        params: { type: "lump_sum_in", amount: "1000" },
+      },
+    });
+    expect(created.ok()).toBe(true);
+    const page = await browser.newPage({ baseURL, viewport: { width, height: 900 } });
+    try {
+      await page.goto("/#plan");
+      const marker = page.getByRole("button", { name: "Milestone: Target size check" });
+      await expect(marker).toBeVisible();
+      // Every point 11px from the dot's centre must still land on the marker.
+      const missed = await marker.evaluate((g) => {
+        const dot = g.querySelector("circle.fill-ink-navy")?.getBoundingClientRect();
+        if (!dot) return ["no dot"];
+        const cx = dot.left + dot.width / 2;
+        const cy = dot.top + dot.height / 2;
+        return [
+          [-11, 0],
+          [11, 0],
+          [0, 11],
+          [-11, 11],
+          [11, 11],
+        ]
+          .filter(
+            ([dx, dy]) =>
+              document.elementFromPoint(cx + dx, cy + dy)?.closest("[role=button]") !== g,
+          )
+          .map(([dx, dy]) => `${dx},${dy}`);
+      });
+      expect(missed).toEqual([]);
+      const summary = page.getByText("What these terms mean", { exact: true });
+      const box = await summary.boundingBox();
+      expect(box?.height).toBeGreaterThanOrEqual(24);
+      expect(box?.width).toBeGreaterThanOrEqual(24);
+    } finally {
+      await request.delete(`/api/milestones/${(await created.json()).id}`);
+      await page.close();
+    }
+  });
+}

@@ -394,6 +394,9 @@ export function TimelineChart({
               onKeyDown={activate(m.id)}
               style={{ cursor: "pointer" }}
             >
+              {/* Hit area only, centred on the dot: 36 units stay at least 24 CSS px square
+                  (WCAG 2.5.8) down to the two-thirds scale the wide box reaches at sm. */}
+              <rect x={mx - 18} y={PAD.top - 4} width={36} height={36} fill="transparent" />
               <line
                 x1={mx}
                 x2={mx}
