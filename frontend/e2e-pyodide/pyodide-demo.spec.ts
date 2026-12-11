@@ -34,7 +34,7 @@ test("browser build boots the demo and serves the seeded household in wasm", asy
   await page.evaluate(() => {
     window.location.hash = "#today";
   });
-  await expect(page.getByText("Cash buffer").first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("Spaarrekening").first()).toBeVisible({ timeout: 20_000 });
   // Today shows one muted line in place of the price-refresh stat it cannot use.
   await expect(page.getByText(/Live prices need the self-hosted version/)).toBeVisible();
   await expect(page.getByRole("button", { name: /refresh/i })).toHaveCount(0);

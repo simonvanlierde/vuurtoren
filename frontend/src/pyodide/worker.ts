@@ -1,5 +1,6 @@
-// Boots Pyodide, installs the browser-safe deps + the vuurtoren wheel, runs boot.py,
-// then answers dispatch RPCs. Progress messages let the gate show meaningful states.
+// Boots Pyodide, installs the browser-safe deps + the vuurtoren wheel, runs boot.py (which
+// seeds the demo household the wheel carries), then answers dispatch RPCs.
+// Progress messages let the gate show meaningful states.
 import { loadPyodide, type PyodideInterface } from "pyodide";
 import bootPy from "./boot.py?raw";
 
@@ -26,10 +27,6 @@ async function init(base: string) {
   });
 
   progress("wheel");
-  py.FS.mkdirTree("/assets");
-  const toml = await (await fetch(`${base}pyodide/${manifest.household}`)).arrayBuffer();
-  py.FS.writeFile("/assets/household.example.toml", new Uint8Array(toml));
-
   progress("seed");
   await py.runPythonAsync(bootPy);
   dispatch = py.globals.get("dispatch");

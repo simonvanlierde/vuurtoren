@@ -60,15 +60,17 @@ shared links are a privacy concern, not a growth feature.
   built for more countries. A US citizenship overlay adds US tax for a US person on top.
 - Locales `nl` and `en`. The chrome is translated. Dutch tax terms stay Dutch in both,
   because they are names: "Box 3", "hypotheekrenteaftrek", "lijfrente", "tegenbewijs".
-- Runs offline: fonts are self-hosted, with no CDN and no third-party calls at runtime.
-  The browser build has one exception: Python's compiled packages from cdn.jsdelivr.net.
+- Runs offline: fonts are self-hosted, with no CDN. The only third-party calls are the
+  ones a user asks for: Refresh prices (Yahoo Finance, ECB) and the FBAR exchange rates
+  (US Treasury). The browser build also fetches Python's compiled packages from
+  cdn.jsdelivr.net.
 - Charts must stay readable at 320px. Wide content scrolls in its own container, and the
   page body never scrolls horizontally.
 - Some modelling simplifications are deliberate and documented. The product's rule is to
   state a limit in the UI rather than hide it, and to fail loudly rather than approximate
   quietly (a gift tax that isn't modelled raises an error instead of guessing).
-- Undecided: hosting for the public build, and whether the tool ever becomes multi-user
-  (the schema carries a household id as a down payment, nothing more).
+- Undecided: whether the tool ever becomes multi-user (the schema carries a household id
+  as a down payment, nothing more).
 
 ## Brand Commitments
 
@@ -84,10 +86,11 @@ does not model.
 - Real, dated tax provenance: every figure in `src/vuurtoren/tax/<cc>/parameters.yaml`
   carries `source`, `status` and `verified_on`, and the tax panel shows them. This is the
   strongest proof the product has, and it is genuine.
-- A golden baseline projection that locks the engine's numbers, and a Pyodide probe that
-  proves the browser build matches it to the eurocent.
-- A fictional example household for the tests and the demo. Real household data never
-  appears in tracked files or screenshots.
+- A golden baseline projection that locks the engine's numbers. The browser build seeds
+  its own demo household; a test projects it natively and pins its FI month, and the
+  browser e2e suite checks that the demo shows that same month.
+- Fictional households: one for the tests and the self-hosted example, one for the
+  browser demo. Real household data never appears in tracked files or screenshots.
 - No customers, testimonials, press, pricing, benchmarks or usage numbers exist. Future
   work must not invent any.
 

@@ -20,7 +20,7 @@ from vuurtoren.api import compute
 from vuurtoren.api.deps import _engine
 from vuurtoren.api.schemas import AssumptionsIn
 from vuurtoren.db import alembic_config, make_engine
-from vuurtoren.seed import EXAMPLE_HOUSEHOLD_PATHS, load_household_spec, seed_household
+from vuurtoren.seed import EXAMPLE_HOUSEHOLD_PATH, load_household_spec, seed_household
 from vuurtoren.solve import FireBy, Knob, SolveResult
 
 if TYPE_CHECKING:
@@ -39,7 +39,7 @@ def seeded_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]
     monkeypatch.setenv("VUURTOREN_DB", str(tmp_path / "mcp.db"))
     _engine.cache_clear()
     with sessionmaker(bind=_engine())() as session:
-        seed_household(session, load_household_spec(EXAMPLE_HOUSEHOLD_PATHS[0]))
+        seed_household(session, load_household_spec(EXAMPLE_HOUSEHOLD_PATH))
         session.commit()
     yield
     _engine.cache_clear()

@@ -22,7 +22,7 @@ from vuurtoren import prices
 from vuurtoren.api import _engine, app, get_session
 from vuurtoren.db import create_all, make_engine
 from vuurtoren.returns_data import START_YEARS
-from vuurtoren.seed import EXAMPLE_HOUSEHOLD_PATHS, load_household_spec
+from vuurtoren.seed import EXAMPLE_HOUSEHOLD_PATH, load_household_spec
 from vuurtoren.tables import ScenarioRow
 
 if TYPE_CHECKING:
@@ -1988,7 +1988,7 @@ def test_meta_marks_a_household_as_example_data_only_while_it_still_is(
     stranger's figures with nothing saying so. Matching on names means it also switches
     off the moment they put their own in — which is when it should.
     """
-    spec = load_household_spec(EXAMPLE_HOUSEHOLD_PATHS[0])
+    spec = load_household_spec(EXAMPLE_HOUSEHOLD_PATH)
     hh_id = client.post("/api/households", json={"name": spec.household.name}).json()["id"]
     # One person short of the example: the marker must not fire on a partial match.
     for person in spec.people[:-1]:

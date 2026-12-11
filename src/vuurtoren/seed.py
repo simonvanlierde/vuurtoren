@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, model_validator
 from sqlalchemy.orm import sessionmaker
 
 from vuurtoren.db import default_db_path, make_engine, upgrade_to_head
+from vuurtoren.demo import DEMO_YEAR, demo_document
 from vuurtoren.domain import (
     AccountKind,
     CashFlowKind,
@@ -37,14 +38,14 @@ if TYPE_CHECKING:
 DEFAULT_HOUSEHOLD_PATH = Path("data/household.toml")
 
 # Where the committed fictional household can be found at runtime: the repo root for a
-# checkout, /assets for the Pyodide build, which mounts it there. Neither existing is a
-# legitimate answer (an installed wheel ships no example), and `is_example_household`
-# then reports False — under-claiming beats labelling somebody's real data as a demo.
-EXAMPLE_HOUSEHOLD_PATHS = (Path("household.example.toml"), Path("/assets/household.example.toml"))
+# checkout. Its absence is a legitimate answer (an installed wheel ships no example), and
+# `is_example_household` then matches only the packaged demo — under-claiming beats
+# labelling somebody's real data as a demo.
+EXAMPLE_HOUSEHOLD_PATH = Path("household.example.toml")
 
 
 def is_example_household(session: Session) -> bool:
-    """Whether the stored household is still the committed fictional one.
+    """Whether the stored household is still the committed fictional one or the demo.
 
     Matched on names rather than recorded at seed time, so it needs no column and no
     migration — and it stops being true the moment a visitor puts their own name in,
@@ -53,14 +54,13 @@ def is_example_household(session: Session) -> bool:
     household = session.query(HouseholdRow).order_by(HouseholdRow.id).first()
     if household is None:
         return False
-    path = next((p for p in EXAMPLE_HOUSEHOLD_PATHS if p.exists()), None)
-    if path is None:
-        return False
-    spec = load_household_spec(path)
-    if household.name != spec.household.name:
-        return False
+    demo = demo_document(date(DEMO_YEAR, 1, 1))  # names only: no shift needed
+    examples = [(demo["household"]["name"], sorted(p["name"] for p in demo["people"]))]
+    if EXAMPLE_HOUSEHOLD_PATH.exists():
+        spec = load_household_spec(EXAMPLE_HOUSEHOLD_PATH)
+        examples.append((spec.household.name, sorted(p.name for p in spec.people)))
     stored = sorted(p.name for p in session.query(PersonRow).all())
-    return stored == sorted(p.name for p in spec.people)
+    return (household.name, stored) in examples
 
 
 class _StrictModel(BaseModel):
