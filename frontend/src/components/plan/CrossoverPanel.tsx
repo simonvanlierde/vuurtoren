@@ -17,7 +17,6 @@ import { SERIES } from "../../lib/chartColors";
 import { crossoverMonth, crossoverRows } from "../../lib/crossover";
 import { useLocale, useT } from "../../lib/i18n";
 import { formatEuros, formatEuroTick } from "../../lib/money";
-import { BELOW_SM, useMediaQuery } from "../../lib/useMediaQuery";
 import { ChartFigure } from "../ChartFigure";
 import { ChartLegend } from "../ChartLegend";
 import { CsvButton } from "./CsvButton";
@@ -26,7 +25,6 @@ import { formatMonth } from "./HeadlineStrip";
 export function CrossoverPanel({ data }: { data: ProjectionResponse }) {
   const t = useT();
   const [locale] = useLocale();
-  const narrow = useMediaQuery(BELOW_SM);
   const rows = crossoverRows(data);
   const crossover = crossoverMonth(rows);
   const sentence =
@@ -74,7 +72,7 @@ export function CrossoverPanel({ data }: { data: ProjectionResponse }) {
             <YAxis
               tick={{ fontSize: 12 }}
               stroke="currentColor"
-              width={narrow ? 56 : 72}
+              width="auto"
               tickFormatter={formatEuroTick}
             />
             <Tooltip

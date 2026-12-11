@@ -135,7 +135,7 @@ describe("Crossover date", () => {
       flow_totals: { expenses: [0, 2500] },
     } as unknown as ProjectionResponse;
     const html = nl(<CrossoverPanel data={data} />);
-    expect(html).toContain("Kruispunt: september 2039");
-    expect(html).not.toContain("Kruispunt: 2039-09-01");
+    expect(html).toContain("Kruispunt: augustus 2039");
+    expect(html).not.toContain("Kruispunt: 2039-08-01");
   });
 });

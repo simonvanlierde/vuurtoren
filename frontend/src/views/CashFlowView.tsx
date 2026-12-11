@@ -1,5 +1,14 @@
 import { useDeferredValue, useMemo, useState } from "react";
-import { Bar, BarChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import {
+  Bar,
+  BarChart,
+  Cell,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { Button } from "@/components/ui/button";
 import { ChartFigure } from "../components/ChartFigure";
 import { ChartLegend } from "../components/ChartLegend";
@@ -17,10 +26,21 @@ import {
 } from "../lib/api";
 import { SERIES as PALETTE } from "../lib/chartColors";
 import { todayLocal } from "../lib/dates";
-import { aggregateFlowsByYear, type YearlyFlowTotals } from "../lib/flowTotals";
+import {
+  aggregateFlowsByYear,
+  isPartialYear,
+  type YearlyFlowTotals,
+  yearLabel,
+} from "../lib/flowTotals";
 import { useT } from "../lib/i18n";
 import { formatCents, formatEuroTick, formatMoney } from "../lib/money";
 import { BELOW_SM, useMediaQuery } from "../lib/useMediaQuery";
+
+/** A partial year's bars, lighter than a whole year's. 0.75 is the lowest step that keeps
+ * every flow series at 3:1 on its background (WCAG 1.4.11), measured as the blend over
+ * paper: green 3.14, brick 3.32, blue 3.17, violet 3.55; over night sea 4.41 to 5.46.
+ * At 0.45 the light theme fell to 1.90. */
+const PARTIAL_OPACITY = 0.75;
 
 /** Roughly how many bars a 320px plot can draw at a legible width. */
 const NARROW_BAR_TARGET = 12;
@@ -101,12 +121,14 @@ export function CashFlowView() {
     : [];
   const chartData = yearly.map((y) => ({
     year: y.year,
+    months: y.months,
     incomeCents: y.incomeCents,
     expensesCents: -y.expensesCents,
     contributionsCents: -y.contributionsCents,
     housingCents: -y.housingCents,
   }));
   const shownSeries = visibleFlowSeries(chartData);
+  const partialYears = yearly.filter(isPartialYear).map((y) => y.year);
   // A 60-year horizon in a 320px plot left each bar under a pixel wide and Recharts drew
   // nothing at all — an empty chart with intact axes, which reads as "no data" rather than
   // "too narrow". Thin to roughly a dozen categories so the bars have real width; the
@@ -168,8 +190,7 @@ export function CashFlowView() {
             </h2>
             {/* One equation, two arrangements. Wrapping the horizontal form at 320px
                 scattered the operators away from their terms and the arithmetic stopped
-                reading; below sm it becomes a receipt column with the operator leading
-                each line. */}
+                reading; below sm it becomes a plain list of terms. */}
             <div className="mt-2 flex flex-col sm:flex-row sm:flex-wrap sm:items-end sm:gap-x-3 sm:gap-y-2">
               <EquationTerm label={t("flows.income")} cents={summary.incomeCents} />
               <EquationOperator symbol="−" />
@@ -325,6 +346,9 @@ export function CashFlowView() {
             summary={[
               `${t("chart.start")} ${chartData[0]?.year ?? ""}`,
               `${t("chart.end")} ${chartData.at(-1)?.year ?? ""}`,
+              ...(partialYears.length > 0
+                ? [`${t("flows.partialYears")}: ${partialYears.join(", ")}`]
+                : []),
               ...shownSeries.map(
                 (s) =>
                   `${seriesLabels.get(s.key) ?? s.key} ${formatCents(
@@ -347,18 +371,30 @@ export function CashFlowView() {
                 <YAxis
                   tick={{ fontSize: 12 }}
                   stroke="currentColor"
-                  width={narrow ? 56 : 88}
+                  width="auto"
                   tickFormatter={(value: number) => formatEuroTick(value / 100)}
                 />
                 <Tooltip
+                  labelFormatter={(year) =>
+                    yearLabel(
+                      chartData.find((d) => d.year === year) ?? { year: Number(year), months: 12 },
+                      t("flows.partialYear"),
+                    )
+                  }
                   formatter={(value, name) => [
                     formatCents(Math.abs(value as number)),
                     seriesLabels.get(name as string) ?? name,
                   ]}
                 />
                 <ReferenceLine y={0} stroke="currentColor" />
+                {/* A partial year (the start and end of the horizon) draws lighter: its
+                    smaller total is fewer months, not less money per month. */}
                 {shownSeries.map((s) => (
-                  <Bar key={s.key} dataKey={s.key} stackId="flow" fill={s.color} name={s.key} />
+                  <Bar key={s.key} dataKey={s.key} stackId="flow" fill={s.color} name={s.key}>
+                    {narrowChartData.map((d) => (
+                      <Cell key={d.year} fillOpacity={isPartialYear(d) ? PARTIAL_OPACITY : 1} />
+                    ))}
+                  </Bar>
                 ))}
               </BarChart>
             </ResponsiveContainer>
@@ -422,13 +458,13 @@ function EquationTerm({
   );
 }
 
-/** The operator between two equation terms: a leading glyph on the stacked mobile
- * arrangement, a separator between columns from `sm` up. */
+/** The separator between two equation columns from `sm` up. Below sm the terms stack
+ * as a list and an operator alone on its own line reads as stray punctuation. */
 function EquationOperator({ symbol }: { symbol: string }) {
   return (
     <div
       aria-hidden="true"
-      className="text-lg leading-none text-ink-navy/70 sm:pb-1 dark:text-paper/60"
+      className="hidden text-lg leading-none text-ink-navy/70 sm:block sm:pb-1 dark:text-paper/60"
     >
       {symbol}
     </div>

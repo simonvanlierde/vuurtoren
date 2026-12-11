@@ -3,13 +3,11 @@ import { SERIES } from "../lib/chartColors";
 import { useT } from "../lib/i18n";
 import { formatCents, formatEuroTick } from "../lib/money";
 import type { NetWorthPoint } from "../lib/netWorthSeries";
-import { BELOW_SM, useMediaQuery } from "../lib/useMediaQuery";
 import { ChartFigure } from "./ChartFigure";
 
 /** Recharts for standard charts — the timeline's hand-drawn beam is a later view. */
 export function NetWorthChart({ series }: { series: readonly NetWorthPoint[] }) {
   const t = useT();
-  const narrow = useMediaQuery(BELOW_SM);
   const data = series.map((point) => ({ date: point.date, euros: point.totalCents / 100 }));
   const cents = series.map((point) => point.totalCents);
   const summary = [
@@ -27,7 +25,7 @@ export function NetWorthChart({ series }: { series: readonly NetWorthPoint[] }) 
           <YAxis
             tick={{ fontSize: 12 }}
             stroke="currentColor"
-            width={narrow ? 56 : 88}
+            width="auto"
             tickFormatter={formatEuroTick}
           />
           <Tooltip

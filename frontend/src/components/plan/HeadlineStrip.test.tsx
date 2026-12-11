@@ -31,9 +31,9 @@ describe("HeadlineStrip", () => {
 
   const projection = (fire: Partial<ProjectionResponse["fire"]>) =>
     ({
-      months: ["2026-01-01", "2031-03-01", "2045-05-01"],
+      months: ["2045-03-01", "2045-04-01", "2045-05-01"],
       investment_income: [[0, 1000, 3000]],
-      flow_totals: { expenses: [2500, 2500, 2500] },
+      flow_totals: { expenses: [0, 2500, 2500] },
       fire: {
         fire_number: 750_000,
         fi_dates: ["2043-12-01"],
@@ -57,7 +57,7 @@ describe("HeadlineStrip", () => {
     expect(html.indexOf("Coast-FIRE")).toBeGreaterThan(fi);
     expect(html).toContain("March 2031");
     expect(html.indexOf("Crossover")).toBeGreaterThan(fi);
-    expect(html).toContain("May 2045");
+    expect(html).toContain("April 2045");
   });
 
   it("calls FI with no spending undefined, not missed", () => {

@@ -3,19 +3,22 @@
  * the same month. */
 import type { ProjectionResponse } from "./api";
 
-/** Whole euros per month, run 0 of the deterministic projection. */
+/** Whole euros per month, run 0 of the deterministic projection. Index 0 of the series is
+ * the opening position and is dropped; index i records the month that starts at
+ * `months[i - 1]` (its label `months[i]` is the start of the month after), so each row is
+ * named for the month its flows happened in. */
 export function crossoverRows(data: ProjectionResponse) {
   const passive = data.investment_income[0] ?? [];
   const expenses = data.flow_totals.expenses;
-  return data.months.map((month, i) => ({
+  return data.months.slice(0, -1).map((month, i) => ({
     month,
-    passive: Math.round(passive[i] ?? 0),
-    expense: Math.round(expenses[i] ?? 0),
+    passive: Math.round(passive[i + 1] ?? 0),
+    expense: Math.round(expenses[i + 1] ?? 0),
   }));
 }
 
-/** The first month past the opening one where passive income covers expenses, or null
- * when it never does inside the horizon or there are no expenses to cover. */
+/** The first month where passive income covers expenses, or null when it never does
+ * inside the horizon or there are no expenses to cover. */
 export function crossoverMonth(rows: ReturnType<typeof crossoverRows>): string | null {
-  return rows.find((r, i) => i > 0 && r.expense > 0 && r.passive >= r.expense)?.month ?? null;
+  return rows.find((r) => r.expense > 0 && r.passive >= r.expense)?.month ?? null;
 }
