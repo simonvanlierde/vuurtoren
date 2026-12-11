@@ -61,10 +61,12 @@ def check_balance_sign(name: str, kind: AccountKind, manual_value: Decimal | Non
         raise ValueError(msg)
 
 
-# NOTE: mirrors `NLTaxRegime.withdrawal_tax`, the one payout charge that reads the
-# owner's income and state-pension date. The domain has no regime to ask; a test keeps
-# this set inside that regime's `withdrawal_taxed_treatments`.
-OWNER_TAXED_TREATMENTS = frozenset({"nl.box1_pension"})
+# NOTE: mirrors the payout charges in `NLTaxRegime.withdrawal_tax` and
+# `ATTaxRegime.withdrawal_tax`, which read the owner's income. The domain has no regime to
+# ask; a test keeps this set inside the regimes' `withdrawal_taxed_treatments`.
+OWNER_TAXED_TREATMENTS = frozenset(
+    {"nl.box1_pension", "at.pension", "at.pension_own", "at.annuity"}
+)
 
 
 def pension_label(name: str, kind: AccountKind, treatment: str) -> str:

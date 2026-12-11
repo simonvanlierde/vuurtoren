@@ -388,6 +388,16 @@ class TaxRegime[ConfigT: TaxConfigBase](Protocol):
         """
         ...
 
+    def capital_first_treatments(self) -> frozenset[str]:
+        """The treatments whose sale pays back the whole cost basis before any gain.
+
+        Every other sale realizes its gain by the moving average, a pro-rata share of
+        each euro. An annuity taxed only once its payouts exceed the capital paid in
+        (Austria's § 29 Z 1 EStG) needs the basis consumed first instead, so the engine
+        realizes nothing until the basis is gone.
+        """
+        ...
+
     def valid_treatments(self) -> frozenset[str]:
         """The tax_treatment keys this regime understands. Used to validate Account rows."""
         ...

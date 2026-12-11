@@ -588,13 +588,16 @@ def _apply_basis_move(
     balances: dict[int, np.ndarray],
     account_id: int,
     delta: np.ndarray,
+    *,
+    capital_first: bool = False,
 ) -> np.ndarray:
     """Fold one sweep move into an account's cost basis; return the gain it realized.
 
     `delta` is signed as the sweep applied it, and `balances` already includes it, so the
     pre-move balance is `balance - delta`. A buy adds its full amount to the basis and
     realizes nothing. A sale of `w` from a position worth `v` consumes `basis * w / v` —
-    the moving-average method — and realizes `w` minus that.
+    the moving-average method — and realizes `w` minus that. With `capital_first` it
+    consumes `min(basis, w)` instead (`TaxRegime.capital_first_treatments`).
 
     Returns an `(n_runs,)` array, zero in runs that bought or did nothing. A position at
     or below zero has no basis left to apportion, so its sale is treated as pure gain
@@ -611,7 +614,9 @@ def _apply_basis_move(
     sellable = before > 0.0
     fraction = np.where(sellable, sold / np.where(sellable, before, 1.0), 0.0)
     # Selling the whole position must consume the whole basis, never more.
-    consumed = np.minimum(basis[account_id] * fraction, basis[account_id])
+    consumed = np.minimum(
+        sold if capital_first else basis[account_id] * fraction, basis[account_id]
+    )
     consumed = np.where(sold > 0.0, consumed, 0.0)
 
     basis[account_id] = basis[account_id] + bought - consumed
@@ -1456,7 +1461,8 @@ def _check_moves(run: _Run, milestone_fires: list[tuple[date, Milestone]]) -> No
     """Fail up front on a residence change that leaves an account the new regime cannot tax.
 
     Walks the moves in firing order, applying each one's `retag`, so a return trip is
-    checked against the treatments its first leg set.
+    checked against the treatments its first leg set. A retag onto a pension treatment
+    needs an owner, as a save does (`needs_owner`): its payout is taxed on their income.
     """
     treatments = {a.id: a.tax_treatment for a in run.plan.accounts if a.id is not None}
     for _fire, milestone in sorted(milestone_fires, key=lambda f: f[0]):
@@ -1468,6 +1474,19 @@ def _check_moves(run: _Run, milestone_fires: list[tuple[date, Milestone]]) -> No
             msg = f"milestone {milestone.label!r} retags unknown account(s) {unknown}"
             raise ValueError(msg)
         treatments |= params.retag
+        ownerless = [
+            pension_label(a.name, a.kind, treatments[a.id])
+            for a in run.plan.accounts
+            if a.id in params.retag
+            and a.owner_person_id is None
+            and needs_owner(a.kind, treatments[a.id])
+        ]
+        if ownerless:
+            msg = (
+                f"milestone {milestone.label!r} retags {', '.join(ownerless)}, which has "
+                "no owner: a pension is taxed on its owner's income, so pick an owner in Accounts"
+            )
+            raise ValueError(msg)
         valid = regime_for(params.country).valid_treatments()
         stale = [
             f"{run.accounts_by_id[i].name} ({t})" for i, t in treatments.items() if t not in valid
@@ -2084,7 +2103,14 @@ def _book_moves(run: _Run, when: date, moved: dict[int, np.ndarray]) -> None:
             continue
         if run.accounts_by_id[account_id].tax_treatment in regime.actual_return_treatments():
             run.tax_year.add_inflow(delta)
-        realized_gains[account_id] = _apply_basis_move(run.basis, run.balances, account_id, delta)
+        realized_gains[account_id] = _apply_basis_move(
+            run.basis,
+            run.balances,
+            account_id,
+            delta,
+            capital_first=run.accounts_by_id[account_id].tax_treatment
+            in regime.capital_first_treatments(),
+        )
         run.tax_year.record_sale(account_id, realized_gains[account_id])
     if regime.withdrawal_taxed_treatments():
         _charge_withdrawal_tax(run, when, moved, realized_gains)

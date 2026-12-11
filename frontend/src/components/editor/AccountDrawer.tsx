@@ -42,6 +42,8 @@ const TREATMENT_LABELS: Record<string, [string, MsgKey]> = {
   "at.debt": ["AT", "treatment.debt"],
   "at.home": ["AT", "treatment.home"],
   "at.pension": ["AT", "treatment.pension"],
+  "at.pension_own": ["AT", "treatment.pensionOwn"],
+  "at.annuity": ["AT", "treatment.annuity"],
   "at.none": ["AT", "treatment.none"],
 };
 

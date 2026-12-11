@@ -4,8 +4,8 @@ Same shape as `tax/nl/config.py`: the machinery is country-neutral and lives in
 `tax/config.py`, the schema is declared here, and the values live in `parameters.yaml`.
 
 The field set is what `ATTaxRegime` consumes, plus the seven-band Einkommensteuer ladder
-that `tax/at/income.py` reads. That helper is on the same footing as the Dutch
-`gross_to_net`: no `TaxRegime` method taxes wage income.
+and the Sonderzahlung figures that `tax/at/income.py` reads. The regime taxes a pension
+payout with them; its wage functions are on the same footing as the Dutch `gross_to_net`.
 
 Figures verified 2026-07-28 against the sources recorded in `parameters.yaml`.
 """
@@ -77,6 +77,13 @@ class ATTaxConfig(TaxConfigBase):
         description=(
             "Share of annual pay treated as sonstige Bezuege — 2 of 14 monthly "
             "payments where a 13th and 14th salary are paid."
+        )
+    )
+    pension_own_contribution_taxable_share: Rate = Field(
+        description=(
+            "Share of a Pensionskasse pension bought with the employee's own contributions "
+            "that is taxed (§ 25 Abs 1 Z 2 lit a EStG). Tax-free from 2028 for "
+            "contributions paid from 2021."
         )
     )
 

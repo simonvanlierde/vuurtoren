@@ -314,6 +314,40 @@ up would be a bug either way.
 
 ## Austria and the country seam
 
+### 2026-12-11 — Austrian pension payouts: three treatments, and an annuity pays back its capital first
+
+An Austrian pension payout is Einkommensteuer at the § 33 tariff, stacked on the owner's
+grossed-up take-home income like the Dutch payout above. There are three treatments
+because the statute taxes three things differently:
+
+- `at.pension`, a Pensionskasse pension (§ 25 Abs 1 Z 2 EStG), is taxed in full. It is
+  paid 14 times a year, so 2/14 falls under the Jahressechstel (§ 67 Abs 1).
+- `at.pension_own` is the part bought with the employee's own taxed contributions. It was
+  25% taxable; BGBl. I Nr. 88/2026 makes it tax-free for payouts from 2028 on
+  contributions paid from 2021 (§ 124b Z 501). The share is a dated YAML figure.
+- `at.annuity`, a private annuity (§ 29 Z 1), is taxable only once the payouts exceed
+  the capital paid in, the premiums (VwGH 2004/15/0155). The moving-average basis would
+  tax a share of every payout from the first one, so the seam gained
+  `capital_first_treatments()`: a sale of such an account consumes the basis before it
+  realizes any gain.
+
+The annuity's capital is the account's cost basis. VwGH 21.04.2005, 2004/15/0155
+(https://www.ris.bka.gv.at/Dokumente/Vwgh/JWR_2004150155_20050421X02/JWR_2004150155_20050421X02.html)
+and BFG RV/3100010/2017
+(https://rdb.manz.at/__api/documents/rdb.tso.ENfindok117513TE/formats/117513.1.pdf) take
+the premiums paid; EStR 2000 Rz 7018 takes the one-off value at the start of payout,
+usually the end value of the savings phase. The model takes whichever the user enters, and
+lists the premium reading as overstating where the Finanzamt follows the guidelines.
+
+A US person's overlay sees an `at.annuity` sale's realized gain like any other sale's:
+nothing until the premiums are back, then every payout as a long-term capital gain at the
+preferential rates. US law taxes an annuity payment under § 72, by an exclusion ratio and
+as ordinary income from the first payment, so the overlay understates US tax on it.
+
+Rejected: one treatment with the own-contribution share derived from `cost_basis`. An
+account with no stated basis opens at its own value, which would read every unstated
+employer pension as wholly own-funded and tax a quarter of it.
+
 ### 2026-10-21 — The WWR loss pool is a residence carry
 
 Kamerstuk 36748 as passed (12 February 2026) carries a Box 3 loss forward: the part of a

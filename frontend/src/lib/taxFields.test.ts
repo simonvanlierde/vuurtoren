@@ -62,19 +62,23 @@ describe("groupTaxFields", () => {
     expect(groups.at(-1)?.id).toBe("other");
   });
 
-  it("shows the Box 1 figures a payout reads and hides the AT wage tax no projection reads", () => {
+  it("shows the figures a payout reads and hides the AT wage tax no projection reads", () => {
     const groups = groupEn({
       box3_rate: field(),
       box1_rate_1: field(),
       labour_credit_max: field(),
       income_rate_7: field(),
       sonderzahlung_rate: field(),
+      employee_credit: field(),
+      social_insurance_ceiling: field(),
       kest_rate: field(),
     });
     expect(groups.flatMap((g) => g.rows.map((r) => r.name))).toEqual([
       "box3_rate",
       "box1_rate_1",
       "labour_credit_max",
+      "income_rate_7",
+      "sonderzahlung_rate",
       "kest_rate",
     ]);
   });

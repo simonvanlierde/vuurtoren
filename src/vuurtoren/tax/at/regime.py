@@ -20,15 +20,38 @@ fund, Austria's higher purchase costs, and the Regelpensionsalter.
 3. Depot transfers where the acquisition cost is not transmitted, and the grandfathering
    cutoffs for pre-2011 holdings. Dead weight for a forward-looking projection.
 4. Einkommensteuer on wages. Income is entered as take-home pay, so the regime charges
-   no wage tax and has nothing to bend. `income.py` holds the tariff for the pension
-   tax below; it is not wired into the projection.
+   no wage tax and has nothing to bend. Pension payouts are taxed: see 6.
 5. A move to Austria keeps each account's running cost basis from before the move. A
    step-up to market value on arrival, where Austrian law grants one, is not modelled,
    so KESt on gains that built up before the move **overstates** the tax.
-6. Pension payouts. An Austrian resident's pension is Einkommensteuer income: in full,
-   or a quarter of the part bought with taxed contributions (§ 25 Abs 1 Z 2 EStG), or
-   once the payments exceed the capital paid in (§ 29 Z 1 EStG). Selling an `at.pension`
-   account here is charged nothing, which **understates** the tax.
+6. Pension payouts are Einkommensteuer at the § 33 tariff, stacked on the owner's other
+   income (`withdrawal_tax`). A Pensionskasse pension (§ 25 Abs 1 Z 2 EStG) is taxed in
+   full, and is paid 14 times a year, so 2/14 of it falls under the Jahressechstel (§ 67
+   Abs 1). The part bought with the employee's own taxed contributions is taxed at 25%
+   until 2027 and is tax-free from 2028 (§ 25 as amended by BGBl. I Nr. 88/2026, § 124b
+   Z 501). A private annuity (§ 29 Z 1) is taxed only once the payouts exceed the capital
+   paid in, which is the premiums (VwGH 21.04.2005, 2004/15/0155). What is left out:
+
+   - The tariff alone: no Pensionistenabsetzbetrag (§ 33 Abs 6) or other credits, which
+     **overstates** a small pension's tax. The owner's take-home income is grossed up
+     through the tariff alone, without social insurance, credits or a wage's own
+     Sechstel, which bends it **either** way.
+   - From 2028 the own-contribution share is zero, but contributions paid before 2021 stay
+     25% taxable (**understates**); until then a contribution that drew the § 108a premium
+     is tax-free (**overstates**).
+   - Payouts from two pension treatments in one year are each stacked on the owner's other
+     income, not on each other, and `PENSION` and `PENSION_OWN` each get their own 620
+     Freibetrag and 2,615 Freigrenze. Both **understate**.
+   - Every Pensionskasse is taken to pay 14 times; one paying 12 times has no Sechstel. And
+     the Sechstel's 6% stops after 25,000 a year (§ 67 Abs 1 Z 3). Both **understate**.
+   - The Veranlagungsfreibetrag (§ 39 Abs 5; up to 730, gone at 1,460 of other income) is
+     not taken off a small annuity gain: **overstates**, by at most 730 of income.
+   - The annuity's capital is its cost basis, read as the premiums (VwGH 2004/15/0155,
+     BFG RV/3100010/2017). EStR 2000 Rz 7018 takes the value at the start of payout,
+     usually higher; under that reading the premiums **overstate** the tax. An annuity
+     with no stored basis takes today's balance as its capital, which **understates** it.
+   - A Dutch lijfrente after a move is filed under one of these treatments by hand. How
+     Austrian law and the Netherlands-Austria treaty classify it is not modelled: **either**.
 7. Bank interest is floored at zero per owner and treatment, not per account, so a
    deposit with negative growth offsets another's interest. § 27 Abs 8 EStG excludes
    bank interest from loss offsetting, so this **understates** the tax.
@@ -46,6 +69,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from vuurtoren.tax.at.income import pension_tax_array
 from vuurtoren.tax.at.pension import pension_date
 from vuurtoren.tax.regime import Limitation
 
@@ -71,15 +95,113 @@ _LIMITATIONS = (
         ),
     ),
     Limitation(
-        direction="understates",
+        direction="either",
         nl=(
-            "Pensioenuitkeringen uit een at.pension-rekening worden niet belast. In "
-            "Oostenrijk valt een pensioen onder de Einkommensteuer, dus de belasting "
-            "valt hier te laag uit."
+            "Pensioenuitkeringen worden belast met alleen het tarief van § 33 EStG: zonder "
+            "Pensionistenabsetzbetrag of andere Absetzbetraege (te hoog voor een klein "
+            "pensioen). Je overige netto-inkomen wordt alleen via dat tarief naar bruto "
+            "teruggerekend, zonder sociale premies, Absetzbetraege of het Sechstel van een "
+            "loon, dus het kan beide kanten op."
         ),
         en=(
-            "Pension payouts from an at.pension account are not taxed. In Austria a "
-            "pension is Einkommensteuer income, so tax reads too low here."
+            "Pension payouts are taxed with the § 33 EStG tariff alone: no "
+            "Pensionistenabsetzbetrag or other Absetzbetraege (too high for a small "
+            "pension). Your other take-home income is grossed up through that tariff alone, "
+            "without social insurance, Absetzbetraege or a wage's own Sechstel, so it can "
+            "go either way."
+        ),
+    ),
+    Limitation(
+        direction="either",
+        nl=(
+            "Het deel van een Pensionskasse-pensioen uit eigen bijdragen is tot en met 2027 "
+            "voor 25% belast en vanaf 2028 vrij. Bijdragen van voor 2021 blijven ook daarna "
+            "voor 25% belast (te laag), en een bijdrage met § 108a-premie was al vrij (te hoog)."
+        ),
+        en=(
+            "The part of a Pensionskasse pension from your own contributions is 25% taxed "
+            "through 2027 and free from 2028. Contributions from before 2021 stay 25% taxed "
+            "after that (too low), and one that drew the § 108a premium was already free "
+            "(too high)."
+        ),
+    ),
+    Limitation(
+        direction="understates",
+        nl=(
+            "Uitkeringen uit twee soorten pensioen in hetzelfde jaar worden elk op je "
+            "overige inkomen gestapeld, niet op elkaar, en at.pension en at.pension_own "
+            "krijgen elk een eigen Freibetrag van 620 en Freigrenze van 2.615. De "
+            "belasting valt dus te laag uit."
+        ),
+        en=(
+            "Payouts from two kinds of pension in one year are each stacked on your other "
+            "income, not on each other, and at.pension and at.pension_own each get their "
+            "own 620 Freibetrag and 2,615 Freigrenze. So tax reads too low."
+        ),
+    ),
+    Limitation(
+        direction="overstates",
+        nl=(
+            "De Veranlagungsfreibetrag (§ 39 Abs 5 EStG, tot 730 en weg bij 1.460 aan "
+            "overige inkomsten) gaat niet af van een kleine winst op een particuliere rente. "
+            "Te hoog, met hooguit 730 aan inkomen."
+        ),
+        en=(
+            "The Veranlagungsfreibetrag (§ 39 Abs 5 EStG, up to 730 and gone at 1,460 of "
+            "other income) is not taken off a small annuity gain. Too high, by at most 730 "
+            "of income."
+        ),
+    ),
+    Limitation(
+        direction="overstates",
+        nl=(
+            "Een particuliere rente is belast zodra de uitkeringen de kostprijs van de "
+            "rekening passeren, hier de betaalde premies (VwGH 2004/15/0155). EStR 2000 "
+            "Rz 7018 rekent met de waarde bij de start van de uitkering, meestal hoger; "
+            "volgt het Finanzamt dat, dan valt de belasting hier te hoog uit."
+        ),
+        en=(
+            "An annuity is taxed once its payouts pass the account's cost basis, read as "
+            "the premiums paid (VwGH 2004/15/0155). EStR 2000 Rz 7018 uses the value at "
+            "the start of payout, usually higher; where the Finanzamt follows it, tax "
+            "reads too high here."
+        ),
+    ),
+    Limitation(
+        direction="understates",
+        nl=(
+            "Een particuliere rente zonder opgeslagen kostprijs neemt het huidige saldo als "
+            "betaalde premies, dus de belasting valt te laag uit."
+        ),
+        en=(
+            "An annuity with no stored cost basis takes today's balance as the premiums "
+            "paid, so tax reads too low."
+        ),
+    ),
+    Limitation(
+        direction="either",
+        nl=(
+            "Een Nederlandse lijfrente kies je na een verhuizing zelf als at.annuity of "
+            "at.pension. Hoe het Oostenrijkse recht en het belastingverdrag tussen Nederland "
+            "en Oostenrijk haar indelen, zit niet in het model."
+        ),
+        en=(
+            "After a move you file a Dutch lijfrente as at.annuity or at.pension yourself. "
+            "How Austrian law and the Netherlands-Austria tax treaty classify it is not "
+            "modelled."
+        ),
+    ),
+    Limitation(
+        direction="understates",
+        nl=(
+            "Elke Pensionskasse betaalt hier 14 keer per jaar, dus 2/14 valt onder het "
+            "Jahressechstel van 6%. Een pensioen in 12 termijnen heeft dat niet, en boven "
+            "25.000 per jaar is het Sechstel-tarief hoger dan 6%."
+        ),
+        en=(
+            "Every Pensionskasse pays 14 times a year here, so 2/14 falls under the 6% "
+            "Jahressechstel. A pension paid in 12 instalments has none, and above 25,000 a "
+            "year the Sechstel rate rises past 6%."
         ),
     ),
     Limitation(
@@ -174,18 +296,34 @@ a different calculation, not a different rate.
 DEBT = "at.debt"
 HOME = "at.home"
 PENSION = "at.pension"
+"""A Pensionskasse or betriebliche Kollektivversicherung pension (§ 25 Abs 1 Z 2 EStG), or
+the part of one that the employer paid for: taxed in full."""
+PENSION_OWN = "at.pension_own"
+"""The part of a Pensionskasse pension bought with the employee's own contributions from
+taxed income. A Pensionskasse statement splits the balance this way; enter each part as
+its own account."""
+ANNUITY = "at.annuity"
+"""A private annuity, such as a Rentenversicherung (§ 29 Z 1 EStG): taxed only once the
+payouts exceed the capital paid in, which is the account's cost basis (module docstring,
+6, on which figure that is)."""
 NONE = "at.none"
 
-_TREATMENTS = frozenset({BANK, INVESTMENT, NONREPORTING, DEBT, HOME, PENSION, NONE})
+_TREATMENTS = frozenset(
+    {BANK, INVESTMENT, NONREPORTING, DEBT, HOME, PENSION, PENSION_OWN, ANNUITY, NONE}
+)
+_PENSIONS = frozenset({PENSION, PENSION_OWN, ANNUITY})
 # Securities treatments, as opposed to deposits — the 27.5% bucket.
 _SECURITIES = frozenset({INVESTMENT, NONREPORTING})
-# KESt falls due when an investment is sold. Bank interest is taxed too (at 25%), but
-# annually on the deposit's value growth, never on a withdrawal, which is principal.
-_WITHDRAWAL_TAXED = frozenset({INVESTMENT, NONREPORTING})
+# KESt falls due when an investment is sold, and Einkommensteuer when a pension pays out.
+# Bank interest is taxed too (at 25%), but annually on the deposit's value growth, never
+# on a withdrawal, which is principal.
+_WITHDRAWAL_TAXED = _SECURITIES | _PENSIONS
 # Nothing about Austrian tax makes a brokerage account a bad place for surplus cash —
 # this is exactly the case that forced `sweep_excluded_treatments` apart from
-# `withdrawal_taxed_treatments`. Only the locked pension wrapper is off-limits.
-_SWEEP_EXCLUDED = frozenset({PENSION})
+# `withdrawal_taxed_treatments`. Only the locked pension wrappers are off-limits.
+_SWEEP_EXCLUDED = _PENSIONS
+# § 29 Z 1: an annuity pays back the capital paid in before anything is taxable.
+_CAPITAL_FIRST = frozenset({ANNUITY})
 # No annual tax is charged on holdings (see the module docstring on AgE), so nothing
 # needs an actual-return base — that concept is the Dutch tegenbewijs, not an Austrian one.
 _ACTUAL_RETURN_TREATMENTS: frozenset[str] = frozenset()
@@ -351,32 +489,52 @@ class ATTaxRegime:
         treatment: str,
         realized_gain: np.ndarray,
         owner_person_id: int | None,  # noqa: ARG002  # country-neutral seam; only an overlay reads it
-        owner_income: np.ndarray,  # noqa: ARG002  # KESt is flat: other income does not move it
-        owner_state_pension_date: date | None,  # noqa: ARG002  # nor does age
+        owner_income: np.ndarray,
+        owner_state_pension_date: date | None,  # noqa: ARG002  # the tariff does not read age
         year: int,  # noqa: ARG002  # cfg is already resolved for it; only an overlay needs the year
         cfg: ATTaxConfig,
     ) -> np.ndarray:
-        """KESt at 27.5% of the realized gain — not of the gross proceeds.
+        """KESt on a sold investment; Einkommensteuer on a pension payout.
 
-        This is the whole difference between a realization tax and a holding tax, and it
-        is why the engine carries a cost basis: taxing `amount` would tax the return of
-        capital. A sale at or below basis realizes nothing and is charged nothing; losses
-        are floored at zero rather than credited, because Austrian capital losses cannot
-        be carried forward (module docstring, limitation 2).
+        An investment pays KESt at 27.5% of the realized gain, not of the gross proceeds:
+        taxing `amount` would tax the return of capital. A sale at or below basis is
+        charged nothing; losses are floored at zero rather than credited, because Austrian
+        capital losses cannot be carried forward.
+
+        A pension payout is Einkommensteuer income stacked on the owner's other income
+        (`income.pension_tax_array`):
+
+        - `PENSION`, § 25 Abs 1 Z 2 EStG: the whole payout, paid 14 times a year, so the
+          13th and 14th payments fall under the Jahressechstel (§ 67 Abs 1).
+        - `PENSION_OWN`: the same, on `pension_own_contribution_taxable_share` of it.
+        - `ANNUITY`, § 29 Z 1: only `realized_gain`, which the engine counts from the
+          point the payouts exceed the capital paid in (`capital_first_treatments`).
+          Sonstige Einkuenfte are assessed at the tariff, with no Sechstel.
         """
-        if treatment not in _SECURITIES:
-            return np.zeros_like(amount)
-        # float() at the last moment: the engine is float64 arrays inside, and the rate
-        # reached here as an exact Decimal from parameters.yaml (invariant #4).
-        return np.maximum(0.0, realized_gain) * float(cfg.kest_rate)
+        if treatment in _SECURITIES:
+            # float() at the last moment: the engine is float64 arrays inside, and the
+            # rate reached here as an exact Decimal from parameters.yaml (invariant #4).
+            return np.maximum(0.0, realized_gain) * float(cfg.kest_rate)
+        if treatment == ANNUITY:
+            return pension_tax_array(realized_gain, other_net=owner_income, sechstel=False, cfg=cfg)
+        if treatment in _PENSIONS:
+            share = (
+                1.0 if treatment == PENSION else float(cfg.pension_own_contribution_taxable_share)
+            )
+            return pension_tax_array(amount * share, other_net=owner_income, sechstel=True, cfg=cfg)
+        return np.zeros_like(amount)
 
     def withdrawal_taxed_treatments(self) -> frozenset[str]:
-        """Investments only: KESt falls due on sale — see `_WITHDRAWAL_TAXED`."""
+        """Investments and pensions — see `_WITHDRAWAL_TAXED`."""
         return _WITHDRAWAL_TAXED
 
     def sweep_excluded_treatments(self) -> frozenset[str]:
-        """Just the pension wrapper — see `_SWEEP_EXCLUDED`."""
+        """The pension wrappers — see `_SWEEP_EXCLUDED`."""
         return _SWEEP_EXCLUDED
+
+    def capital_first_treatments(self) -> frozenset[str]:
+        """The annuity: § 29 Z 1 taxes only what exceeds the capital paid in."""
+        return _CAPITAL_FIRST
 
     def valid_treatments(self) -> frozenset[str]:
         """The `at.*` tax_treatment keys an Account may carry under this regime."""

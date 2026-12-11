@@ -454,6 +454,10 @@ class NLTaxRegime:
         """Just the pension wrapper: locked until pension age — see `_SWEEP_EXCLUDED`."""
         return _SWEEP_EXCLUDED
 
+    def capital_first_treatments(self) -> frozenset[str]:
+        """None: every sale realizes its gain by the moving average."""
+        return frozenset()
+
     def valid_treatments(self) -> frozenset[str]:
         """The `nl.*` tax_treatment keys an Account may carry under this regime."""
         return _TREATMENTS
