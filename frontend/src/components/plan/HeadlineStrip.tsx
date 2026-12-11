@@ -174,7 +174,7 @@ export function HeadlineStrip({
         </dl>
       </div>
       <details className="max-w-prose text-sm">
-        <summary className="cursor-pointer text-ink-navy/70 dark:text-paper/70">
+        <summary className="min-h-6 cursor-pointer text-ink-navy/70 dark:text-paper/70">
           {t("plan.headline.defs")}
         </summary>
         <dl className="mt-2 space-y-2">

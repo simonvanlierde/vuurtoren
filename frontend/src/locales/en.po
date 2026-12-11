@@ -388,11 +388,14 @@ msgstr "Show in today''s euros"
 msgid "plan.assumptions.realTermsHint"
 msgstr "Deflate the Plan charts by inflation, so amounts read in start-date purchasing power."
 
+msgid "plan.assumptions.notAPercent"
+msgstr "Not a number. Type a percentage, e.g. 2,5."
+
 msgid "plan.assumptions.guardrail"
 msgstr "Spending guardrail"
 
 msgid "plan.assumptions.guardrailHint"
-msgstr "The guardrail uses cash and liquid investments to calculate your withdrawal rate. It cuts spending when the rate exceeds its starting rate by more than the band below and restores spending when the rate recovers. It also cuts when your balance runs out and income falls short."
+msgstr "Your withdrawal rate is the spending your savings pay for plus the tax your portfolio pays, divided by cash and everything that can be sold, including a pension you can already draw. The guardrail stays off while income covers spending. It cuts spending when the rate rises above its starting rate by more than the band (a share of the starting rate), and restores spending once the rate is back at its starting level. It also cuts when the money runs out and income falls short."
 
 msgid "plan.assumptions.guardrailBand"
 msgstr "Cut when the withdrawal rate rises by"
