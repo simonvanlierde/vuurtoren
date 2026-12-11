@@ -110,6 +110,8 @@ All notable changes to vuurtoren are listed here. The format follows
 - On phones, tax figures open by category, cash flows show the amount first, and the Save
   button stays visible while you scroll an editor. At high zoom the whole editor scrolls,
   and chart labels fit at narrow widths.
+- Milestone labels on the Plan chart no longer print over each other or over the curve. A
+  label with no room is left out; its marker stays.
 - Sliders and chart legend keys stay visible in high-contrast mode, and sliders are easier
   to hit on a phone.
 - The browser version asks before a reload or a closed tab throws away changes you have not
