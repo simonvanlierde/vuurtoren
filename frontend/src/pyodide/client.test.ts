@@ -2,23 +2,38 @@ import { expect, test, vi } from "vitest";
 import { __setWorkerFactory, bootWorker, pyodideFetch } from "./client";
 import { isUnsaved, markSaved, writeCount } from "./unsaved";
 
-// One fake worker for the whole file: the client keeps its worker for the module's life.
-// By event type: "message" carries replies, "error" is the worker itself failing.
-const listeners: Record<string, ((e: Event) => void)[]> = {};
+// The client keeps one worker until a boot fails, so each construction makes a fresh fake;
+// the tests talk to the newest. `posted` collects what every fake was sent.
+type Listener = (e: Event) => void;
 const posted: { type: string; id: number; path: string; query: string }[] = [];
-const fake = {
-  postMessage(msg: { type: string; id: number; path: string; query: string }) {
-    posted.push(msg);
-  },
-  addEventListener: (t: string, l: (e: Event) => void) => {
-    listeners[t] = [...(listeners[t] ?? []), l];
-  },
-  terminate: vi.fn(),
-};
-__setWorkerFactory(() => fake as unknown as Worker);
+const fakes: { listeners: Record<string, Listener[]>; terminate: ReturnType<typeof vi.fn> }[] = [];
+__setWorkerFactory(() => {
+  // By event type: "message" carries replies, "error" is the worker itself failing.
+  const listeners: Record<string, Listener[]> = {};
+  const fake = {
+    listeners,
+    postMessage(msg: { type: string; id: number; path: string; query: string }) {
+      posted.push(msg);
+    },
+    addEventListener(t: string, l: Listener, opts?: AddEventListenerOptions) {
+      listeners[t] = [...(listeners[t] ?? []), l];
+      opts?.signal?.addEventListener("abort", () => {
+        listeners[t] = listeners[t].filter((x) => x !== l);
+      });
+    },
+    terminate: vi.fn(),
+  };
+  fakes.push(fake);
+  return fake as unknown as Worker;
+});
+const current = () => fakes[fakes.length - 1];
 
 function reply(data: Record<string, unknown>) {
-  for (const l of listeners.message ?? []) l({ data } as MessageEvent);
+  for (const l of current().listeners.message ?? []) l({ data } as MessageEvent);
+}
+
+function crash(message: string) {
+  for (const l of current().listeners.error ?? []) l({ message } as ErrorEvent);
 }
 
 function respond(id: number, body: string, status = 200) {
@@ -123,7 +138,7 @@ test("an uncaught error in the worker rejects the request in flight and frees th
   posted.length = 0;
   const a = pyodideFetch("POST", "project");
   const b = pyodideFetch("POST", "project");
-  for (const l of listeners.error ?? []) l({ message: "worker crashed" } as ErrorEvent);
+  crash("worker crashed");
   await expect(a).rejects.toThrow("worker crashed");
   expect(posted).toHaveLength(2);
   respond(posted[1].id, "{}");
@@ -132,17 +147,33 @@ test("an uncaught error in the worker rejects the request in flight and frees th
 
 test.each([
   ["an error reply with no id", () => reply({ type: "error", message: "no wasm" })],
-  [
-    "an uncaught worker error",
-    () => {
-      for (const l of listeners.error ?? []) l({ message: "no wasm" } as ErrorEvent);
-    },
-  ],
-])("boot fails on %s", async (_name, fail) => {
+  ["an uncaught worker error", () => crash("no wasm")],
+])("a boot that fails on %s retries in a new worker", async (_name, fail) => {
   vi.stubGlobal("location", { href: "https://example.org/" });
-  const stages: string[] = [];
-  const boot = bootWorker((s) => stages.push(s));
+  const failed = bootWorker(() => {});
+  const dead = current();
   fail();
-  await expect(boot).rejects.toThrow("no wasm");
+  await expect(failed).rejects.toThrow("no wasm");
+  expect(dead.terminate).toHaveBeenCalled();
+
+  posted.length = 0;
+  const retry = bootWorker(() => {});
+  expect(current()).not.toBe(dead);
+  expect(posted).toMatchObject([{ type: "init" }]);
+  reply({ type: "progress", stage: "ready" });
+  await retry;
   vi.unstubAllGlobals();
+});
+
+test("after boot, an uncaught error fails only the request in flight", async () => {
+  // The worker the previous test booted is live: boot's own listeners must be gone.
+  const live = current();
+  posted.length = 0;
+  const a = pyodideFetch("POST", "project");
+  crash("boom");
+  await expect(a).rejects.toThrow("boom");
+  expect(live.terminate).not.toHaveBeenCalled();
+  const b = pyodideFetch("POST", "project");
+  respond(posted[1].id, "{}");
+  expect((await b).status).toBe(200);
 });
