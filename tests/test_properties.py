@@ -234,7 +234,13 @@ def _reference(plan: PlanInput) -> _Reference:
         elif isinstance(m, IncomeChange | ExpenseChange | ContributionChange):
             amounts[m.cash_flow_id] = float(m.new_amount_monthly)
         elif isinstance(m, Retire):
-            stopped |= {f.id for f in plan.cash_flows if f.kind is CashFlowKind.INCOME}
+            stopped |= {
+                f.id
+                for f in plan.cash_flows
+                if f.kind is CashFlowKind.INCOME
+                and f.owner_person_id == m.person_id
+                and (f.start_date is None or f.start_date < when)
+            }
         if payment > 0.0 and owed > 0.0:
             interest = owed * rate / 12
             owed = max(owed - min(payment - interest, owed), 0.0)
@@ -306,6 +312,47 @@ def _house_plan() -> PlanInput:
     )
 
 
+def _retire_plan(income_start: int) -> PlanInput:
+    """A Retire in the start month and an owned income starting `income_start` months later.
+
+    Income starting in or after the Retire month is not stopped by it (`domain.Retire`).
+    """
+    return PlanInput(
+        household=Household(id=1, name="T", life_expectancy_age=LIFE_EXPECTANCY),
+        people=[Person(id=1, household_id=1, name="A", birth_date=BIRTH)],
+        accounts=[
+            Account(
+                id=1,
+                household_id=1,
+                owner_person_id=1,
+                name="Cash",
+                kind=AccountKind.CASH,
+                tax_treatment="nl.box3_bank",
+                manual_value=Decimal(0),
+            )
+        ],
+        cash_flows=[
+            CashFlow(
+                id=1,
+                household_id=1,
+                owner_person_id=1,
+                label="income",
+                amount_monthly=Decimal(1),
+                kind=CashFlowKind.INCOME,
+                start_date=_month(income_start),
+                end_date=_month(HORIZON_MONTHS),
+            )
+        ],
+        milestones=[
+            Milestone(
+                id=1, household_id=1, label="retire", params=Retire(person_id=1), on_date=START
+            )
+        ],
+        start=START,
+        assumptions=Assumptions(inflation=0.0, house_appreciation=0.0),
+    )
+
+
 @FAST
 @given(plan=plans())
 @example(plan=_house_plan())
@@ -334,6 +381,8 @@ def test_a_projection_is_bit_identical_when_repeated(plan: PlanInput) -> None:
 @FAST
 @given(plan=plans(zero_rates=True))
 @example(plan=_house_plan())
+@example(plan=_retire_plan(0))
+@example(plan=_retire_plan(1))
 def test_with_no_tax_and_no_growth_net_worth_moves_by_flows_less_costs(plan: PlanInput) -> None:
     """Under a zero regime and zero growth, net worth moves by flows and housing costs alone.
 
