@@ -89,13 +89,21 @@ jobs:
 
       # GitHub Pages serves the site under /vuurtoren/, so the preview does too, and its
       # root redirects there. Search engines should index the production site, not the
-      # preview copies.
+      # preview copies. _headers only works at the asset root, so it is written here.
+      # The page's own CSP is its meta tag; the header adds frame-ancestors, which a
+      # meta CSP cannot set.
       - if: steps.gate.outputs.run == 'true'
         run: |
           mkdir -p _site/vuurtoren
           tar -xf "$RUNNER_TEMP/pages/artifact.tar" -C _site/vuurtoren
           printf '/ /vuurtoren/ 302\n' > _site/_redirects
-          printf '/*\n  X-Robots-Tag: noindex\n' > _site/_headers
+          cat > _site/_headers <<'EOF'
+          /*
+            X-Robots-Tag: noindex
+            Content-Security-Policy: frame-ancestors 'none'
+            X-Content-Type-Options: nosniff
+            Referrer-Policy: no-referrer
+          EOF
 
       - if: steps.gate.outputs.run == 'true'
         id: upload

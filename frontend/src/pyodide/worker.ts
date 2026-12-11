@@ -7,6 +7,12 @@ let py: PyodideInterface | null = null;
 let dispatch: ((m: string, p: string, q: string, b: string) => Promise<string>) | null = null;
 
 const post = (msg: unknown) => (self as unknown as Worker).postMessage(msg);
+
+// A worker's CSP violations never reach the page's console, so log them here, where
+// e2e-pyodide/csp.spec.ts reads the worker's console.
+self.addEventListener("securitypolicyviolation", (e) =>
+  console.error("CSP", e.effectiveDirective, e.blockedURI),
+);
 const progress = (stage: string) => post({ type: "progress", stage });
 
 async function init(base: string) {
