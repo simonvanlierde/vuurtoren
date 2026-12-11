@@ -2,18 +2,10 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 
 test.skip(({ browserName }) => browserName === "webkit", "WebKit has no forced-colors mode");
 
-// One screenshot pixel as [r, g, b], decoded on a canvas in the page.
-async function pixel(page: Page, x: number, y: number) {
-  const png = await page.screenshot({ clip: { x, y, width: 1, height: 1 } });
-  return page.evaluate(async (b64) => {
-    const img = new Image();
-    img.src = `data:image/png;base64,${b64}`;
-    await img.decode();
-    const ctx = document.createElement("canvas").getContext("2d");
-    ctx?.drawImage(img, 0, 0);
-    return Array.from(ctx?.getImageData(0, 0, 1, 1).data.slice(0, 3) ?? []);
-  }, png.toString("base64"));
-}
+// One screenshot pixel, as PNG bytes: the page's CSP blocks decoding it in the page, and
+// two 1x1 PNGs from the same encoder are equal exactly when their pixels are.
+const pixel = (page: Page, x: number, y: number) =>
+  page.screenshot({ clip: { x, y, width: 1, height: 1 } });
 
 // The pixel at (x, y) with the element drawn, and with it hidden: the page background.
 async function drawnAndBackground(page: Page, mark: Locator, x: number, y: number) {
@@ -47,12 +39,12 @@ test("slider thumbs and legend swatches stay visible in forced colors", async ({
   // The 24px thumb's centre travels from 12px in to 12px short of the right edge.
   const thumbX = box.x + 12 + ((value - min) / (max - min)) * (box.width - 24);
   const thumb = await drawnAndBackground(page, slider, thumbX, box.y + box.height / 2);
-  expect.soft(thumb.drawn, "slider thumb").not.toEqual(thumb.background);
+  expect.soft(thumb.drawn.equals(thumb.background), "slider thumb").toBe(false);
 
   const swatch = page.getByTestId("chart-legend").first().locator("span[aria-hidden=true]").first();
   await swatch.scrollIntoViewIfNeeded();
   const sb = await swatch.boundingBox();
   if (!sb) throw new Error("no swatch box");
   const key = await drawnAndBackground(page, swatch, sb.x + sb.width / 2, sb.y + sb.height / 2);
-  expect.soft(key.drawn, "legend swatch").not.toEqual(key.background);
+  expect.soft(key.drawn.equals(key.background), "legend swatch").toBe(false);
 });
