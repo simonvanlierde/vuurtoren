@@ -7,6 +7,8 @@
 import type { InlineOverrides, ScenarioCreate, TaxOverrides } from "./api";
 import { LINE_COLORS } from "./chartColors";
 import { monthsAfter } from "./dates";
+import type { MsgKey } from "./i18n";
+import { toCents } from "./money";
 
 /** One (colour, dash) per overlay line, so scenarios stay distinguishable without
  * colour (no colour-only encoding). Sea green for growth, ink navy,
@@ -360,6 +362,156 @@ export function allocationScenarios(input: AllocationInput): ScenarioCreate[] {
       },
     };
   });
+}
+
+export interface GlidepathInput {
+  householdId: number;
+  /** Equity share of the liquid investments at the first step, in percentage points. */
+  startPct: number;
+  /** Equity share at the last step, in percentage points. */
+  endPct: number;
+  /** Yearly steps after the first; the glide has `years + 1` rebalances. */
+  years: number;
+  /** The first step: a date (first of the month, ISO) or a person's age, as a milestone fires. */
+  trigger: { onDate: string } | { personId: number; personName: string; age: number };
+}
+
+/** A share in tenths of a percentage point as the API's Decimal fraction: 725 is "0.725". */
+const tenthsAsShare = (tenths: number): string =>
+  `${Math.floor(tenths / 1000)}.${String(tenths % 1000).padStart(3, "0")}`;
+const tenthsAsPct = (tenths: number): string => `${String(tenths / 10).replace(".", ",")}%`;
+
+/** A glidepath: one `rebalance` a year from the start share to the end share, linear, so
+ * equity falls as the date the money is needed comes closer. Its twin rebalances to
+ * the start share on the same dates, so the two differ only in the share path.
+ *
+ * Both names carry the years and the start, so a rerun over other dates is a new pair
+ * and a glide is never compared with a twin built for another one.
+ *
+ * Shares are whole tenths of a point, built as integers, so the strings carry no float
+ * drift and the last step is exactly the end share.
+ */
+export function glidepathScenarios(
+  input: GlidepathInput,
+  t: (key: MsgKey) => string,
+): ScenarioCreate[] {
+  const start = Math.round(input.startPct * 10);
+  const end = Math.round(input.endPct * 10);
+  const n = input.years;
+  const trigger = input.trigger;
+  const span = (
+    "onDate" in trigger
+      ? t("plan.scenarios.glidepath.spanDate").replace("{month}", trigger.onDate.slice(0, 7))
+      : t("plan.scenarios.glidepath.spanAge")
+          .replace("{age}", String(trigger.age))
+          .replace("{person}", trigger.personName)
+  ).replace("{years}", String(n));
+  const scenario = (name: string, shareAt: (i: number) => number): ScenarioCreate => ({
+    household_id: input.householdId,
+    name: name
+      .replace("{from}", tenthsAsPct(start))
+      .replace("{to}", tenthsAsPct(end))
+      .replace("{span}", span),
+    overrides: {
+      added_milestones: Array.from({ length: n + 1 }, (_, i) => ({
+        // Synthetic ids, negative so they never collide with a stored milestone.
+        id: -(i + 1),
+        household_id: input.householdId,
+        label: `Rebalance ${tenthsAsPct(shareAt(i))}`,
+        ...("onDate" in trigger
+          ? { on_date: monthsAfter(trigger.onDate, 12 * i) }
+          : { age_person_id: trigger.personId, age_years: trigger.age + i }),
+        params: { type: "rebalance", equity_share: tenthsAsShare(shareAt(i)) },
+      })),
+    },
+  });
+  return [
+    scenario(
+      t("plan.scenarios.glidepath.glideName"),
+      (i) => start + Math.round(((end - start) * i) / n),
+    ),
+    scenario(t("plan.scenarios.glidepath.flatName"), () => start),
+  ];
+}
+
+/** A typed share in percentage points, Dutch comma or dot, from 0 to 100; else null.
+ * The pattern refuses what `Number` would read as a share: "1e1", "0x10", "". */
+export function parseSharePct(text: string): number | null {
+  const trimmed = text.trim();
+  if (!/^\d+([.,]\d+)?$/.test(trimmed)) return null;
+  const n = Number(trimmed.replace(",", "."));
+  return n <= 100 ? n : null;
+}
+
+export interface GlidepathFields {
+  startText: string;
+  endText: string;
+  years: number;
+  /** YYYY-MM of the first step; null when the trigger is incomplete. */
+  firstMonth: string | null;
+  /** YYYY-MM of today: the projection starts this month. */
+  thisMonth: string;
+  /** YYYY-MM the projection ends: the youngest person's life-expectancy birthday month. */
+  endMonth: string | null;
+}
+
+/** The first thing wrong with the form, and the field it belongs to; null when the glide
+ * would project. A milestone outside the projection window is a 400 from the engine, so
+ * the past start and the overrun are caught here, before a scenario is saved. */
+export function glidepathProblem(
+  f: GlidepathFields,
+): { field: "start" | "end" | "when" | "years"; key: MsgKey } | null {
+  const start = parseSharePct(f.startText);
+  const end = parseSharePct(f.endText);
+  if (start === null) return { field: "start", key: "plan.scenarios.glidepath.error.share" };
+  if (end === null) return { field: "end", key: "plan.scenarios.glidepath.error.share" };
+  if (Math.round(start * 10) === Math.round(end * 10))
+    return { field: "end", key: "plan.scenarios.glidepath.error.same" };
+  if (f.firstMonth === null) return { field: "when", key: "plan.scenarios.glidepath.error.when" };
+  if (f.firstMonth < f.thisMonth)
+    return { field: "when", key: "plan.scenarios.glidepath.error.past" };
+  if (!Number.isInteger(f.years) || f.years < 1)
+    return { field: "years", key: "plan.scenarios.glidepath.error.years" };
+  const lastMonth = monthsAfter(`${f.firstMonth}-01`, 12 * f.years).slice(0, 7);
+  if (f.endMonth !== null && lastMonth >= f.endMonth)
+    return { field: "years", key: "plan.scenarios.glidepath.error.overrun" };
+  return null;
+}
+
+interface ShareAccount {
+  id: number;
+  kind: string;
+  manual_value?: string | null;
+  liquid_from?: string | null;
+}
+
+/** Today's equity share of the equity and bond accounts liquid on `onDate`, in percentage
+ * points to a tenth; null when they hold nothing. Each account opens at its latest price point, or
+ * its manual value without one, as the projection opens it.
+ *
+ * NOTE: the engine also leaves out the treatments the regime keeps out of the sweep (a
+ * pension wrapper), which no API exposes, so an EQUITY account on a pension treatment
+ * counts here and not in the rebalance. */
+export function equitySharePct(
+  accounts: readonly ShareAccount[],
+  points: readonly { account_id: number; date: string; value_eur: string }[],
+  onDate: string,
+): number | null {
+  const latest = new Map<number, { date: string; value_eur: string }>();
+  for (const p of points) {
+    const seen = latest.get(p.account_id);
+    if (!seen || p.date > seen.date) latest.set(p.account_id, p);
+  }
+  let equity = 0;
+  let total = 0;
+  for (const a of accounts) {
+    if (a.kind !== "equity" && a.kind !== "bond") continue;
+    if (a.liquid_from && a.liquid_from > onDate) continue;
+    const cents = toCents(latest.get(a.id)?.value_eur ?? a.manual_value ?? "0");
+    total += cents;
+    if (a.kind === "equity") equity += cents;
+  }
+  return total > 0 ? Math.round((equity / total) * 1000) / 10 : null;
 }
 
 export function standardTaxScenarios(householdId: number, fromYear: number): ScenarioCreate[] {

@@ -38,16 +38,18 @@ import { EditedBadge } from "../ui/EditedBadge";
 import { AflossenVsBeleggenForm } from "./AflossenVsBeleggenForm";
 import { AllocationForm } from "./AllocationForm";
 import { Deck } from "./Deck";
+import { GlidepathForm } from "./GlidepathForm";
 import { formatMonth, type HeadlineSlot } from "./HeadlineStrip";
 import { IncomeShockForm } from "./IncomeShockForm";
 import { RentVsBuyForm } from "./RentVsBuyForm";
 import { RetirementSmileForm } from "./RetirementSmileForm";
 import type { TemplateFormProps } from "./templateForm";
 
-/** The five scenario templates, in the order the Templates tab lists them. */
+/** The six scenario templates, in the order the Templates tab lists them. */
 const TEMPLATES: { id: string; headingKey: MsgKey; Form: ComponentType<TemplateFormProps> }[] = [
   { id: "rent-vs-buy", headingKey: "plan.scenarios.rentVsBuy.heading", Form: RentVsBuyForm },
   { id: "allocation", headingKey: "plan.scenarios.allocation.heading", Form: AllocationForm },
+  { id: "glidepath", headingKey: "plan.scenarios.glidepath.heading", Form: GlidepathForm },
   { id: "aflossen", headingKey: "plan.scenarios.aflossen.heading", Form: AflossenVsBeleggenForm },
   { id: "income-shock", headingKey: "plan.scenarios.incomeShock.heading", Form: IncomeShockForm },
   { id: "smile", headingKey: "plan.scenarios.smile.heading", Form: RetirementSmileForm },

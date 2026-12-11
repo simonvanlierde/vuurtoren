@@ -1384,6 +1384,63 @@ msgstr "Voeg eerst een uitgavenkasstroom toe — dit sjabloon laat er één dale
 msgid "plan.scenarios.smile.hint"
 msgstr "Reële uitgaven zakken door de actieve pensioenjaren heen en vlakken daarna af — één stap per jaar, elk uitgedrukt in de euro''s van dat jaar. Zorgkosten zijn in Nederland een vlakke begrotingsregel, dus dit daalt en vlakt af in plaats van weer op te lopen zoals Amerikaanse curves doen."
 
+msgid "plan.scenarios.glidepath.heading"
+msgstr "Glijpad"
+
+msgid "plan.scenarios.glidepath.startLabel"
+msgstr "Aandelen bij start %"
+
+msgid "plan.scenarios.glidepath.endLabel"
+msgstr "Aandelen aan het eind %"
+
+msgid "plan.scenarios.glidepath.triggerLabel"
+msgstr "Begint"
+
+msgid "plan.scenarios.glidepath.monthLabel"
+msgstr "Maand"
+
+msgid "plan.scenarios.glidepath.yearsLabel"
+msgstr "Over (jaren)"
+
+msgid "plan.scenarios.glidepath.addButton"
+msgstr "Glijpadscenario''s toevoegen"
+
+msgid "plan.scenarios.glidepath.hint"
+msgstr "Je zit nu op '{'current'}' aandelen. Eén herbalancering per jaar brengt de vrij opneembare aandelen- en obligatierekeningen in een rechte lijn van het startaandeel naar het eindaandeel. Een tweeling herbalanceert op dezelfde data naar het startaandeel, zodat de twee alleen in het verloop van het aandeel verschillen. Pensioenen en vastgezette rekeningen blijven zoals ze zijn."
+
+msgid "plan.scenarios.glidepath.glideName"
+msgstr "Glijpad '{'from'}' → '{'to'}', '{'span'}'"
+
+msgid "plan.scenarios.glidepath.flatName"
+msgstr "Geen glijpad '{'from'}', '{'span'}'"
+
+msgid "plan.scenarios.glidepath.spanDate"
+msgstr "'{'years'}' j vanaf '{'month'}'"
+
+msgid "plan.scenarios.glidepath.spanAge"
+msgstr "'{'years'}' j vanaf '{'age'}' jaar ('{'person'}')"
+
+msgid "plan.scenarios.glidepath.error.share"
+msgstr "Vul een aandeel van 0 tot 100 in, zoals 72,5."
+
+msgid "plan.scenarios.glidepath.error.same"
+msgstr "Het eindaandeel is gelijk aan het startaandeel, dus er valt niets te glijden."
+
+msgid "plan.scenarios.glidepath.error.when"
+msgstr "Kies een maand, of een persoon en een hele leeftijd."
+
+msgid "plan.scenarios.glidepath.error.past"
+msgstr "Dit begin ligt in het verleden. Kies deze maand of later."
+
+msgid "plan.scenarios.glidepath.error.years"
+msgstr "Vul een heel aantal jaren in, 1 of meer."
+
+msgid "plan.scenarios.glidepath.error.overrun"
+msgstr "De laatste stap valt na het einde van het plan, als de jongste persoon de levensverwachting bereikt. Begin eerder of neem minder jaren."
+
+msgid "plan.scenarios.glidepath.skipped"
+msgstr "Bestaat al, niet opnieuw toegevoegd: '{'names'}'"
+
 msgid "plan.scenarios.allocation.heading"
 msgstr "Verdeling"
 
