@@ -187,7 +187,8 @@ def http_get(url: str) -> str:
         with urlopen(request, timeout=10) as response:
             body = bytearray()
             give_up = time.monotonic() + _BODY_DEADLINE_S
-            while chunk := response.read(65536):
+            # read1, not read: read(n) blocks until it has n bytes, so a trickle beats the clock.
+            while chunk := response.read1(65536):
                 body += chunk
                 if len(body) > _MAX_BODY_BYTES or time.monotonic() > give_up:
                     msg = (

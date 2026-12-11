@@ -68,7 +68,8 @@ export function decodeShareState(hash: string): ShareState {
   }
   const real = p.get("real");
   if (real === "1" || real === "0") out.realTerms = real === "1";
-  // The server's amount bound, so a link cannot fill the field with a figure it refuses.
+  // ±1e13 mirrors the server's `Amount` bound; the floor itself is an unbounded float there,
+  // so this only keeps an absurd hand-edited figure out of the field.
   const floor = p.get("floor");
   if (floor && within("floor", -1e13, 1e13) != null) out.minEndNetWorth = floor;
   return out;

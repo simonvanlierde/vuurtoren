@@ -486,7 +486,7 @@ def test_http_get_turns_a_non_utf8_body_into_oserror(monkeypatch: pytest.MonkeyP
         def __init__(self) -> None:
             self.chunks = [b"\xff\xfe"]
 
-        def read(self, _size: int = -1) -> bytes:
+        def read1(self, _size: int = -1) -> bytes:
             return self.chunks.pop() if self.chunks else b""
 
     monkeypatch.setattr(prices, "urlopen", lambda *_a, **_k: Body())
@@ -503,7 +503,7 @@ class _Endless:
     def __exit__(self, *_a: object) -> None:
         return None
 
-    def read(self, size: int = -1) -> bytes:
+    def read1(self, size: int = -1) -> bytes:
         return b"x" * size
 
 
@@ -542,3 +542,35 @@ def test_a_redirect_is_followed_only_to_https_on_the_same_host(
     else:
         with pytest.raises(OSError, match="redirect"):
             handler.redirect_request(*args)
+
+
+def test_http_get_stops_a_one_byte_trickle_at_the_deadline(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`read(n)` blocks until it has n bytes, so the deadline was only checked every 64 KiB."""
+    import socket  # noqa: PLC0415
+    import threading  # noqa: PLC0415
+    import time  # noqa: PLC0415
+    from http.client import HTTPResponse  # noqa: PLC0415
+
+    server, client = socket.socketpair()
+    server.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 1000000\r\n\r\n")
+    stop = threading.Event()
+
+    def trickle() -> None:  # one byte per 50 ms, then hang up after 3 s
+        for _ in range(60):
+            if stop.wait(0.05):
+                return
+            server.sendall(b"x")
+        server.close()
+
+    threading.Thread(target=trickle, daemon=True).start()
+    response = HTTPResponse(client)
+    response.begin()
+    monkeypatch.setattr(prices, "_BODY_DEADLINE_S", 0.5)
+    monkeypatch.setattr(prices, "urlopen", lambda *_a, **_k: response)
+    began = time.monotonic()
+    try:
+        with pytest.raises(OSError, match="stopped reading"):
+            prices.http_get("https://example.invalid/x")
+    finally:
+        stop.set()
+    assert time.monotonic() - began < 3

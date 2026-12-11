@@ -84,7 +84,7 @@ class AccountIn(BaseModel):
     # nobody sent; pydantic names the field instead.
     tax_treatment: str
     overlay_treatment: str | None = None
-    isin: domain.QuoteSymbol | None = None
+    isin: str | None = Field(None, max_length=domain.MAX_QUOTE_SYMBOL)
     price_source: domain.PriceSource = domain.PriceSource.MANUAL
     currency: domain.Currency = "EUR"
     units: domain.Amount | None = None
@@ -126,6 +126,10 @@ def _check_account(a: AccountIn | domain.Account) -> None:
     """The account rules every way in shares: create, update and import."""
     domain.check_balance_sign(a.name, a.kind, a.manual_value)
     domain.check_pension_owner(a.name, a.kind, a.tax_treatment, a.owner_person_id)
+    # Checked here, not on `domain.Account`, so an older stored symbol still reads back.
+    if a.isin is not None and len(a.isin) > domain.MAX_QUOTE_SYMBOL:
+        msg = f"{a.name!r}: a quote symbol is at most {domain.MAX_QUOTE_SYMBOL} characters"
+        raise ValueError(msg)
 
 
 def _check_cash_flow(f: CashFlowIn | domain.CashFlow) -> None:

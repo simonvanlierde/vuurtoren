@@ -2883,7 +2883,7 @@ def test_import_takes_the_write_lock_before_checking_the_target_is_empty(
 
 # --- input bounds ---
 
-_BIG_ID = 2**63  # one past SQLite's signed 64-bit INTEGER
+_BIG_ID = 2**53  # one past what JSON.parse in the browser reads exactly
 
 
 def _id_cases() -> list[tuple[str, str, dict[str, Any]]]:
@@ -2946,45 +2946,51 @@ _VALID_BODIES: dict[str, dict[str, Any]] = {
 
 
 @pytest.mark.parametrize(("method", "url", "kwargs"), _id_cases())
-def test_an_id_past_int64_is_a_422(
+def test_an_id_past_2_53_is_a_422(
     client: TestClient, method: str, url: str, kwargs: dict[str, Any]
 ) -> None:
-    """SQLite cannot bind it, so the route answered 500; the schema now bounds every id."""
+    """Past 2**63 SQLite cannot bind it (a 500), and past 2**53 the browser rounds it."""
     _seed_projectable_household(client)
     resp = client.request(method, url, **kwargs)
     assert resp.status_code == 422, resp.text
 
 
 @pytest.mark.parametrize("section", ["accounts", "price_points", "scenarios"])
-def test_import_refuses_an_id_past_int64(client: TestClient, section: str) -> None:
-    """An import file is a client too: 2**70 as a row id is a 422 with nothing written."""
+def test_import_refuses_an_id_past_2_53(client: TestClient, section: str) -> None:
+    """An import file is a client too: past 2**53 a row id is a 422 with nothing written.
+
+    2**63 - 1 fits SQLite, but then SQLite hands out random rowids to later rows.
+    """
     hh_id = _seed_rich_household(client)
     doc = client.get("/api/export").json()
-    doc[section][0]["id"] = 2**70
+    doc[section][0]["id"] = 2**63 - 1
     assert client.delete(f"/api/households/{hh_id}/all").status_code == 204
     assert client.post("/api/import", json=doc).status_code == 422
     assert client.get("/api/households").json() == []
 
 
 def _request_models() -> list[Any]:
+    """Every request body model the app serves, from `app.routes`."""
     from fastapi.routing import APIRoute  # noqa: PLC0415
 
-    from vuurtoren.api import compute, crud, export, meta, pricing, reporting  # noqa: PLC0415
+    def walk(routes: list[Any]) -> Iterator[APIRoute]:
+        for r in routes:
+            if isinstance(r, APIRoute):
+                yield r
+            elif included := getattr(r, "original_router", None):  # an included APIRouter
+                yield from walk(included.routes)
 
-    models = {
-        b.field_info.annotation
-        for m in (crud, reporting, compute, export, meta, pricing)
-        for r in m.router.routes
-        if isinstance(r, APIRoute)
-        for b in r.dependant.body_params
-    }
+    models = {b.field_info.annotation for r in walk(app.routes) for b in r.dependant.body_params}
+    assert len(models) > 10, "no routes found: did FastAPI change how it includes routers?"
     return sorted(models, key=str)
 
 
 def _non_finite_numbers(schema: object, path: str = "", *, model_allows: bool = True) -> list[str]:
     """Paths in a pydantic core schema to a float or Decimal that would take NaN or inf.
 
-    A model's `allow_inf_nan` config covers its own fields, not a nested model's.
+    A model's `allow_inf_nan` config covers its own fields, not a nested model's. Values
+    typed `dict[str, object]` (the scenario's assumption overrides) are not floats here:
+    `ASSUMPTION_RANGES` covers them, and `test_scenarios` checks every field has one.
     """
     found: list[str] = []
     if isinstance(schema, dict):

@@ -18,10 +18,11 @@ Amount = Annotated[Decimal, Field(ge=Decimal(-(10**13)), le=Decimal(10**13), all
 """A euro amount or unit count, in either sign (debts are negative)."""
 AnnualRate = Annotated[float, Field(ge=-1.0, le=1.0, allow_inf_nan=False)]
 """A yearly return, volatility, fee or yield as a fraction: 1.0 is 100 %."""
-Id = Annotated[int, Field(ge=-(2**63), le=2**63 - 1)]
-"""A row id: SQLite's INTEGER is signed 64-bit, and a larger one cannot be bound (a 500)."""
-QuoteSymbol = Annotated[str, Field(max_length=32)]
-"""An ISIN or a ticker; it is sent in the quote URL, so its length is bounded."""
+Id = Annotated[int, Field(ge=-(2**53 - 1), le=2**53 - 1)]
+"""A row id. Past 2**53 the browser's JSON.parse rounds it, and an imported id near SQLite's
+2**63 - 1 makes SQLite hand out random rowids. The engine's unsaved rows use 0 and below."""
+MAX_QUOTE_SYMBOL = 32
+"""Characters in `Account.isin`: an ISIN is 12, a ticker fewer, and it goes into the quote URL."""
 PensionAge = Annotated[str, Field(pattern=r"^\d+y(\d+m)?$", max_length=12)]
 """'67y' or '67y3m', the form `Person.pension_age_override` is read in."""
 
@@ -377,7 +378,7 @@ class Account(_Frozen):
     """
 
     owner_person_id: Id | None = None
-    isin: QuoteSymbol | None = None
+    isin: str | None = None
     price_source: PriceSource = PriceSource.MANUAL
     # Quote currency, for the price layer only. The engine reads EUR values throughout.
     currency: Currency = "EUR"
