@@ -1,8 +1,8 @@
-# Questions go to CONTRIBUTING.md, so the issue list holds bugs and feature requests only.
+# Questions go to CONTRIBUTING.md, so the issue list holds only what the forms ask for.
 blank_issues_enabled: false
 contact_links:
   - name: Ask a question
-    url: https://github.com/simonvanlierde/vuurtoren/blob/main/.github/CONTRIBUTING.md
+    url: https://github.com/simonvanlierde/vuurtoren/blob/main/CONTRIBUTING.md
     about: How to get help, and what this project takes on.
   - name: Report a vulnerability
     url: https://github.com/simonvanlierde/vuurtoren/security/advisories/new

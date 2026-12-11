@@ -42,7 +42,7 @@ opnieuw welke bronversie en status gelden.
 
 ## Meld een overeenkomst of verschil zonder privégegevens
 
-[Open een issue](https://github.com/simonvanlierde/vuurtoren/issues/new) met een
+[Open een issue](https://github.com/simonvanlierde/vuurtoren/issues/new?template=tax-comparison.yml) met een
 nieuwe fictieve casus. Bereken de referentie ook opnieuw voor die fictieve invoer;
 alleen je eigen bedragen afronden is geen bruikbare anonimisering.
 

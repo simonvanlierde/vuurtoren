@@ -1,0 +1,43 @@
+name: Accessibility problem
+description: Something you cannot reach, read or operate with your browser, device or assistive technology
+title: "Accessibility: "
+labels: [accessibility]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Reproduce it with the example household where you can, so the report holds none of
+        your own figures. The [accessibility statement](https://github.com/simonvanlierde/vuurtoren/blob/main/docs/accessibility.md)
+        lists what has been checked so far.
+  - type: input
+    id: view
+    attributes:
+      label: View
+      description: Where it happens, for example Plan, an account editor or the tax panel.
+    validations:
+      required: true
+  - type: textarea
+    id: action
+    attributes:
+      label: What you did
+      description: The keys, gestures or commands, in order.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected, and what happened instead
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: Browser, device and assistive technology
+      description: For example "Firefox 140, Windows 11, NVDA 2026.1" or "Safari, iPhone, VoiceOver, 200% text".
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Release or commit
+      description: The release or commit you used, or "demo" and the date.

@@ -107,7 +107,7 @@ screenshot:
 
 # Build the optional native core and compare every ported kernel with Python.
 core-native:
-    CARGO_BUILD_JOBS=4 uv run --project core --group build --python 3.14 maturin build --manifest-path core/Cargo.toml --release --out dist/native
+    CARGO_BUILD_JOBS=4 uv run --project core --locked --group build --python 3.14 maturin build --manifest-path core/Cargo.toml --release --out dist/native
     CARGO_BUILD_JOBS=4 uv run --with ./dist/native/*.whl pytest core/tests
 
 # Build for the installed Pyodide release, then run the same generated comparisons in wasm.
@@ -116,7 +116,10 @@ core-pyodide:
     uv build --out-dir dist/app
     node core/tests/pyodide.mjs
 
-# Check the crate independently from the app's Python gates.
+# Check the crate the way core.yml does, on the toolchain core/rust-toolchain.toml pins.
+[working-directory: 'core']
 core-check:
-    cd core && CARGO_BUILD_JOBS=4 cargo fmt --check && CARGO_BUILD_JOBS=4 cargo lint -- -D warnings
-    cd core && CARGO_BUILD_JOBS=4 cargo nextest run && CARGO_BUILD_JOBS=4 cargo test --doc
+    CARGO_BUILD_JOBS=4 cargo fmt -- --check
+    CARGO_BUILD_JOBS=4 cargo clippy -- -D warnings
+    CARGO_BUILD_JOBS=4 cargo test
+    CARGO_BUILD_JOBS=4 cargo test --doc

@@ -1,0 +1,80 @@
+name: Vergelijking Box 3 of AOW
+description: Een overeenkomst of verschil tussen Vuurtoren en een officiële berekening
+title: "Vergelijking: "
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Lees eerst [de vergelijkingsgids](https://github.com/simonvanlierde/vuurtoren/blob/main/docs/community-validation.md).
+        Gebruik een nieuwe, fictieve casus en bereken ook de referentie opnieuw voor die
+        invoer. Deel geen echte geboortedata, posities, rekeningnummers, ISIN's, aangiften,
+        screenshots met persoonsgegevens of huishoudexports.
+  - type: dropdown
+    id: onderwerp
+    attributes:
+      label: Onderwerp
+      options:
+        - Box 3
+        - AOW
+    validations:
+      required: true
+  - type: input
+    id: versie
+    attributes:
+      label: Vuurtoren-versie of commit, en datum van je vergelijking
+    validations:
+      required: true
+  - type: input
+    id: bron
+    attributes:
+      label: Link naar de officiële bron
+      description: Bijvoorbeeld de Box 3-berekening van de Belastingdienst of het AOW-overzicht van de SVB.
+      placeholder: https://www.belastingdienst.nl/...
+    validations:
+      required: true
+  - type: input
+    id: bron-datum
+    attributes:
+      label: Datum waarop je de bron bekeek
+    validations:
+      required: true
+  - type: dropdown
+    id: status
+    attributes:
+      label: Status van het cijfer in de bron
+      options:
+        - vastgesteld
+        - voorlopig
+        - verwacht
+    validations:
+      required: true
+  - type: textarea
+    id: invoer
+    attributes:
+      label: Fictieve invoer en gebruikte aannames
+      description: >-
+        Voor Box 3: belastingjaar, peildatum, forfaitair of tegenbewijs, heffingsvrij
+        vermogen en partnerverdeling. Houd banktegoeden, overige bezittingen en schulden
+        apart. Voor AOW: een verzonnen geboortedatum.
+    validations:
+      required: true
+  - type: textarea
+    id: verwacht
+    attributes:
+      label: Bedrag of datum volgens de bron, met de berekening
+    validations:
+      required: true
+  - type: textarea
+    id: vuurtoren
+    attributes:
+      label: Uitkomst van Vuurtoren
+      description: Met eenheid, periode, en of het om één persoon of het hele huishouden gaat.
+    validations:
+      required: true
+  - type: textarea
+    id: verschil
+    attributes:
+      label: Overeenkomst of verschil, en vermoedelijke oorzaak
+      description: Wat wijkt af, en hoe de bron en Vuurtoren afronden.
+    validations:
+      required: true
