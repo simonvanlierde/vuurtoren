@@ -46,7 +46,10 @@ _BOX3_RULES = {
         "Voordeel uit sparen en beleggen (forfaitair)",
         ("box3_allowance_per_person",),
     ),
-    "actual_return": ("Werkelijk rendement (beleggingen en bankrente)", ("regime_switch_year",)),
+    "actual_return": (
+        "Werkelijk rendement (beleggingen, bankrente en schuldrente)",
+        ("regime_switch_year",),
+    ),
     "wwr_income": ("Werkelijk rendement na heffingsvrij inkomen", ("wwr_allowance_per_person",)),
     "loss_carry": ("Verrekenbaar verlies uit eerdere jaren", ("wwr_loss_threshold",)),
     "loss_used": ("Verliesverrekening dit jaar", ("wwr_loss_threshold",)),
