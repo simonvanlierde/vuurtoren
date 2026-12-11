@@ -328,6 +328,17 @@ export function MilestoneDrawer({
           error={errors.fields.monthly_amount}
         />
       )}
+      {draft.type === "rebalance" && (
+        <Field
+          kind="decimal"
+          label={t("editor.milestone.equityShare")}
+          hint={t("editor.milestone.equityShareHint")}
+          value={String(draft.params.equity_share ?? "")}
+          onChange={(v) => setParam("equity_share", v)}
+          required
+          error={errors.fields.equity_share}
+        />
+      )}
       {draft.type in changeKind && (
         <>
           <SelectField

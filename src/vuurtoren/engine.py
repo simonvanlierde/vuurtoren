@@ -29,6 +29,7 @@ from vuurtoren.domain import (
     LumpSumOut,
     Milestone,
     Person,
+    Rebalance,
     Retire,
     ScenarioOverrides,
     SellProperty,
@@ -1053,6 +1054,9 @@ class _Run:
     """Consecutive months in drawdown that income covered spending; twelve end the spell."""
     sold: np.ndarray = field(init=False)
     """Per run and tax year, the gross the cash sweep sold, before any withdrawal tax."""
+    rebalance_tax: np.ndarray = field(init=False)
+    """Per run and tax year, the withdrawal tax rebalancing charged. Not spending, so the
+    guardrail leaves it out, as `sold` leaves out what a rebalance sold."""
     anchor_has_tax: np.ndarray = field(init=False)
     """Per run, whether the spell's initial rate includes a closed year's tax bill."""
     cutting: np.ndarray = field(init=False)
@@ -1064,6 +1068,7 @@ class _Run:
         self.spending_cut = np.zeros_like(self.investment_income)
         self.cutting = np.zeros(self.n_runs, dtype=bool)
         self.sold = np.zeros_like(self.investment_drag)
+        self.rebalance_tax = np.zeros_like(self.investment_drag)
         self.accounts_by_id = {a.id: a for a in self.plan.accounts if a.id is not None}
         self.people_by_id = {p.id: p for p in self.plan.people}
         self.derive_state_pension_dates()
@@ -1426,8 +1431,18 @@ def _schedule_milestones(run: _Run) -> list[tuple[date, Milestone]]:
         _validate_milestone(milestone, run, flows_by_id)
     _check_moves(run, milestone_fires)
     # A sale fires before everything else in its month, so moving house works whichever
-    # milestone was created first; the rest keep list (id) order. The sort is stable.
-    milestone_fires.sort(key=lambda f: not isinstance(f[1].params, SellProperty))
+    # milestone was created first, and a rebalance after everything else, so it is taxed
+    # under a same-month move and reaches a same-month lump sum. The rest keep list (id)
+    # order. The sort is stable.
+    milestone_fires.sort(
+        key=lambda f: (
+            0
+            if isinstance(f[1].params, SellProperty)
+            else 2
+            if isinstance(f[1].params, Rebalance)
+            else 1
+        )
+    )
 
     # Same hazard on the flow side: a CONTRIBUTION's destination is indexed directly.
     for flow in plan.cash_flows:
@@ -1631,7 +1646,7 @@ def _portfolio_tax(run: _Run, i: int, annual: np.ndarray) -> np.ndarray | None:
     if year < first_full:
         return None
     yi = run.year_index[year]
-    sale_tax = run.tax_paid["withdrawal_tax"][:, yi]
+    sale_tax = run.tax_paid["withdrawal_tax"][:, yi] - run.rebalance_tax[:, yi]
     raised = run.sold[:, yi] - sale_tax
     per_euro = np.divide(sale_tax, raised, out=np.zeros(run.n_runs), where=raised > 0.0)
     return run.tax_paid["investment_tax"][:, yi] + annual * per_euro
@@ -1671,6 +1686,8 @@ def _fire_milestone(run: _Run, milestone: Milestone, when: date, inflation_facto
         )
     elif isinstance(params, SellProperty):
         _sell_property(run, milestone, params, when)
+    elif isinstance(params, Rebalance):
+        _rebalance(run, milestone, params, when)
 
 
 def _change_residence(run: _Run, params: ChangeTaxResidence) -> None:
@@ -2004,15 +2021,67 @@ def _sweep_cash(run: _Run, when: date, inflation_factor: float, vve_now: float) 
         # `pro_rata` is a SweepOrder member, not a magic value.
         pro_rata=plan.assumptions.cash_sweep_order == "pro_rata",
     )
-    # Neither direction is a gain, so both are flows. Miss this and every sweep
-    # manufactures a phantom capital gain or loss, which under the tegenbewijs and the
-    # 2028 WWR regime feeds straight into the wealth tax.
+    for delta in moved.values():
+        run.sold[:, run.year_index[when.year]] += np.maximum(-delta, 0.0)
+    _book_moves(run, when, moved)
+
+
+def _rebalance(run: _Run, milestone: Milestone, params: Rebalance, when: date) -> None:
+    """Move money between the liquid equity and bond accounts to reach `equity_share`.
+
+    The same accounts the sweep buys into, split by kind; each run reaches the share of its
+    own total. Within a kind the accounts keep their relative weights, and a kind holding
+    nothing is split evenly, as the sweep does. A withdrawal tax on the sales comes out of
+    cash, as the sweep's does, and the next sweep refills it.
+    """
+    excluded = run.regime.sweep_excluded_treatments()
+    liquid = [
+        a
+        for a in sellable_accounts(run.plan.accounts, when, "pro_rata")
+        if a.tax_treatment not in excluded
+    ]
+    share = float(params.equity_share)
+    sides = {AccountKind.EQUITY: share, AccountKind.BOND: 1.0 - share}
+    ids = {kind: [a.id for a in liquid if a.kind is kind] for kind in sides}
+    missing = [kind.value for kind, fraction in sides.items() if fraction > 0.0 and not ids[kind]]
+    if missing:
+        msg = (
+            f"milestone {milestone.label!r} rebalances in {when}, but there is no liquid "
+            f"{' or '.join(missing)} account outside a pension to rebalance into"
+        )
+        raise ValueError(msg)
+    balances = run.balances
+    total = sum((balances[i] for kind in sides for i in ids[kind]), start=np.zeros(run.n_runs))
+    moved: dict[int, np.ndarray] = {}
+    for kind, fraction in sides.items():
+        held = sum((balances[i] for i in ids[kind]), start=np.zeros(run.n_runs))
+        for i in ids[kind]:
+            weight = np.divide(
+                balances[i], held, out=np.full(run.n_runs, 1 / len(ids[kind])), where=held > 0
+            )
+            new = total * fraction * weight
+            moved[i] = new - balances[i]
+            balances[i] = new
+    yi = run.year_index[when.year]
+    charged = run.tax_paid["withdrawal_tax"][:, yi].copy()
+    _book_moves(run, when, moved)
+    run.rebalance_tax[:, yi] += run.tax_paid["withdrawal_tax"][:, yi] - charged
+
+
+def _book_moves(run: _Run, when: date, moved: dict[int, np.ndarray]) -> None:
+    """Book money already moved into (positive) or out of each account this month.
+
+    Neither direction is a gain, so both are flows. Miss this and every move manufactures
+    a phantom capital gain or loss, which under the tegenbewijs and the 2028 WWR regime
+    feeds straight into the wealth tax. A sale realizes its gain over the cost basis, and
+    the regime's withdrawal tax falls due on it.
+    """
+    regime = run.regime
     realized_gains: dict[int, np.ndarray] = {}
     for account_id, delta in moved.items():
         if not np.any(delta):
             # Nothing moved: every update below would add zero.
             continue
-        run.sold[:, run.year_index[when.year]] += np.maximum(-delta, 0.0)
         if run.accounts_by_id[account_id].tax_treatment in regime.actual_return_treatments():
             run.tax_year.add_inflow(delta)
         realized_gains[account_id] = _apply_basis_move(run.basis, run.balances, account_id, delta)
@@ -2024,7 +2093,7 @@ def _sweep_cash(run: _Run, when: date, inflation_factor: float, vve_now: float) 
 def _charge_withdrawal_tax(
     run: _Run, when: date, moved: dict[int, np.ndarray], realized_gains: dict[int, np.ndarray]
 ) -> None:
-    """Tax on what the sweep withdrew this month.
+    """Tax on what the sweep or a rebalance sold this month.
 
     Charged on the gross sum taken out, so cash nets less than the sale raised and the
     buffer is left short by the tax; the next month's sweep closes the gap. Deliberately

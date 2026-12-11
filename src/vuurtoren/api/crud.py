@@ -29,6 +29,7 @@ from vuurtoren.tax.regime import regime_for
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+    from decimal import Decimal
 
     from pydantic import BaseModel
     from sqlalchemy.orm import Session
@@ -143,6 +144,37 @@ def _validate_milestone(body: MilestoneIn, session: Session) -> None:
     unknown = sorted({i for i in named if i is not None and i not in ids})
     if unknown:
         raise HTTPException(status_code=422, detail=f"unknown person id(s) {unknown}")
+    if isinstance(body.params, domain.Rebalance):
+        _check_rebalance_accounts(session, body.household_id, body.params.equity_share)
+
+
+def _check_rebalance_accounts(session: Session, household_id: int, share: Decimal) -> None:
+    """Refuse a rebalance with no equity or no bond account to put its share into.
+
+    Only the kinds and treatments are known here; whether an account is liquid yet
+    depends on the month it fires, which the projection checks. A side whose share is
+    zero needs no account.
+    """
+    country = household_or_404(session, household_id).tax_country
+    try:
+        excluded = regime_for(country).sweep_excluded_treatments()
+    except KeyError:
+        excluded = frozenset()
+    kinds = {
+        row.kind
+        for row in session.query(AccountRow).filter(AccountRow.household_id == household_id)
+        if row.tax_treatment not in excluded
+    }
+    needed = {"an equity account": (domain.AccountKind.EQUITY, share > 0)}
+    needed["a bond account"] = (domain.AccountKind.BOND, share < 1)
+    missing = [name for name, (kind, wanted) in needed.items() if wanted and kind not in kinds]
+    if missing:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"a rebalance to {share} equity needs {' and '.join(missing)} outside a pension"
+            ),
+        )
 
 
 _register_crud(router, "households", "household", HouseholdRow, HouseholdIn, domain.Household)

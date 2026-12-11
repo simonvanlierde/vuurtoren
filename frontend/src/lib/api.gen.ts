@@ -1511,7 +1511,7 @@ export interface components {
             /** Label */
             label: string;
             /** Params */
-            params: components["schemas"]["BuyProperty-Input"] | components["schemas"]["ExtraRepayment-Input"] | components["schemas"]["SellProperty-Input"] | components["schemas"]["IncomeChange-Input"] | components["schemas"]["ExpenseChange-Input"] | components["schemas"]["LumpSumIn-Input"] | components["schemas"]["LumpSumOut-Input"] | components["schemas"]["Retire-Input"] | components["schemas"]["ContributionChange-Input"] | components["schemas"]["ChangeTaxResidence-Input"];
+            params: components["schemas"]["BuyProperty-Input"] | components["schemas"]["ExtraRepayment-Input"] | components["schemas"]["SellProperty-Input"] | components["schemas"]["IncomeChange-Input"] | components["schemas"]["ExpenseChange-Input"] | components["schemas"]["LumpSumIn-Input"] | components["schemas"]["LumpSumOut-Input"] | components["schemas"]["Retire-Input"] | components["schemas"]["ContributionChange-Input"] | components["schemas"]["ChangeTaxResidence-Input"] | components["schemas"]["Rebalance-Input"];
             /** On Date */
             on_date?: string | null;
             /** Age Person Id */
@@ -1535,7 +1535,7 @@ export interface components {
             /** Label */
             label: string;
             /** Params */
-            params: components["schemas"]["BuyProperty-Output"] | components["schemas"]["ExtraRepayment-Output"] | components["schemas"]["SellProperty-Output"] | components["schemas"]["IncomeChange-Output"] | components["schemas"]["ExpenseChange-Output"] | components["schemas"]["LumpSumIn-Output"] | components["schemas"]["LumpSumOut-Output"] | components["schemas"]["Retire-Output"] | components["schemas"]["ContributionChange-Output"] | components["schemas"]["ChangeTaxResidence-Output"];
+            params: components["schemas"]["BuyProperty-Output"] | components["schemas"]["ExtraRepayment-Output"] | components["schemas"]["SellProperty-Output"] | components["schemas"]["IncomeChange-Output"] | components["schemas"]["ExpenseChange-Output"] | components["schemas"]["LumpSumIn-Output"] | components["schemas"]["LumpSumOut-Output"] | components["schemas"]["Retire-Output"] | components["schemas"]["ContributionChange-Output"] | components["schemas"]["ChangeTaxResidence-Output"] | components["schemas"]["Rebalance-Output"];
             /** On Date */
             on_date: string | null;
             /** Age Person Id */
@@ -1562,7 +1562,7 @@ export interface components {
             /** Age Years */
             age_years?: number | null;
             /** Params */
-            params: components["schemas"]["BuyProperty-Input"] | components["schemas"]["ExtraRepayment-Input"] | components["schemas"]["SellProperty-Input"] | components["schemas"]["IncomeChange-Input"] | components["schemas"]["ExpenseChange-Input"] | components["schemas"]["LumpSumIn-Input"] | components["schemas"]["LumpSumOut-Input"] | components["schemas"]["Retire-Input"] | components["schemas"]["ContributionChange-Input"] | components["schemas"]["ChangeTaxResidence-Input"];
+            params: components["schemas"]["BuyProperty-Input"] | components["schemas"]["ExtraRepayment-Input"] | components["schemas"]["SellProperty-Input"] | components["schemas"]["IncomeChange-Input"] | components["schemas"]["ExpenseChange-Input"] | components["schemas"]["LumpSumIn-Input"] | components["schemas"]["LumpSumOut-Input"] | components["schemas"]["Retire-Input"] | components["schemas"]["ContributionChange-Input"] | components["schemas"]["ChangeTaxResidence-Input"] | components["schemas"]["Rebalance-Input"];
         };
         /**
          * MonteCarloFireOut
@@ -1874,6 +1874,42 @@ export interface components {
             fire: components["schemas"]["FireOut"];
             /** Cash Shortfall */
             cash_shortfall: (string | null)[];
+        };
+        /**
+         * Rebalance
+         * @description Milestone params: move money so equity is `equity_share` of the liquid investments.
+         *
+         *     Over the liquid EQUITY and BOND accounts only: a pension, a locked account and a
+         *     wrapper the regime keeps surplus cash out of stay as they are. Within each kind the
+         *     accounts keep their relative weights. A sale is taxed as any other sale, so under a
+         *     realization tax it costs the tax on the gain. A glidepath is several of these.
+         */
+        "Rebalance-Input": {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "rebalance";
+            /** Equity Share */
+            equity_share: number | string;
+        };
+        /**
+         * Rebalance
+         * @description Milestone params: move money so equity is `equity_share` of the liquid investments.
+         *
+         *     Over the liquid EQUITY and BOND accounts only: a pension, a locked account and a
+         *     wrapper the regime keeps surplus cash out of stay as they are. Within each kind the
+         *     accounts keep their relative weights. A sale is taxed as any other sale, so under a
+         *     realization tax it costs the tax on the gain. A glidepath is several of these.
+         */
+        "Rebalance-Output": {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "rebalance";
+            /** Equity Share */
+            equity_share: string;
         };
         /**
          * Retire

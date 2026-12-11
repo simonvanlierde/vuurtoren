@@ -47,6 +47,10 @@ const MONEY_KEYS = new Set([
   "gift_used",
 ]);
 
+// Stored as fractions; shown as the percentages a user thinks in (0.044 -> 4,4%).
+const RATE_KEYS = new Set(["equity_share", "annual_rate"]);
+const RATE_FORMAT = new Intl.NumberFormat("nl-NL", { style: "percent", maximumFractionDigits: 2 });
+
 // Projected figures: whole euros only — cents on a 2085 median are noise dressed as
 // precision (money.ts documents the rule). Milestone params keep formatMoney: those are
 // stored amounts, not projections.
@@ -78,6 +82,7 @@ const PARAM_LABEL: Record<ParamKey, MsgKey> = {
   new_amount_monthly: "editor.milestone.newAmount",
   country: "editor.milestone.country",
   retag: "editor.milestone.retag",
+  equity_share: "editor.milestone.equityShare",
 };
 
 const ID_KEYS = {
@@ -119,6 +124,8 @@ function paramRows(
         lines = [String(v).toUpperCase()];
       } else if (typeof v === "boolean") {
         lines = [t(v ? "common.yes" : "common.no")];
+      } else if (RATE_KEYS.has(k)) {
+        lines = [RATE_FORMAT.format(Number(v))];
       } else if (MONEY_KEYS.has(k) && (typeof v === "string" || typeof v === "number")) {
         lines = [formatMoney(String(v))];
       } else {
