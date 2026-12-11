@@ -362,6 +362,60 @@ export function allocationScenarios(input: AllocationInput): ScenarioCreate[] {
   });
 }
 
+export interface GlidepathInput {
+  householdId: number;
+  /** Equity share of the liquid investments at the first step, in percentage points. */
+  startPct: number;
+  /** Equity share at the last step, in percentage points. */
+  endPct: number;
+  /** Yearly steps after the first; the glide has `years + 1` rebalances. */
+  years: number;
+  /** The first step: a date (first of the month, ISO) or a person's age, as a milestone fires. */
+  trigger: { onDate: string } | { personId: number; age: number };
+}
+
+/** A share in tenths of a percentage point as the API's Decimal fraction: 725 is "0.725". */
+const tenthsAsShare = (tenths: number): string =>
+  `${Math.floor(tenths / 1000)}.${String(tenths % 1000).padStart(3, "0")}`;
+const tenthsAsPct = (tenths: number): string => `${String(tenths / 10).replace(".", ",")}%`;
+
+/** A glidepath: one `rebalance` a year from the start share to the end share, linear, so
+ * equity falls as the date the money is needed comes closer. Its twin rebalances to
+ * the start share on the same dates, so the overlay compares the glide and nothing else:
+ * both pay the same yearly rebalancing tax under a realization regime.
+ *
+ * Shares are whole tenths of a point, built as integers, so the strings carry no float
+ * drift and the last step is exactly the end share.
+ */
+export function glidepathScenarios(input: GlidepathInput): ScenarioCreate[] {
+  const start = Math.round(input.startPct * 10);
+  const end = Math.round(input.endPct * 10);
+  const n = input.years;
+  const trigger = input.trigger;
+  const scenario = (name: string, shareAt: (i: number) => number): ScenarioCreate => ({
+    household_id: input.householdId,
+    name,
+    overrides: {
+      added_milestones: Array.from({ length: n + 1 }, (_, i) => ({
+        // Synthetic ids, negative so they never collide with a stored milestone.
+        id: -(i + 1),
+        household_id: input.householdId,
+        label: `Rebalance ${tenthsAsPct(shareAt(i))}`,
+        ...("onDate" in trigger
+          ? { on_date: monthsAfter(trigger.onDate, 12 * i) }
+          : { age_person_id: trigger.personId, age_years: trigger.age + i }),
+        params: { type: "rebalance", equity_share: tenthsAsShare(shareAt(i)) },
+      })),
+    },
+  });
+  return [
+    scenario(`Glidepath ${tenthsAsPct(start)} → ${tenthsAsPct(end)}`, (i) =>
+      n === 0 ? end : start + Math.round(((end - start) * i) / n),
+    ),
+    scenario(`No glide ${tenthsAsPct(start)}`, () => start),
+  ];
+}
+
 export function standardTaxScenarios(householdId: number, fromYear: number): ScenarioCreate[] {
   const years: number[] = [];
   for (let y = fromYear; y <= HORIZON_END_YEAR; y++) years.push(y);

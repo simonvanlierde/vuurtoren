@@ -5,6 +5,7 @@ import {
   allocationScenarios,
   buildOverlayRows,
   changesSomething,
+  glidepathScenarios,
   hasUserTaxOverride,
   incomeShockScenarios,
   rentVsBuyScenarios,
@@ -348,5 +349,94 @@ describe("changesSomething", () => {
     expect(changesSomething(overrides({ tax: { NL: { 2026: { box3_rate: "0.40" } } } }))).toBe(
       true,
     );
+  });
+});
+
+describe("glidepathScenarios", () => {
+  type Ms = {
+    on_date?: string;
+    age_person_id?: number;
+    age_years?: number;
+    params: { type: string; equity_share: string };
+  };
+  const milestones = (s: { overrides: InlineOverrides }) => s.overrides.added_milestones as Ms[];
+  const [glide, flat] = glidepathScenarios({
+    householdId: 7,
+    startPct: 80,
+    endPct: 40,
+    years: 10,
+    trigger: { onDate: "2040-01-01" },
+  });
+
+  it("emits one rebalance a year, start and end included", () => {
+    const ms = milestones(glide);
+    expect(ms).toHaveLength(11);
+    expect(ms.every((m) => m.params.type === "rebalance")).toBe(true);
+    expect(ms.map((m) => m.on_date).slice(0, 3)).toEqual([
+      "2040-01-01",
+      "2041-01-01",
+      "2042-01-01",
+    ]);
+    expect(ms.at(-1)?.on_date).toBe("2050-01-01");
+  });
+
+  it("glides linearly from the start share to exactly the end share", () => {
+    expect(milestones(glide).map((m) => m.params.equity_share)).toEqual([
+      "0.800",
+      "0.760",
+      "0.720",
+      "0.680",
+      "0.640",
+      "0.600",
+      "0.560",
+      "0.520",
+      "0.480",
+      "0.440",
+      "0.400",
+    ]);
+  });
+
+  it("writes shares with no float drift, rounded to a tenth of a point", () => {
+    // 0.7 - 0.1 * 3 is 0.39999999999999997 in floats; a third of a point is not a tenth.
+    const [s] = glidepathScenarios({
+      householdId: 7,
+      startPct: 72.5,
+      endPct: 40,
+      years: 3,
+      trigger: { onDate: "2040-01-01" },
+    });
+    expect(milestones(s).map((m) => m.params.equity_share)).toEqual([
+      "0.725",
+      "0.617",
+      "0.508",
+      "0.400",
+    ]);
+    expect(s.name).toBe("Glidepath 72,5% → 40%");
+  });
+
+  it("pairs the glide with a twin that rebalances to the start share on the same dates", () => {
+    const ms = milestones(flat);
+    expect(flat.name).toBe("No glide 80%");
+    expect(ms).toHaveLength(11);
+    expect(ms.map((m) => m.on_date)).toEqual(milestones(glide).map((m) => m.on_date));
+    expect(new Set(ms.map((m) => m.params.equity_share))).toEqual(new Set(["0.800"]));
+  });
+
+  it("fires by age, one year of age per step", () => {
+    const [s] = glidepathScenarios({
+      householdId: 7,
+      startPct: 90,
+      endPct: 50,
+      years: 2,
+      trigger: { personId: 3, age: 55 },
+    });
+    const ms = milestones(s);
+    expect(ms.map((m) => [m.age_person_id, m.age_years, m.on_date])).toEqual([
+      [3, 55, undefined],
+      [3, 56, undefined],
+      [3, 57, undefined],
+    ]);
+    // Synthetic ids, negative and distinct so the engine fires them in order.
+    expect(new Set(ms.map((m) => (m as unknown as { id: number }).id)).size).toBe(3);
   });
 });

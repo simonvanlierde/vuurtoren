@@ -1,4 +1,4 @@
-/** Parts the five scenario-template forms share: their props, and labelled controls built
+/** Parts the six scenario-template forms share: their props, and labelled controls built
  * on the app's own `Input` and `NativeSelect` so they keep the 44px touch floor. */
 import type * as React from "react";
 import { Input } from "@/components/ui/input";

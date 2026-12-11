@@ -1324,6 +1324,30 @@ msgstr "Add an expense cash flow first — this template declines one."
 msgid "plan.scenarios.smile.hint"
 msgstr "Real spending drifts down through the active retirement years, then flattens — one step per year, each quoted in that year''s euros. Healthcare is a flat budget line in the Netherlands, so this declines and levels off rather than turning back up as US curves do."
 
+msgid "plan.scenarios.glidepath.heading"
+msgstr "Glidepath"
+
+msgid "plan.scenarios.glidepath.startLabel"
+msgstr "Equity at start %"
+
+msgid "plan.scenarios.glidepath.endLabel"
+msgstr "Equity at end %"
+
+msgid "plan.scenarios.glidepath.triggerLabel"
+msgstr "Starts"
+
+msgid "plan.scenarios.glidepath.monthLabel"
+msgstr "Month"
+
+msgid "plan.scenarios.glidepath.yearsLabel"
+msgstr "Over (years)"
+
+msgid "plan.scenarios.glidepath.addButton"
+msgstr "Add glidepath scenarios"
+
+msgid "plan.scenarios.glidepath.hint"
+msgstr "You are at '{'current'}' equity today. One rebalance a year moves the liquid equity and bond accounts in a straight line from the start share to the end share. A twin rebalances to the start share on the same dates, so the comparison shows the glide and not the cost of rebalancing. Pensions and locked accounts stay as they are."
+
 msgid "plan.scenarios.allocation.heading"
 msgstr "Allocation"
 
