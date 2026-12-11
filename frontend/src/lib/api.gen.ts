@@ -816,7 +816,7 @@ export interface components {
         AccountKind: "cash" | "equity" | "bond" | "real_estate" | "pension" | "debt";
         /**
          * ActualAccount
-         * @description One account and its balance in euros.
+         * @description One account and its balance, over every live transaction including future ones.
          */
         ActualAccount: {
             /** Id */
@@ -840,13 +840,15 @@ export interface components {
         };
         /**
          * ActualPreview
-         * @description What an export would bring in.
+         * @description What an export would bring in. Amounts are in the budget's own currency.
          */
         ActualPreview: {
             /** Budget Name */
             budget_name: string | null;
-            /** As Of */
-            as_of: string | null;
+            /** First Month */
+            first_month: string | null;
+            /** Last Month */
+            last_month: string | null;
             /** Months */
             months: number;
             /** Accounts */
@@ -855,6 +857,10 @@ export interface components {
             spending: components["schemas"]["GroupSpending"][];
             /** Income Monthly Average */
             income_monthly_average: string;
+            /** Uncategorized Inflow Monthly Average */
+            uncategorized_inflow_monthly_average: string;
+            /** Warnings */
+            warnings?: string[];
         };
         /**
          * AssumptionsIn
@@ -1325,7 +1331,7 @@ export interface components {
         };
         /**
          * GroupSpending
-         * @description A category group's average monthly spending in euros.
+         * @description A category group's average monthly spending, net of refunds.
          */
         GroupSpending: {
             /** Group */
