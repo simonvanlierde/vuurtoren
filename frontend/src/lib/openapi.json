@@ -4881,6 +4881,7 @@
           },
           "n_runs": {
             "type": "integer",
+            "maximum": 2000.0,
             "minimum": 1.0,
             "title": "N Runs",
             "default": 1000
@@ -5397,6 +5398,7 @@
           },
           "n_runs": {
             "type": "integer",
+            "maximum": 2000.0,
             "minimum": 1.0,
             "title": "N Runs",
             "default": 1000
@@ -5693,11 +5695,14 @@
           },
           "points": {
             "type": "integer",
+            "maximum": 60.0,
+            "minimum": 2.0,
             "title": "Points",
             "default": 25
           },
           "n_runs": {
             "type": "integer",
+            "maximum": 2000.0,
             "minimum": 1.0,
             "title": "N Runs",
             "default": 500

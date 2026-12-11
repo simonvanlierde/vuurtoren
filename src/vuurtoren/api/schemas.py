@@ -222,6 +222,8 @@ class AssumptionsIn(BaseModel):
 
 
 _MAX_PROJECT_RUNS = 10_000
+MAX_SOLVE_RUNS = 2000
+MAX_SWEEP_POINTS = 60
 """Each run is a full (n_months,) series per account; past this a request is a memory
 problem, not a sharper fan chart."""
 
@@ -282,8 +284,8 @@ class SolveGoal(BaseModel):
     """net_worth_at: the end-year net worth to land on. 0 is die-with-zero."""
     probability: float | None = Field(None, gt=0, lt=1)
     """success_at_least: the Monte Carlo solvency fraction to hold."""
-    n_runs: int = Field(1000, ge=1)
-    """success_at_least: Monte Carlo runs per bisection step (capped server-side)."""
+    n_runs: int = Field(1000, ge=1, le=MAX_SOLVE_RUNS)
+    """success_at_least: Monte Carlo runs per bisection step."""
     min_end_net_worth: float | None = None
     """success_at_least: the bequest floor, as on `ProjectRequest`. None keeps plain
     solvency."""
@@ -320,7 +322,7 @@ class RetirementRequest(PlanRequestBase):
     absolute amount before sending, so the server has no opinion about which produced it."""
     at_date: date | None = None
     probability: float | None = Field(None, gt=0, lt=1)
-    n_runs: int = Field(1000, ge=1)
+    n_runs: int = Field(1000, ge=1, le=MAX_SOLVE_RUNS)
 
 
 class SensitivityRequest(PlanRequestBase):
@@ -337,8 +339,8 @@ class SweepRequest(PlanRequestBase):
     """Request body for /api/sweep — like SolveRequest but a whole curve, not one answer."""
 
     knob: Literal["monthly_spending", "monthly_contributions"]
-    points: int = 25
-    n_runs: int = Field(500, ge=1)
+    points: int = Field(25, ge=2, le=MAX_SWEEP_POINTS)
+    n_runs: int = Field(500, ge=1, le=MAX_SOLVE_RUNS)
 
 
 class FbarRequest(ProjectRequest):
