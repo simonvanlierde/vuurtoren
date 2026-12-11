@@ -4,8 +4,9 @@ import { translators } from "./i18n";
 import {
   formatTaxValue,
   groupTaxFields,
+  readTaxInput,
   type TaxField,
-  taxInputValue,
+  taxInputText,
   taxValueError,
 } from "./taxFields";
 
@@ -174,10 +175,11 @@ describe("taxValueError", () => {
     expect(taxValueError("-1", "currency")).toBe("plan.tax.error.negativeMoney");
   });
 
-  it("requires whole years but ranges neither: the annotation also covers ages", () => {
+  it("requires whole years of 0 or more but no upper bound: the annotation also covers ages", () => {
     expect(taxValueError("2028", "year")).toBeNull();
     expect(taxValueError("35", "year")).toBeNull();
     expect(taxValueError("2028.5", "year")).toBe("plan.tax.error.wholeYear");
+    expect(taxValueError("-5", "year")).toBe("plan.tax.error.wholeYear");
   });
 
   it("names an empty or unparseable box rather than sending it to the engine", () => {
@@ -188,13 +190,53 @@ describe("taxValueError", () => {
   });
 });
 
-describe("taxInputValue", () => {
-  it("reads a decimal comma in a rate", () => {
-    expect(taxInputValue("0,41", "/1")).toBe("0.41");
+describe("taxInputText", () => {
+  it.each([
+    ["0.36", "/1", "36"],
+    ["0.0144", "/1", "1,44"],
+    ["0.40", "/1", "40"],
+    ["59357", "currency", "59357"],
+    ["2028", "year", "2028"],
+  ] as const)("pre-fills %s (%s) as %s", (value, unit, text) => {
+    expect(taxInputText(value, unit)).toBe(text);
   });
+});
 
-  it("refuses a comma in money: 59,357 is a grouped amount, not 59.357", () => {
-    const value = taxInputValue("59,357", "currency");
-    expect(taxValueError(value, "currency")).toBe("plan.tax.error.notANumber");
+describe("readTaxInput", () => {
+  // The panel shows "€ 60.000" beside the box, so a Dutch reader types it back that way.
+  // `Number()` read "60.000" as 60 and committed it.
+  it.each([
+    ["currency", "nl", "60.000", "60000", null],
+    ["currency", "nl", "60000", "60000", null],
+    // DESIGN.md's Dutch Numbers Rule: a reading a factor 1000 apart is refused in en.
+    ["currency", "en", "60,000", null, "editor.amountAmbiguous"],
+    ["currency", "en", "60,000.00", "60000.00", null],
+    ["currency", "en", "60000", "60000", null],
+    ["currency", "en", "1.250", null, "editor.amountAmbiguous"],
+    ["currency", "nl", "-1", "-1", "plan.tax.error.negativeMoney"],
+    ["currency", "nl", "59.357,50", "59357.50", null],
+    // A rate is typed in percentage points, as the cell beside it shows it: "1" used to
+    // be read as 100 %.
+    ["/1", "nl", "36", "0.36", null],
+    ["/1", "en", "36", "0.36", null],
+    ["/1", "nl", "36%", "0.36", null],
+    ["/1", "nl", "1,44", "0.0144", null],
+    ["/1", "en", "1.44", "0.0144", null],
+    ["/1", "nl", "1", "0.01", null],
+    ["/1", "nl", "0", "0.00", null],
+    ["/1", "nl", "0,36", "0.0036", null],
+    ["/1", "nl", "101", "1.01", "plan.tax.error.rateRange"],
+    ["/1", "nl", "-1", "-0.01", "plan.tax.error.rateRange"],
+    ["year", "nl", "2028", "2028", null],
+    ["year", "en", "35", "35", null],
+    ["year", "nl", "2.026", "2026", null],
+    ["year", "en", "2.026", null, "editor.amountAmbiguous"],
+    ["year", "nl", "1,5", "1.5", "plan.tax.error.wholeYear"],
+    ["year", "nl", "-5", "-5", "plan.tax.error.wholeYear"],
+    [null, "nl", "0,5", "0.5", null],
+    ["currency", "nl", "", null, "plan.tax.error.empty"],
+    ["/1", "en", "nul", null, "plan.tax.error.notANumber"],
+  ] as const)("%s, %s: %s reads as %s (error %s)", (unit, locale, typed, value, error) => {
+    expect(readTaxInput(typed, unit, locale)).toEqual({ value, error });
   });
 });

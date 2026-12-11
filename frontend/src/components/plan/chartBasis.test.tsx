@@ -5,6 +5,7 @@ import { I18nProvider } from "../../lib/i18n";
 import { formatEuros } from "../../lib/money";
 import { CrossoverPanel } from "./CrossoverPanel";
 import { CumulativeTaxPanel } from "./CumulativeTaxPanel";
+import { bandColumns } from "./OnzekerheidLens";
 import { SensitivityPanel } from "./SensitivityPanel";
 
 beforeAll(() => {
@@ -91,5 +92,20 @@ describe("the sensitivity tornado", () => {
 
   it("names no euro basis for a ranking in years", () => {
     expect(en(<SensitivityPanel data={result("fi_year")} />)).not.toContain("euros");
+  });
+});
+
+describe("the uncertainty CSV", () => {
+  it("exports the bands the fan draws, named by their basis", () => {
+    const bands = { p10: [100.4], p50: [200.6], p90: [300] };
+    const real = bandColumns(["2040-01-01"], bands, true);
+    expect(real.map((c) => c.header)).toEqual([
+      "month",
+      "p10_eur_real",
+      "p50_eur_real",
+      "p90_eur_real",
+    ]);
+    expect(real.slice(1).map((c) => c.values)).toEqual([[100], [201], [300]]);
+    expect(bandColumns(["2040-01-01"], bands, false)[1].header).toBe("p10_eur_nominal");
   });
 });

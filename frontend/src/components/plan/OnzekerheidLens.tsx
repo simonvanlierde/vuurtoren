@@ -14,6 +14,7 @@ import {
   usePeople,
   useProjectionBands,
 } from "../../lib/api";
+import type { CsvColumn } from "../../lib/downloadCsv";
 import { apiErrorText } from "../../lib/fieldErrors";
 import { useLocale, useT } from "../../lib/i18n";
 import { formatEuros, formatPercent } from "../../lib/money";
@@ -29,6 +30,20 @@ import { OutcomesPanel } from "./OutcomesPanel";
 import { SpendingCuts } from "./SpendingCuts";
 
 const RUN_OPTIONS = [1_000, 5_000, 10_000] as const;
+
+type Bands = { p10: number[]; p50: number[]; p90: number[] };
+
+/** The CSV of the fan as drawn: the same bands, deflated or not, headed by that basis. */
+export function bandColumns(months: string[], bands: Bands, real: boolean): CsvColumn[] {
+  const basis = real ? "real" : "nominal";
+  return [
+    { header: "month", values: months },
+    ...(["p10", "p50", "p90"] as const).map((p) => ({
+      header: `${p}_eur_${basis}`,
+      values: bands[p].map((v) => Math.round(v)),
+    })),
+  ];
+}
 
 /** THE BEAM + success probability. Monte Carlo only ever
  * runs behind the explicit Run button in the deck's Settings tab — never on
@@ -161,12 +176,7 @@ export function OnzekerheidLens({
             </div>
             <CsvButton
               filename="onzekerheid-banden.csv"
-              columns={[
-                { header: "month", values: result.months },
-                { header: "p10_eur_nominal", values: result.bands.p10.map((v) => Math.round(v)) },
-                { header: "p50_eur_nominal", values: result.bands.p50.map((v) => Math.round(v)) },
-                { header: "p90_eur_nominal", values: result.bands.p90.map((v) => Math.round(v)) },
-              ]}
+              columns={bandColumns(result.months, bands, plan.realTerms)}
             />
           </div>
         </section>
