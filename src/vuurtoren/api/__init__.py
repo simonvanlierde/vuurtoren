@@ -21,7 +21,7 @@ from sqlalchemy.exc import IntegrityError
 from starlette.datastructures import Headers
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from vuurtoren.api import compute, crud, export, meta, pricing, reporting
+from vuurtoren.api import compute, crud, export, imports, meta, pricing, reporting
 from vuurtoren.api.deps import _engine, get_session
 
 if TYPE_CHECKING:
@@ -106,7 +106,7 @@ def _validation_error_handler(_request: Request, exc: RequestValidationError) ->
     return JSONResponse(status_code=422, content={"detail": detail})
 
 
-for _module in (crud, reporting, compute, export, meta, pricing):
+for _module in (crud, reporting, compute, export, imports, meta, pricing):
     app.include_router(_module.router)
 
 # Static mount for the built frontend — added last so it never shadows /api.

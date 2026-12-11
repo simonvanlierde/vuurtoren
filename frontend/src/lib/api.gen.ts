@@ -470,6 +470,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/import/actual/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Actual
+         * @description Accounts with balances, 12-month spending per category group, and income.
+         *
+         *     Anything that is not a readable Actual Budget export is a 422 that says why.
+         */
+        post: operations["preview_actual_api_import_actual_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tax-config": {
         parameters: {
             query?: never;
@@ -792,6 +814,54 @@ export interface components {
          * @enum {string}
          */
         AccountKind: "cash" | "equity" | "bond" | "real_estate" | "pension" | "debt";
+        /**
+         * ActualAccount
+         * @description One account and its balance, over every live transaction including future ones.
+         */
+        ActualAccount: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Balance */
+            balance: string;
+            /** Offbudget */
+            offbudget: boolean;
+            /** Closed */
+            closed: boolean;
+        };
+        /**
+         * ActualFileIn
+         * @description An Actual Budget export zip, as Actual's "Export data" saves it.
+         */
+        ActualFileIn: {
+            /** File B64 */
+            file_b64: string;
+        };
+        /**
+         * ActualPreview
+         * @description What an export would bring in. Amounts are in the budget's own currency.
+         */
+        ActualPreview: {
+            /** Budget Name */
+            budget_name: string | null;
+            /** First Month */
+            first_month: string | null;
+            /** Last Month */
+            last_month: string | null;
+            /** Months */
+            months: number;
+            /** Accounts */
+            accounts: components["schemas"]["ActualAccount"][];
+            /** Spending */
+            spending: components["schemas"]["GroupSpending"][];
+            /** Income Monthly Average */
+            income_monthly_average: string;
+            /** Uncategorized Inflow Monthly Average */
+            uncategorized_inflow_monthly_average: string;
+            /** Warnings */
+            warnings?: string[];
+        };
         /**
          * AssumptionsIn
          * @description Economy-wide assumptions for one projection run.
@@ -1258,6 +1328,16 @@ export interface components {
             contributions: number[];
             /** Housing */
             housing: number[];
+        };
+        /**
+         * GroupSpending
+         * @description A category group's average monthly spending, net of refunds.
+         */
+        GroupSpending: {
+            /** Group */
+            group: string | null;
+            /** Monthly Average */
+            monthly_average: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -3819,6 +3899,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_actual_api_import_actual_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActualFileIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActualPreview"];
+                };
             };
             /** @description Validation Error */
             422: {
