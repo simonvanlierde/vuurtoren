@@ -298,8 +298,8 @@ primary action uses a full-strength foreground border (`emphasis`) rather than a
   `parseAmountInput` (the Dutch Numbers Rule). A stored amount pre-fills with the decimal
   comma and no grouping (`140000,00`).
 - **Range slider:** a hairline ink rail and a 24 px ink thumb, neutral by the One Light
-  Rule; amber appears only as the opaque focus ring around the thumb. `py-3.5` gives a
-  44 px hit area.
+  Rule; amber appears only as the opaque focus ring around the thumb. `min-h-11` gives a
+  44 px hit area. Under forced colours the rail is `CanvasText` and the thumb `ButtonText`.
 
 ### Navigation
 

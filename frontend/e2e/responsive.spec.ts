@@ -196,6 +196,22 @@ test("a phone lists each cash flow as a card with its details and Edit", async (
   }
 });
 
+test.describe("Phone touch targets", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test("every rail slider is at least 44px tall", async ({ page }) => {
+    await page.goto("/#plan");
+    await page.getByText("Assumptions", { exact: true }).first().tap();
+    const sliders = page.locator("input[type=range]");
+    await expect(sliders.first()).toBeVisible();
+    expect(await sliders.count()).toBeGreaterThanOrEqual(3);
+    for (const slider of await sliders.all()) {
+      if (!(await slider.isVisible())) continue;
+      expect((await slider.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    }
+  });
+});
+
 test("the final age label fits the Dutch chart at 320px", async ({ browser, request, baseURL }) => {
   const [household] = await (await request.get("/api/households")).json();
   const page = await browser.newPage({

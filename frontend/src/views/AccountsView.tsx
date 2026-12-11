@@ -259,7 +259,7 @@ export function AccountsView() {
               <dt className="flex items-center gap-2 text-sm">
                 <span
                   aria-hidden="true"
-                  className="inline-block size-2.5 rounded-sm"
+                  className="inline-block size-2.5 rounded-sm forced-color-adjust-none"
                   style={{ backgroundColor: KIND_COLORS[kind] ?? SERIES.neutral }}
                 />
                 {t(`today.kind.${kind}`)}

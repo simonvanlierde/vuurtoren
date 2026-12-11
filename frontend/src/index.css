@@ -47,11 +47,11 @@
   /* The projection sliders. Bare `input[type=range]` renders in the OS accent — blue on
    * Chrome — with a ~16px thumb that is hard to land on with a thumb. They are controls,
    * not the beam, so they stay neutral ink (the One Light Rule): a hairline rail and an
-   * ink 24px thumb, with amber only on the focus ring. The padding gives the control a
+   * ink 24px thumb, with amber only on the focus ring. `min-h-11` gives the control a
    * 44px touch height without moving the visual rail. `appearance: none` is what lets
    * the thumb take a colour in both engines. */
   .slider {
-    @apply w-full touch-manipulation bg-transparent py-3.5;
+    @apply min-h-11 w-full touch-manipulation bg-transparent py-3.5;
     appearance: none;
     accent-color: var(--foreground);
   }
@@ -86,7 +86,31 @@
     box-shadow: 0 0 0 3px var(--ring);
   }
 
+  /* Forced colours would reset the rail and thumb backgrounds to Canvas and leave
+   * nothing drawn, so they take system colours themselves. */
   @media (forced-colors: active) {
+    .slider {
+      forced-color-adjust: none;
+    }
+
+    /* One rule per engine: a selector list with the other engine's pseudo-element is
+     * dropped whole. */
+    .slider::-webkit-slider-runnable-track {
+      background: CanvasText;
+    }
+
+    .slider::-moz-range-track {
+      background: CanvasText;
+    }
+
+    .slider::-webkit-slider-thumb {
+      background: ButtonText;
+    }
+
+    .slider::-moz-range-thumb {
+      background: ButtonText;
+    }
+
     .slider:focus-visible {
       outline: 2px solid Highlight;
       outline-offset: 2px;
