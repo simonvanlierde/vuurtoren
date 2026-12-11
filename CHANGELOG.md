@@ -6,7 +6,7 @@ All notable changes to vuurtoren are listed here. The format follows
 
 ## [Unreleased]
 
-## [0.3.0] - YYYY-MM-DD
+## [0.3.0] - 2026-12-11
 
 ### Upgrading
 
