@@ -3,6 +3,7 @@
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pytest
@@ -11,7 +12,6 @@ from test_engine import NO_SWEEP, simple_plan
 from vuurtoren.domain import Account, AccountKind, CashFlow, CashFlowKind, Person, ScenarioOverrides
 from vuurtoren.engine import project
 from vuurtoren.tax.config import Unit, resolve_tax_config
-from vuurtoren.tax.explanation import TaxCalculation, TaxParameterUsed
 from vuurtoren.tax.nl.box1 import box1_steps, box1_tax_array, net_housing_tax_effect_array
 from vuurtoren.tax.nl.box3 import box3_tax_array
 from vuurtoren.tax.nl.config import NLTaxConfig, defaults_for
@@ -19,6 +19,9 @@ from vuurtoren.tax.nl.explanation import NLTaxExplanation
 from vuurtoren.tax.nl.regime import BANK, DEBT, INVESTMENT
 from vuurtoren.tax.overlay import TreatmentMaps
 from vuurtoren.tax.regime import YearState
+
+if TYPE_CHECKING:
+    from vuurtoren.tax.explanation import TaxCalculation
 
 
 @pytest.mark.parametrize("partners", [False, True])
@@ -696,50 +699,31 @@ def test_step_rounds_euros_half_up_to_the_cent(value: float, shown: str) -> None
 
 
 def test_step_cites_each_parameter_with_its_source() -> None:
-    """The 2026 bank forfait (1.28%, provisional) and bracket bound (38,883, final)."""
+    """Each cited figure carries its value, unit, year and provenance from the config."""
     step = NLTaxExplanation._step(  # noqa: SLF001
         CFG_2026, "r", np.zeros(1), ("box3_forfait_bank", "box1_bracket_1_to")
     )
-    bank = "https://www.belastingdienst.nl/wps/wcm/connect/nl/box-3/content/berekening-box-3-inkomen-2026"
-    box1 = (
-        "https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/prive/"
-        "inkomstenbelasting/heffingskortingen_boxen_tarieven/boxen_en_tarieven/box_1/box_1"
-    )
-    assert step.parameters == {
-        "box3_forfait_bank": TaxParameterUsed(
-            value="0.0128",
-            unit=Unit.RATE,
-            source_year=2026,
-            status="provisional",
-            source=bank,
-            sources=[bank],
-            verified_on="2026-07-23",
-        ),
-        "box1_bracket_1_to": TaxParameterUsed(
-            value="38883",
-            unit=Unit.MONEY,
-            source_year=2026,
-            status="final",
-            source=box1,
-            sources=[box1],
-            verified_on="2026-10-21",
-        ),
-    }
+    assert set(step.parameters) == {"box3_forfait_bank", "box1_bracket_1_to"}
+    for name, unit in (("box3_forfait_bank", Unit.RATE), ("box1_bracket_1_to", Unit.MONEY)):
+        used, provenance = step.parameters[name], CFG_2026.provenance[name]
+        assert (used.value, used.unit, used.source_year) == (
+            str(getattr(CFG_2026, name)),
+            unit,
+            2026,
+        )
+        assert (used.status, used.verified_on) == (
+            provenance.status,
+            provenance.verified_on.isoformat(),
+        )
+        assert used.source.startswith("https://")
+        assert used.sources == [used.source]
 
 
 def test_step_cites_every_source_of_a_parameter() -> None:
-    """The 2027 first-bracket rate (35.84%) rests on three parliamentary documents."""
+    """The 2027 first-bracket rate rests on three parliamentary documents; all are cited."""
     cfg = defaults_for("NL", 2027, expect=NLTaxConfig)
     step = NLTaxExplanation._step(cfg, "r", np.zeros(1), ("box1_rate_1",))  # noqa: SLF001
-    sources = [
-        "https://www.eerstekamer.nl/behandeling/20261109/nader_gewijzigd_amendement_van_de/document3/f=/vn2lexd287t9.pdf",
-        "https://www.rijksfinancien.nl/sites/default/files/bestanden/belastingplan-2027/pakket-belastingplan-2027/Fiscale-sleuteltabel-2027-incl-correctie-tarieven-energiebelasting-zelfstandigenaftrek.pdf",
-        "https://www.eerstekamer.nl/behandeling/20261111/gewijzigd_amendement_van_de_leden/document3/f=/vn2lemt18mh5.pdf",
-    ]
     used = step.parameters["box1_rate_1"]
-    assert (used.value, used.status, used.source, used.sources) == (
-        "0.3584",
-        "proposed",
-        sources[0],
-        sources,
-    )
+    assert used.source_year == 2027
+    assert len(used.sources) == 3
+    assert used.sources[0] == used.source

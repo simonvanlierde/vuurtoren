@@ -322,6 +322,26 @@ def test_the_withdrawal_tax_takes_and_returns_run_arrays() -> None:
     assert out[2] == 0.0  # a negative amount is a deposit, never taxed
 
 
+def test_untaxed_paths_still_return_float_run_arrays() -> None:
+    """A Box 3 sale and an empty household owe nothing, as (n_runs,) float64 zeros."""
+    sale = NLTaxRegime().withdrawal_tax(
+        np.array([10_000.0, 0.0, 5.0]),
+        treatment="nl.box3_investment",
+        realized_gain=np.zeros(3),
+        owner_person_id=1,
+        owner_income=np.zeros(3),
+        owner_state_pension_date=None,
+        year=2026,
+        cfg=CFG,
+    )
+    empty = NLTaxRegime().annual_investment_tax(
+        state(home_value=np.zeros(3), mortgage_interest_paid=np.zeros(3)), CFG
+    )
+    for out in (sale, empty):
+        assert (out.shape, out.dtype) == ((3,), np.float64)
+        assert out.tolist() == [0.0, 0.0, 0.0]
+
+
 def test_a_withdrawal_is_stacked_on_the_owners_take_home_pay_grossed_up() -> None:
     """Income flows are take-home pay. The regime grosses them up before stacking.
 

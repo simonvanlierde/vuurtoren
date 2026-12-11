@@ -19,7 +19,5 @@
 1 vuurtoren.tax.nl.box3.x__wwr_income
 2 vuurtoren.tax.nl.explanation.xǁNLTaxExplanationǁ_step
 2 vuurtoren.tax.nl.explanation.xǁNLTaxExplanationǁwithdrawal_tax
-1 vuurtoren.tax.nl.regime.xǁNLTaxRegimeǁannual_investment_tax
 2 vuurtoren.tax.nl.regime.xǁNLTaxRegimeǁnext_carry
 1 vuurtoren.tax.nl.regime.xǁNLTaxRegimeǁ_taxpayers
-1 vuurtoren.tax.nl.regime.xǁNLTaxRegimeǁwithdrawal_tax
