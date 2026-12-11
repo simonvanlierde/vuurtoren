@@ -458,16 +458,16 @@ msgid "plan.tax.error.empty"
 msgstr "Vul een waarde in, of zet het veld terug."
 
 msgid "plan.tax.error.notANumber"
-msgstr "Geen getal. Gebruik een gewoon decimaal getal, bijv. 0.36."
+msgstr "Geen getal. Typ het zoals het cijfer ernaast staat, bijv. 36 of 1234,56."
 
 msgid "plan.tax.error.rateRange"
-msgstr "Een tarief ligt tussen 0 en 1 — 36% is 0.36, niet 36."
+msgstr "Een tarief ligt tussen 0 en 100: typ 36 voor 36%."
 
 msgid "plan.tax.error.negativeMoney"
 msgstr "Een bedrag kan niet negatief zijn."
 
 msgid "plan.tax.error.wholeYear"
-msgstr "Alleen hele getallen."
+msgstr "Alleen hele getallen, 0 of meer."
 
 msgid "plan.userEdits"
 msgstr "Handmatig aangepaste tarieven actief"

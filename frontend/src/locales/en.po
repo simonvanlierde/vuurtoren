@@ -458,16 +458,16 @@ msgid "plan.tax.error.empty"
 msgstr "Enter a value, or reset the field."
 
 msgid "plan.tax.error.notANumber"
-msgstr "Not a number. Use a plain decimal, e.g. 0.36."
+msgstr "Not a number. Type it as the figure is shown, e.g. 36 or 1234,56."
 
 msgid "plan.tax.error.rateRange"
-msgstr "A rate is between 0 and 1 — 36% is 0.36, not 36."
+msgstr "A rate is between 0 and 100: type 36 for 36%."
 
 msgid "plan.tax.error.negativeMoney"
 msgstr "An amount cannot be negative."
 
 msgid "plan.tax.error.wholeYear"
-msgstr "Whole numbers only."
+msgstr "Whole numbers, 0 or more."
 
 msgid "plan.userEdits"
 msgstr "User-edited tax rates in effect"
