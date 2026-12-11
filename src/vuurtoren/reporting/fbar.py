@@ -47,7 +47,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 import numpy as np
 
@@ -118,7 +118,7 @@ class Worksheet:
     fatca_any_time_threshold: Decimal
 
     @property
-    def fatca_trigger_reason(self) -> str | None:
+    def fatca_trigger_reason(self) -> Literal["both", "last_day", "any_time"] | None:
         """Which of the two tests crossed, since either alone is enough to trigger."""
         last_day = self.fatca_year_end_usd > self.fatca_last_day_threshold
         any_time = self.fatca_peak_usd > self.fatca_any_time_threshold

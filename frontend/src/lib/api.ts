@@ -70,13 +70,7 @@ export type Currency = (typeof CURRENCIES)[number];
 export type Account = Schemas["Account-Output"];
 export type PricePoint = Schemas["PricePointOut-Output"];
 
-export interface RefreshOutcome {
-  account_id: number;
-  account_name: string;
-  ok: boolean;
-  value_eur: string | null;
-  error: string | null;
-}
+export type RefreshOutcome = Schemas["RefreshOutcomeOut"];
 
 /** The four monthly flow series `/api/project` always includes. */
 export type FlowTotals = Schemas["FlowTotalsOut"];
@@ -303,8 +297,8 @@ export function useProjectionBands(baseline: BaselineRevision) {
 /** GET /api/export as a document — used to build a client-side download in both builds.
  * Goes through apiFetch, so it works in the browser build where there is no server to
  * navigate an `<a href="/api/export">` to. */
-export function fetchExportDoc(): Promise<unknown> {
-  return apiGet<unknown>("export");
+export function fetchExportDoc(): Promise<Schemas["ExportDocument"]> {
+  return apiGet<Schemas["ExportDocument"]>("export");
 }
 
 export function useRefreshPrices() {
@@ -324,7 +318,7 @@ export function useRefreshPrices() {
 export function useImportHousehold() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (doc: unknown) => apiPost<{ household_id: number }>("import", doc),
+    mutationFn: (doc: unknown) => apiPost<Schemas["ImportOut"]>("import", doc),
     onSettled: () => queryClient.invalidateQueries(),
   });
 }
@@ -524,37 +518,8 @@ export function useTaxExplanation(request: PlanRequestBody, year: number) {
   });
 }
 
-/** One US person's FBAR/FATCA worksheet. Money arrives as strings, like every other
- * money field here — `peak_usd` is a dollar figure and never a float. */
-export interface FbarWorksheet {
-  person_id: number;
-  person_name: string;
-  filing_status: FilingStatus;
-  accounts: {
-    account_id: number;
-    name: string;
-    peak_local: string;
-    year_end_local: string;
-    peak_usd: string;
-    year_end_usd: string;
-  }[];
-  aggregate_peak_usd: string;
-  aggregate_year_end_usd: string;
-  fbar_triggered: boolean;
-  fbar_threshold_usd: string;
-  fatca_triggered: boolean;
-  /** Which of the two Form 8938 tests crossed — either alone is enough to trigger. */
-  fatca_trigger_reason: "both" | "last_day" | "any_time" | null;
-  fatca_last_day_threshold_usd: string;
-  fatca_any_time_threshold_usd: string;
-}
-
-export interface FbarResponse {
-  year: number;
-  rate: { record_date: string; exchange_rate: string } | null;
-  /** Empty for a household with no US person — a real answer, not an error. */
-  worksheets: FbarWorksheet[];
-}
+export type FbarWorksheet = Schemas["FbarWorksheetOut"];
+export type FbarResponse = Schemas["FbarOut"];
 
 /** No projected year has a published Treasury rate, so the caller always supplies one.
  * `usd_per_eur_override` is Treasury's own convention: foreign currency per one dollar. */
@@ -583,17 +548,7 @@ export function useTaxConfig(country: string | undefined, year: number) {
   });
 }
 
-/** What a first-time reader needs in order to judge the numbers in front of them:
- * whose they are, and what the model does not cover. */
-export interface Meta {
-  /** The stored household is still the committed fictional one. Matched on names by the
-   * server, so it stops being true the moment a visitor puts their own in. */
-  example_data: boolean;
-  tax_country: string | null;
-  /** Citizenship taxes that also reach the household, such as "US". */
-  overlay_countries: string[];
-  limitations: { direction: "understates" | "overstates" | "either"; nl: string; en: string }[];
-}
+export type Meta = Schemas["MetaOut"];
 
 export function useMeta() {
   return useQuery({

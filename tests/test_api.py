@@ -15,6 +15,7 @@ from decimal import Decimal
 from typing import TYPE_CHECKING
 
 import pytest
+from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, inspect, text
 from sqlalchemy.exc import OperationalError
@@ -23,7 +24,7 @@ from sqlalchemy.orm import sessionmaker
 from vuurtoren import prices
 from vuurtoren.api import _engine, app, get_session
 from vuurtoren.api.export import import_document
-from vuurtoren.api.schemas import ImportDocument
+from vuurtoren.api.schemas import ExportDocument, ImportDocument
 from vuurtoren.db import create_all, make_engine
 from vuurtoren.demo import demo_document
 from vuurtoren.returns_data import START_YEARS
@@ -975,6 +976,36 @@ def test_export_shape(client: TestClient) -> None:
     assert data["accounts"][0]["manual_value"] == "10000.00"
     assert len(data["milestones"]) == 1
     assert len(data["scenarios"]) == 1
+
+
+@pytest.mark.parametrize("household", ["demo", "rich_v2"])
+def test_export_document_bytes(client: TestClient, household: str) -> None:
+    """An export is each row's domain model dumped as JSON, and reads back byte for byte.
+
+    Users keep export files, so the response model must not change their bytes: the
+    expected bytes are each row's `model_dump(mode="json")` in the document's key order,
+    encoded by `JSONResponse`.
+    """
+    if household == "demo":
+        assert client.post("/api/import", json=demo_document(date(2026, 1, 1))).status_code == 201
+    else:
+        hh_id = _seed_rich_household(client)
+        tax = {"NL": {"2027": {"box3_allowance_per_person": "60000"}}}
+        scenario = {"household_id": hh_id, "name": "Allowance", "overrides": {"tax": tax}}
+        assert client.post("/api/scenarios", json=scenario).status_code == 201
+
+    raw = client.get("/api/export").content
+    doc = ExportDocument.model_validate_json(raw)
+    sections = ("people", "accounts", "price_points", "cash_flows", "milestones", "scenarios")
+    legacy = {
+        "version": doc.version,
+        "household": doc.household.model_dump(mode="json"),
+        **{name: [row.model_dump(mode="json") for row in getattr(doc, name)] for name in sections},
+    }
+    assert raw == JSONResponse(legacy).body
+    assert doc.model_dump_json().encode() == raw
+    assert doc.version == (1 if household == "demo" else 2)
+    assert doc.price_points or household == "demo"
 
 
 def test_export_with_no_household_is_a_404(client: TestClient) -> None:

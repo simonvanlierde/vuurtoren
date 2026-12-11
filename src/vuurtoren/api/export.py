@@ -1,6 +1,6 @@
 """Export a household as one JSON document, and import one back."""
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import text
@@ -8,7 +8,13 @@ from sqlalchemy import text
 from vuurtoren import domain
 from vuurtoren.api.crud import check_treatment
 from vuurtoren.api.deps import SessionDep, household_or_404, household_rows, scenario_from_row
-from vuurtoren.api.schemas import ImportDocument, PricePointOut
+from vuurtoren.api.schemas import (
+    ExportDocument,
+    ImportDocument,
+    ImportedCountsOut,
+    ImportOut,
+    PricePointOut,
+)
 from vuurtoren.tables import (
     AccountRow,
     CashFlowRow,
@@ -40,7 +46,7 @@ def _has_tax_price_years(scenarios: list[domain.Scenario]) -> bool:
     )
 
 
-def _export_household(session: Session, household_id: int | None) -> dict[str, Any]:
+def _export_household(session: Session, household_id: int | None) -> ExportDocument:
     household_row = household_or_404(session, household_id)
     hh_id = household_row.id
     account_rows = household_rows(session, AccountRow, hh_id)
@@ -54,36 +60,26 @@ def _export_household(session: Session, household_id: int | None) -> dict[str, A
         else []
     )
     scenarios = [scenario_from_row(r) for r in household_rows(session, ScenarioRow, hh_id)]
-    return {
-        "version": 2 if _has_tax_price_years(scenarios) else 1,
-        "household": household_row.to_domain().model_dump(mode="json"),
-        "people": [
-            r.to_domain().model_dump(mode="json") for r in household_rows(session, PersonRow, hh_id)
-        ],
-        "accounts": [r.to_domain().model_dump(mode="json") for r in account_rows],
-        "price_points": [
-            PricePointOut.model_validate(r).model_dump(mode="json") for r in price_points
-        ],
-        "cash_flows": [
-            r.to_domain().model_dump(mode="json")
-            for r in household_rows(session, CashFlowRow, hh_id)
-        ],
-        "milestones": [
-            r.to_domain().model_dump(mode="json")
-            for r in household_rows(session, MilestoneRow, hh_id)
-        ],
-        "scenarios": [s.model_dump(mode="json") for s in scenarios],
-    }
+    return ExportDocument(
+        version=2 if _has_tax_price_years(scenarios) else 1,
+        household=household_row.to_domain(),
+        people=[r.to_domain() for r in household_rows(session, PersonRow, hh_id)],
+        accounts=[r.to_domain() for r in account_rows],
+        price_points=[PricePointOut.model_validate(r) for r in price_points],
+        cash_flows=[r.to_domain() for r in household_rows(session, CashFlowRow, hh_id)],
+        milestones=[r.to_domain() for r in household_rows(session, MilestoneRow, hh_id)],
+        scenarios=scenarios,
+    )
 
 
 @router.get("/api/export")
-def export_household(session: SessionDep, household_id: domain.Id | None = None) -> dict[str, Any]:
+def export_household(session: SessionDep, household_id: domain.Id | None = None) -> ExportDocument:
     """Return one household and everything hanging off it as a single JSON document."""
     return _export_household(session, household_id)
 
 
 @router.post("/api/import", status_code=201)
-def import_household(doc: ImportDocument, session: SessionDep) -> dict[str, Any]:
+def import_household(doc: ImportDocument, session: SessionDep) -> ImportOut:
     """Load a whole household from an export document into an empty database.
 
     See `import_document`. A document whose rows name anything outside it, or whose
@@ -93,7 +89,7 @@ def import_household(doc: ImportDocument, session: SessionDep) -> dict[str, Any]
     return import_document(session, doc)
 
 
-def import_document(session: Session, doc: ImportDocument) -> dict[str, Any]:
+def import_document(session: Session, doc: ImportDocument) -> ImportOut:
     """Write `doc` as the database's only household, or refuse before writing anything.
 
     Ids are preserved verbatim, which keeps every foreign key valid without remapping —
@@ -155,17 +151,17 @@ def import_document(session: Session, doc: ImportDocument) -> dict[str, Any]:
     session.add_all(_scenario_row(s, legacy=doc.version == 1) for s in doc.scenarios)
     session.commit()
 
-    return {
-        "household_id": doc.household.id,
-        "imported": {
-            "people": len(doc.people),
-            "accounts": len(doc.accounts),
-            "price_points": len(doc.price_points),
-            "cash_flows": len(doc.cash_flows),
-            "milestones": len(doc.milestones),
-            "scenarios": len(doc.scenarios),
-        },
-    }
+    return ImportOut(
+        household_id=doc.household.id,
+        imported=ImportedCountsOut(
+            people=len(doc.people),
+            accounts=len(doc.accounts),
+            price_points=len(doc.price_points),
+            cash_flows=len(doc.cash_flows),
+            milestones=len(doc.milestones),
+            scenarios=len(doc.scenarios),
+        ),
+    )
 
 
 def _milestone_row(m: domain.Milestone) -> MilestoneRow:

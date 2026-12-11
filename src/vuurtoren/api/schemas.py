@@ -3,9 +3,9 @@
 Read models are the frozen `domain` value objects returned by each row's `to_domain()`
 — Decimal fields serialise as strings there already, so no separate "Out" schema is
 needed except for PricePoint, which has no domain equivalent (the plan reads only its
-latest `value_eur`, folded into `Account.manual_value`), and the compute endpoints,
-whose numpy results are typed at the bottom of this file so the frontend can generate
-its types from them.
+latest `value_eur`, folded into `Account.manual_value`). Every other response is typed
+here too, so the frontend generates its types from them: `ExportDocument` beside
+`ImportDocument`, the rest at the bottom of this file.
 
 Write models validate on the way in. `Milestone.params` and `Scenario.overrides` are
 typed as the domain discriminated unions directly, so a typo'd milestone type or a stray
@@ -29,10 +29,16 @@ from pydantic import (
 from vuurtoren import domain
 from vuurtoren.scenarios import check_assumption_overrides
 from vuurtoren.tax.config import Status, Unit, check_tax_overrides, pin_tax_override_source_years
-from vuurtoren.tax.regime import registered_countries
+from vuurtoren.tax.regime import Limitation, registered_countries
 
 
-class HouseholdIn(BaseModel):
+class ApiModel(BaseModel):
+    """Base of every request and response model, so a field's docstring is its description."""
+
+    model_config = ConfigDict(use_attribute_docstrings=True)
+
+
+class HouseholdIn(ApiModel):
     """Request body for a household."""
 
     name: str = "Household"
@@ -54,7 +60,7 @@ def _check_country(value: str) -> str:
     return value
 
 
-class PersonIn(BaseModel):
+class PersonIn(ApiModel):
     """Request body for a person in the household."""
 
     household_id: domain.Id
@@ -72,7 +78,7 @@ class PersonIn(BaseModel):
         return _check_country(value)
 
 
-class AccountIn(BaseModel):
+class AccountIn(ApiModel):
     """Request body for an account."""
 
     household_id: domain.Id
@@ -103,7 +109,7 @@ class AccountIn(BaseModel):
         return self
 
 
-class CashFlowIn(BaseModel):
+class CashFlowIn(ApiModel):
     """Request body for a recurring cash flow."""
 
     household_id: domain.Id
@@ -140,7 +146,7 @@ def _check_cash_flow(f: CashFlowIn | domain.CashFlow) -> None:
         raise ValueError(msg)
 
 
-class MilestoneIn(BaseModel):
+class MilestoneIn(ApiModel):
     """Request body for a milestone; `params` is the domain discriminated union."""
 
     household_id: domain.Id
@@ -151,7 +157,7 @@ class MilestoneIn(BaseModel):
     params: domain.MilestoneParams
 
 
-class ScenarioIn(BaseModel):
+class ScenarioIn(ApiModel):
     """Request body for a scenario and its override groups."""
 
     household_id: domain.Id
@@ -166,7 +172,7 @@ class ScenarioIn(BaseModel):
         return self
 
 
-class PricePointIn(BaseModel):
+class PricePointIn(ApiModel):
     """Request body for a price point."""
 
     account_id: domain.Id
@@ -187,7 +193,7 @@ class PricePointOut(PricePointIn):
     id: domain.Id
 
 
-class ManualPriceIn(BaseModel):
+class ManualPriceIn(ApiModel):
     """Request body for /api/price-points/manual: the server does the FX."""
 
     account_id: domain.Id
@@ -196,7 +202,7 @@ class ManualPriceIn(BaseModel):
     value: domain.Amount | None = None
 
 
-class AssumptionsIn(BaseModel):
+class AssumptionsIn(ApiModel):
     """Economy-wide assumptions for one projection run."""
 
     # A misspelt or retired field (`aow_growth_months_per_decade`) is a 422, not a default.
@@ -237,7 +243,7 @@ MAX_SWEEP_POINTS = 60
 """Curve points per sweep; each point is its own Monte Carlo evaluation."""
 
 
-class PlanRequestBase(BaseModel):
+class PlanRequestBase(ApiModel):
     """The fields every request that names a plan carries.
 
     `scenario_id` and `overrides` are mutually exclusive: one names a stored scenario,
@@ -284,7 +290,7 @@ class TaxExplanationRequest(PlanRequestBase):
     year: int = Field(ge=1, le=9999)
 
 
-class SolveGoal(BaseModel):
+class SolveGoal(ApiModel):
     """The target /api/solve bisects toward. Fields used depend on `type`."""
 
     model_config = ConfigDict(allow_inf_nan=False)
@@ -392,15 +398,32 @@ def _drop_removed_tax_field(tax: dict[str, object]) -> None:
             del tax[code]
 
 
-class ImportDocument(BaseModel):
-    """An export document read back for import.
+class ExportDocument(ApiModel):
+    """One household and every row hanging off it, as `/api/export` writes it.
 
-    Each section is typed as the same model the export dumped, so a malformed document
-    fails FastAPI validation with 422 before a single row is written.
+    Users keep these files, so this is a stable format: a change to any model below
+    must leave the JSON of an existing export unchanged (`test_export_document_bytes`).
     """
 
     version: int
+    """1, or 2 when a scenario stores a tax money override with its price year."""
     household: domain.Household
+    people: list[domain.Person]
+    accounts: list[domain.Account]
+    price_points: list[PricePointOut]
+    cash_flows: list[domain.CashFlow]
+    milestones: list[domain.Milestone]
+    scenarios: list[domain.Scenario]
+
+
+class ImportDocument(ExportDocument):
+    """An export document read back for import.
+
+    Each section is typed as the same model the export dumped, so a malformed document
+    fails FastAPI validation with 422 before a single row is written. A missing section
+    reads as empty.
+    """
+
     people: list[domain.Person] = []
     accounts: list[domain.Account] = []
     price_points: list[PricePointOut] = []
@@ -573,7 +596,7 @@ def _outside_reference(node: object, ids: dict[str, set[int | None]], path: str)
 # Field order is the JSON key order, so it must match what the endpoints return.
 
 
-class FlowTotalsOut(BaseModel):
+class FlowTotalsOut(ApiModel):
     """Monthly flow totals, run-independent. Index 0 is the opening position."""
 
     income: list[float]
@@ -582,7 +605,7 @@ class FlowTotalsOut(BaseModel):
     housing: list[float]
 
 
-class FireOut(BaseModel):
+class FireOut(ApiModel):
     """The deterministic projection's FI/FIRE figures. Every list is per run."""
 
     fire_number: float
@@ -596,7 +619,7 @@ class FireOut(BaseModel):
     """Gross SWR minus the Box 3 drag on the investment portfolio: "4% after Box 3"."""
 
 
-class ProjectionOut(BaseModel):
+class ProjectionOut(ApiModel):
     """/api/project at n_runs=1.
 
     `net_worth`, `components` and `investment_income` are (n_runs, n_months) matrices even
@@ -619,7 +642,7 @@ class ProjectionOut(BaseModel):
     """Per run, the month cash first went negative; None if it never did."""
 
 
-class BandsOut(BaseModel):
+class BandsOut(ApiModel):
     """Net-worth percentiles per month across the runs."""
 
     p10: list[float]
@@ -627,7 +650,7 @@ class BandsOut(BaseModel):
     p90: list[float]
 
 
-class MonteCarloFireOut(BaseModel):
+class MonteCarloFireOut(ApiModel):
     """The Monte Carlo FI figures. `fi_dates` is per run and drives the FIRE-date histogram."""
 
     fire_number: float
@@ -636,7 +659,7 @@ class MonteCarloFireOut(BaseModel):
     net_swr: float
 
 
-class SpendingCutsOut(BaseModel):
+class SpendingCutsOut(ApiModel):
     """How often the withdrawal rule cut spending across the Monte Carlo runs."""
 
     share_of_runs: float
@@ -645,7 +668,7 @@ class SpendingCutsOut(BaseModel):
     """Among the runs that cut, the median number of months spent cut. None if none did."""
 
 
-class MonteCarloOut(BaseModel):
+class MonteCarloOut(ApiModel):
     """/api/project at n_runs > 1: percentile bands, not n_runs x n_months of JSON."""
 
     months: list[date]
@@ -667,7 +690,7 @@ class MonteCarloOut(BaseModel):
     spending_cuts: SpendingCutsOut
 
 
-class SolveOut(BaseModel):
+class SolveOut(ApiModel):
     """/api/solve. `solved_monthly` is None when the goal has no solution in range."""
 
     knob: Literal["monthly_spending", "monthly_contributions"]
@@ -677,7 +700,7 @@ class SolveOut(BaseModel):
     converged: bool
 
 
-class RetirementOut(BaseModel):
+class RetirementOut(ApiModel):
     """/api/retirement. `fi_date` is the 4%-rule date from the same run, shown beside it."""
 
     retire_date: date | None
@@ -686,7 +709,7 @@ class RetirementOut(BaseModel):
     converged: bool
 
 
-class SweepPointOut(BaseModel):
+class SweepPointOut(ApiModel):
     """One knob level on the spending-vs-success curve."""
 
     monthly: float
@@ -694,7 +717,7 @@ class SweepPointOut(BaseModel):
     end_worth: float
 
 
-class SweepOut(BaseModel):
+class SweepOut(ApiModel):
     """/api/sweep."""
 
     knob: Literal["monthly_spending", "monthly_contributions"]
@@ -702,7 +725,7 @@ class SweepOut(BaseModel):
     points: list[SweepPointOut]
 
 
-class SensitivityRowOut(BaseModel):
+class SensitivityRowOut(ApiModel):
     """One tornado bar. `low`/`high` are None when FI is not reached that way."""
 
     knob: Literal["return_assumption", "inflation", "swr", "house_appreciation"]
@@ -711,7 +734,7 @@ class SensitivityRowOut(BaseModel):
     high: float | None
 
 
-class SensitivityOut(BaseModel):
+class SensitivityOut(ApiModel):
     """/api/sensitivity. `baseline` is None for an FI year the baseline never reaches."""
 
     metric: Literal["fi_year", "end_net_worth"]
@@ -719,7 +742,7 @@ class SensitivityOut(BaseModel):
     rows: list[SensitivityRowOut]
 
 
-class TaxFieldOut(BaseModel):
+class TaxFieldOut(ApiModel):
     """One resolved tax figure with its provenance, as the tax panel shows it."""
 
     value: str
@@ -732,7 +755,7 @@ class TaxFieldOut(BaseModel):
     verified_on: str
 
 
-class TaxConfigOut(BaseModel):
+class TaxConfigOut(ApiModel):
     """/api/tax-config. `currency` is the ISO code the money figures are denominated in."""
 
     country: str
@@ -740,3 +763,95 @@ class TaxConfigOut(BaseModel):
     currency: str
     valid_treatments: list[str]
     fields: dict[str, TaxFieldOut]
+
+
+class ImportedCountsOut(ApiModel):
+    """Rows written per section."""
+
+    people: int
+    accounts: int
+    price_points: int
+    cash_flows: int
+    milestones: int
+    scenarios: int
+
+
+class ImportOut(ApiModel):
+    """/api/import: the household the document created, and what it held."""
+
+    household_id: domain.Id
+    imported: ImportedCountsOut
+
+
+class MetaOut(ApiModel):
+    """/api/meta: what a first-time reader needs to judge the numbers in front of them."""
+
+    version: str
+    """The server's package version."""
+    example_data: bool
+    """The stored household is still the committed fictional one, matched on names."""
+    tax_country: str | None
+    """None when no household is stored."""
+    overlay_countries: list[str]
+    """Citizenship taxes that also reach the household, such as "US"."""
+    limitations: list[Limitation]
+
+
+class RefreshOutcomeOut(ApiModel):
+    """One account's price refresh. A failure is an entry here, never an error response."""
+
+    account_id: domain.Id
+    account_name: str
+    ok: bool
+    value_eur: str | None
+    """The new value as a decimal string; None when the refresh failed."""
+    error: str | None
+
+
+class FbarRateOut(ApiModel):
+    """The Treasury year-end rate the worksheet used, or the override in its place."""
+
+    record_date: str
+    exchange_rate: str
+    """Foreign currency per one US dollar, Treasury's convention, as a decimal string."""
+
+
+class FbarAccountOut(ApiModel):
+    """One account's line on a worksheet. Money is a decimal string."""
+
+    account_id: domain.Id
+    name: str
+    peak_local: str
+    year_end_local: str
+    peak_usd: str
+    year_end_usd: str
+
+
+class FbarWorksheetOut(ApiModel):
+    """One US person's FBAR and Form 8938 figures for the year. Money is a decimal string."""
+
+    person_id: domain.Id
+    person_name: str
+    filing_status: domain.FilingStatus
+    accounts: list[FbarAccountOut]
+    aggregate_peak_usd: str
+    aggregate_year_end_usd: str
+    fbar_triggered: bool
+    fbar_threshold_usd: str
+    fatca_aggregate_peak_usd: str
+    fatca_aggregate_year_end_usd: str
+    fatca_triggered: bool
+    fatca_trigger_reason: Literal["both", "last_day", "any_time"] | None
+    """Which of the two Form 8938 tests crossed: either alone is enough to trigger."""
+    fatca_last_day_threshold_usd: str
+    fatca_any_time_threshold_usd: str
+
+
+class FbarOut(ApiModel):
+    """/api/reporting/fbar, one worksheet per US person in the household."""
+
+    year: int
+    rate: FbarRateOut | None
+    """None when the household has no US person, and so no worksheet needed a rate."""
+    worksheets: list[FbarWorksheetOut]
+    """Empty for a household with no US person: a real answer, not an error."""

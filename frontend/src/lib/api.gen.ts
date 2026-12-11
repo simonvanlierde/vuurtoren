@@ -955,6 +955,7 @@ export interface components {
             house_appreciation?: number;
             /**
              * State Pension Growth Months Per Decade
+             * @description Months the state pension age drifts later per decade of birth year. See `Assumptions`.
              * @default 3
              */
             state_pension_growth_months_per_decade?: number;
@@ -965,11 +966,15 @@ export interface components {
             index_tax_allowances?: boolean;
             /**
              * Usd To Eur
+             * @description Euros per dollar, the assumed yearly average — the rate the IRS mandates for
+             *     translating income and creditable foreign taxes. Only a household with a US person
+             *     reads it. See `Assumptions.usd_to_eur`.
              * @default 0.851
              */
             usd_to_eur?: number | string;
             /**
              * Spending Rule
+             * @description See `Assumptions.spending_rule`.
              * @default fixed
              * @enum {string}
              */
@@ -1271,6 +1276,33 @@ export interface components {
             new_amount_monthly: string;
         };
         /**
+         * ExportDocument
+         * @description One household and every row hanging off it, as `/api/export` writes it.
+         *
+         *     Users keep these files, so this is a stable format: a change to any model below
+         *     must leave the JSON of an existing export unchanged (`test_export_document_bytes`).
+         */
+        ExportDocument: {
+            /**
+             * Version
+             * @description 1, or 2 when a scenario stores a tax money override with its price year.
+             */
+            version: number;
+            household: components["schemas"]["Household-Output"];
+            /** People */
+            people: components["schemas"]["Person-Output"][];
+            /** Accounts */
+            accounts: components["schemas"]["Account-Output"][];
+            /** Price Points */
+            price_points: components["schemas"]["PricePointOut-Output"][];
+            /** Cash Flows */
+            cash_flows: components["schemas"]["CashFlow-Output"][];
+            /** Milestones */
+            milestones: components["schemas"]["Milestone-Output"][];
+            /** Scenarios */
+            scenarios: components["schemas"]["Scenario-Output"][];
+        };
+        /**
          * ExtraRepayment
          * @description Milestone params: pay `monthly_amount` extra into the mortgage, every month.
          *
@@ -1309,6 +1341,52 @@ export interface components {
             monthly_amount: string;
         };
         /**
+         * FbarAccountOut
+         * @description One account's line on a worksheet. Money is a decimal string.
+         */
+        FbarAccountOut: {
+            /** Account Id */
+            account_id: number;
+            /** Name */
+            name: string;
+            /** Peak Local */
+            peak_local: string;
+            /** Year End Local */
+            year_end_local: string;
+            /** Peak Usd */
+            peak_usd: string;
+            /** Year End Usd */
+            year_end_usd: string;
+        };
+        /**
+         * FbarOut
+         * @description /api/reporting/fbar, one worksheet per US person in the household.
+         */
+        FbarOut: {
+            /** Year */
+            year: number;
+            /** @description None when the household has no US person, and so no worksheet needed a rate. */
+            rate: components["schemas"]["FbarRateOut"] | null;
+            /**
+             * Worksheets
+             * @description Empty for a household with no US person: a real answer, not an error.
+             */
+            worksheets: components["schemas"]["FbarWorksheetOut"][];
+        };
+        /**
+         * FbarRateOut
+         * @description The Treasury year-end rate the worksheet used, or the override in its place.
+         */
+        FbarRateOut: {
+            /** Record Date */
+            record_date: string;
+            /**
+             * Exchange Rate
+             * @description Foreign currency per one US dollar, Treasury's convention, as a decimal string.
+             */
+            exchange_rate: string;
+        };
+        /**
          * FbarRequest
          * @description A projection request plus the reporting year to read off it.
          *
@@ -1318,13 +1396,17 @@ export interface components {
          *     a filing obligation is not a distribution, so run 0 is what gets read.
          */
         FbarRequest: {
-            /** Household Id */
+            /**
+             * Household Id
+             * @description None picks the sole household — there is exactly one in v1.
+             */
             household_id?: number | null;
             /** Scenario Id */
             scenario_id?: number | null;
             /**
              * Start
              * Format: date
+             * @description Wide on purpose: past it a projection runs for millennia, not a plan.
              */
             start: string;
             /**
@@ -1342,26 +1424,87 @@ export interface components {
              *     }
              */
             assumptions?: components["schemas"]["AssumptionsIn"];
+            /** @description Inline scenario overrides, applied through `apply_scenario` and never persisted. */
             overrides?: components["schemas"]["ScenarioOverrides-Input"] | null;
             /**
              * N Runs
              * @default 1
              */
             n_runs?: number;
-            /** Seed */
+            /**
+             * Seed
+             * @description Monte Carlo seed. None with n_runs > 1 gets one assigned and echoed back.
+             */
             seed?: number | null;
             /**
              * Mode
+             * @description Returns model for n_runs > 1. "gaussian" draws per-month shocks from
+             *     the account assumptions; "historical" bootstraps blocks of real global-equity years;
+             *     "sequential" runs each real start year as its own path, so a run has a
+             *     calendar name. Ignored at n_runs == 1 — the deterministic path uses
+             *     fixed returns — and "historical" there is rejected rather than silently ignored.
+             *     "sequential" ignores `n_runs` and `seed` entirely: the dataset fixes the run count
+             *     and there is no rng to seed. Both are echoed back as what actually ran.
              * @default gaussian
              * @enum {string}
              */
             mode?: "gaussian" | "historical" | "sequential";
-            /** Min End Net Worth */
+            /**
+             * Min End Net Worth
+             * @description Bequest floor / die-with-zero: a run counts as a success only if it ends with at
+             *     least this much net worth. None keeps plain solvency. Monte Carlo only — it shapes
+             *     `success_probability`, which the deterministic run does not report.
+             */
             min_end_net_worth?: number | null;
             /** Year */
             year: number;
-            /** Usd Per Eur Override */
+            /**
+             * Usd Per Eur Override
+             * @description Skip the Treasury fetch and use this rate instead — `exchange_rate` as Treasury
+             *     publishes it, foreign currency per one US dollar. For a year Treasury has not published
+             *     yet, which every projected year is.
+             */
             usd_per_eur_override?: number | string | null;
+        };
+        /**
+         * FbarWorksheetOut
+         * @description One US person's FBAR and Form 8938 figures for the year. Money is a decimal string.
+         */
+        FbarWorksheetOut: {
+            /** Person Id */
+            person_id: number;
+            /** Person Name */
+            person_name: string;
+            /**
+             * Filing Status
+             * @enum {string}
+             */
+            filing_status: "single" | "married_filing_separately" | "married_filing_jointly";
+            /** Accounts */
+            accounts: components["schemas"]["FbarAccountOut"][];
+            /** Aggregate Peak Usd */
+            aggregate_peak_usd: string;
+            /** Aggregate Year End Usd */
+            aggregate_year_end_usd: string;
+            /** Fbar Triggered */
+            fbar_triggered: boolean;
+            /** Fbar Threshold Usd */
+            fbar_threshold_usd: string;
+            /** Fatca Aggregate Peak Usd */
+            fatca_aggregate_peak_usd: string;
+            /** Fatca Aggregate Year End Usd */
+            fatca_aggregate_year_end_usd: string;
+            /** Fatca Triggered */
+            fatca_triggered: boolean;
+            /**
+             * Fatca Trigger Reason
+             * @description Which of the two Form 8938 tests crossed: either alone is enough to trigger.
+             */
+            fatca_trigger_reason: ("both" | "last_day" | "any_time") | null;
+            /** Fatca Last Day Threshold Usd */
+            fatca_last_day_threshold_usd: string;
+            /** Fatca Any Time Threshold Usd */
+            fatca_any_time_threshold_usd: string;
         };
         /**
          * FireOut
@@ -1370,15 +1513,24 @@ export interface components {
         FireOut: {
             /** Fire Number */
             fire_number: number;
-            /** Fi Dates */
+            /**
+             * Fi Dates
+             * @description None = that run never reached FI.
+             */
             fi_dates: (string | null)[];
             /** Coast Fire Dates */
             coast_fire_dates: (string | null)[];
             /** Savings Rate */
             savings_rate: number;
-            /** Fire Usable */
+            /**
+             * Fire Usable
+             * @description (n_runs, n_months).
+             */
             fire_usable: number[][];
-            /** Net Swr */
+            /**
+             * Net Swr
+             * @description Gross SWR minus the Box 3 drag on the investment portfolio: "4% after Box 3".
+             */
             net_swr: number;
         };
         /**
@@ -1491,10 +1643,14 @@ export interface components {
          * @description An export document read back for import.
          *
          *     Each section is typed as the same model the export dumped, so a malformed document
-         *     fails FastAPI validation with 422 before a single row is written.
+         *     fails FastAPI validation with 422 before a single row is written. A missing section
+         *     reads as empty.
          */
         ImportDocument: {
-            /** Version */
+            /**
+             * Version
+             * @description 1, or 2 when a scenario stores a tax money override with its price year.
+             */
             version: number;
             household: components["schemas"]["Household-Input"];
             /**
@@ -1529,6 +1685,33 @@ export interface components {
             scenarios?: components["schemas"]["Scenario-Input"][];
         };
         /**
+         * ImportOut
+         * @description /api/import: the household the document created, and what it held.
+         */
+        ImportOut: {
+            /** Household Id */
+            household_id: number;
+            imported: components["schemas"]["ImportedCountsOut"];
+        };
+        /**
+         * ImportedCountsOut
+         * @description Rows written per section.
+         */
+        ImportedCountsOut: {
+            /** People */
+            people: number;
+            /** Accounts */
+            accounts: number;
+            /** Price Points */
+            price_points: number;
+            /** Cash Flows */
+            cash_flows: number;
+            /** Milestones */
+            milestones: number;
+            /** Scenarios */
+            scenarios: number;
+        };
+        /**
          * IncomeChange
          * @description Milestone params: reset an income cash flow's monthly amount.
          */
@@ -1557,6 +1740,33 @@ export interface components {
             cash_flow_id: number;
             /** New Amount Monthly */
             new_amount_monthly: string;
+        };
+        /**
+         * Limitation
+         * @description One thing a regime does not model, and which way that bends the answer.
+         *
+         *     Every regime already carries this list in its module docstring, written for whoever
+         *     edits the module. This is the same list written for whoever reads the *result* — the
+         *     engineering record stays where it is and goes deeper; these are the three or four
+         *     lines a user needs to judge a projection they are looking at, in both locales.
+         *
+         *     `direction` is the honest part and the reason a bare sentence is not enough: a reader
+         *     who knows the model omits something still cannot tell whether it flatters them.
+         */
+        Limitation: {
+            /**
+             * Direction
+             * @description Whether the omission makes the projection look better, worse, or could do either.
+             *
+             *     From the *household's* point of view, not the tax authority's: `understates` means the
+             *     plan reads better than reality — tax that is not charged, income that is not reduced.
+             * @enum {string}
+             */
+            direction: "understates" | "overstates" | "either";
+            /** Nl */
+            nl: string;
+            /** En */
+            en: string;
         };
         /**
          * LumpSumIn
@@ -1640,6 +1850,34 @@ export interface components {
             price?: number | string | null;
             /** Value */
             value?: number | string | null;
+        };
+        /**
+         * MetaOut
+         * @description /api/meta: what a first-time reader needs to judge the numbers in front of them.
+         */
+        MetaOut: {
+            /**
+             * Version
+             * @description The server's package version.
+             */
+            version: string;
+            /**
+             * Example Data
+             * @description The stored household is still the committed fictional one, matched on names.
+             */
+            example_data: boolean;
+            /**
+             * Tax Country
+             * @description None when no household is stored.
+             */
+            tax_country: string | null;
+            /**
+             * Overlay Countries
+             * @description Citizenship taxes that also reach the household, such as "US".
+             */
+            overlay_countries: string[];
+            /** Limitations */
+            limitations: components["schemas"]["Limitation"][];
         };
         /**
          * Milestone
@@ -1735,21 +1973,33 @@ export interface components {
             inflation_factor: number[];
             /** N Runs */
             n_runs: number;
-            /** Seed */
+            /**
+             * Seed
+             * @description None in sequential mode, which has no rng to seed.
+             */
             seed: number | null;
             /**
              * Mode
              * @enum {string}
              */
             mode: "gaussian" | "historical" | "sequential";
-            /** Start Years */
+            /**
+             * Start Years
+             * @description Sequential mode only: run r is start year start_years[r].
+             */
             start_years: number[] | null;
             bands: components["schemas"]["BandsOut"];
             /** Success Probability */
             success_probability: number;
-            /** Solvent Fraction */
+            /**
+             * Solvent Fraction
+             * @description Fraction of runs still solvent at each month.
+             */
             solvent_fraction: number[];
-            /** Survival */
+            /**
+             * Survival
+             * @description P(at least one person alive) per month, from the CBS life table.
+             */
             survival: number[];
             flow_totals: components["schemas"]["FlowTotalsOut"];
             fire: components["schemas"]["MonteCarloFireOut"];
@@ -1947,13 +2197,17 @@ export interface components {
          * @description Request body for /api/project.
          */
         ProjectRequest: {
-            /** Household Id */
+            /**
+             * Household Id
+             * @description None picks the sole household — there is exactly one in v1.
+             */
             household_id?: number | null;
             /** Scenario Id */
             scenario_id?: number | null;
             /**
              * Start
              * Format: date
+             * @description Wide on purpose: past it a projection runs for millennia, not a plan.
              */
             start: string;
             /**
@@ -1971,21 +2225,37 @@ export interface components {
              *     }
              */
             assumptions?: components["schemas"]["AssumptionsIn"];
+            /** @description Inline scenario overrides, applied through `apply_scenario` and never persisted. */
             overrides?: components["schemas"]["ScenarioOverrides-Input"] | null;
             /**
              * N Runs
              * @default 1
              */
             n_runs?: number;
-            /** Seed */
+            /**
+             * Seed
+             * @description Monte Carlo seed. None with n_runs > 1 gets one assigned and echoed back.
+             */
             seed?: number | null;
             /**
              * Mode
+             * @description Returns model for n_runs > 1. "gaussian" draws per-month shocks from
+             *     the account assumptions; "historical" bootstraps blocks of real global-equity years;
+             *     "sequential" runs each real start year as its own path, so a run has a
+             *     calendar name. Ignored at n_runs == 1 — the deterministic path uses
+             *     fixed returns — and "historical" there is rejected rather than silently ignored.
+             *     "sequential" ignores `n_runs` and `seed` entirely: the dataset fixes the run count
+             *     and there is no rng to seed. Both are echoed back as what actually ran.
              * @default gaussian
              * @enum {string}
              */
             mode?: "gaussian" | "historical" | "sequential";
-            /** Min End Net Worth */
+            /**
+             * Min End Net Worth
+             * @description Bequest floor / die-with-zero: a run counts as a success only if it ends with at
+             *     least this much net worth. None keeps plain solvency. Monte Carlo only — it shapes
+             *     `success_probability`, which the deterministic run does not report.
+             */
             min_end_net_worth?: number | null;
         };
         /**
@@ -1998,7 +2268,10 @@ export interface components {
         ProjectionOut: {
             /** Months */
             months: string[];
-            /** Inflation Factor */
+            /**
+             * Inflation Factor
+             * @description Cumulative price level per month, 1.0 at the start: the real-terms deflator.
+             */
             inflation_factor: number[];
             flow_totals: components["schemas"]["FlowTotalsOut"];
             /** Net Worth */
@@ -2007,18 +2280,27 @@ export interface components {
             components: {
                 [key: string]: number[][];
             };
-            /** Tax Paid */
+            /**
+             * Tax Paid
+             * @description Per tax year, (n_runs, n_years): investment_tax, housing_adjustment, withdrawal_tax.
+             */
             tax_paid: {
                 [key: string]: number[][];
             };
-            /** One Off Costs */
+            /**
+             * One Off Costs
+             * @description Per run: transfer_tax.
+             */
             one_off_costs: {
                 [key: string]: number[];
             };
             /** Investment Income */
             investment_income: number[][];
             fire: components["schemas"]["FireOut"];
-            /** Cash Shortfall */
+            /**
+             * Cash Shortfall
+             * @description Per run, the month cash first went negative; None if it never did.
+             */
             cash_shortfall: (string | null)[];
         };
         /**
@@ -2056,6 +2338,25 @@ export interface components {
             type: "rebalance";
             /** Equity Share */
             equity_share: string;
+        };
+        /**
+         * RefreshOutcomeOut
+         * @description One account's price refresh. A failure is an entry here, never an error response.
+         */
+        RefreshOutcomeOut: {
+            /** Account Id */
+            account_id: number;
+            /** Account Name */
+            account_name: string;
+            /** Ok */
+            ok: boolean;
+            /**
+             * Value Eur
+             * @description The new value as a decimal string; None when the refresh failed.
+             */
+            value_eur: string | null;
+            /** Error */
+            error: string | null;
         };
         /**
          * Retire
@@ -2121,13 +2422,17 @@ export interface components {
          *     `min_end_net_worth` mean nothing here, and the run count is the only knob wanted.
          */
         RetirementRequest: {
-            /** Household Id */
+            /**
+             * Household Id
+             * @description None picks the sole household — there is exactly one in v1.
+             */
             household_id?: number | null;
             /** Scenario Id */
             scenario_id?: number | null;
             /**
              * Start
              * Format: date
+             * @description Wide on purpose: past it a projection runs for millennia, not a plan.
              */
             start: string;
             /**
@@ -2145,11 +2450,19 @@ export interface components {
              *     }
              */
             assumptions?: components["schemas"]["AssumptionsIn"];
+            /** @description Inline scenario overrides, applied through `apply_scenario` and never persisted. */
             overrides?: components["schemas"]["ScenarioOverrides-Input"] | null;
-            /** Person Ids */
+            /**
+             * Person Ids
+             * @description Whose income stops. One id solves one person's date; several solve a shared one —
+             *     "retire together" is a longer list, not a second mode.
+             */
             person_ids: number[];
             /**
              * Residual Monthly
+             * @description What the named people still earn afterwards. 0 is full retirement; a positive
+             *     figure is baristaFIRE. The UI's %-of-salary / %-of-expenses toggles resolve to this
+             *     absolute amount before sending, so the server has no opinion about which produced it.
              * @default 0
              */
             residual_monthly?: number | string;
@@ -2408,13 +2721,17 @@ export interface components {
          *     n_runs/seed either — it is the deterministic path throughout.
          */
         SensitivityRequest: {
-            /** Household Id */
+            /**
+             * Household Id
+             * @description None picks the sole household — there is exactly one in v1.
+             */
             household_id?: number | null;
             /** Scenario Id */
             scenario_id?: number | null;
             /**
              * Start
              * Format: date
+             * @description Wide on purpose: past it a projection runs for millennia, not a plan.
              */
             start: string;
             /**
@@ -2432,6 +2749,7 @@ export interface components {
              *     }
              */
             assumptions?: components["schemas"]["AssumptionsIn"];
+            /** @description Inline scenario overrides, applied through `apply_scenario` and never persisted. */
             overrides?: components["schemas"]["ScenarioOverrides-Input"] | null;
             /**
              * Metric
@@ -2467,18 +2785,32 @@ export interface components {
              * @enum {string}
              */
             type: "fire_by" | "net_worth_at" | "success_at_least";
-            /** Year */
+            /**
+             * Year
+             * @description fire_by / net_worth_at: reach the goal on or before December of this year.
+             */
             year?: number | null;
-            /** At Least */
+            /**
+             * At Least
+             * @description net_worth_at: the end-year net worth to land on. 0 is die-with-zero.
+             */
             at_least?: number | null;
-            /** Probability */
+            /**
+             * Probability
+             * @description success_at_least: the Monte Carlo solvency fraction to hold.
+             */
             probability?: number | null;
             /**
              * N Runs
+             * @description success_at_least: Monte Carlo runs per bisection step.
              * @default 1000
              */
             n_runs?: number;
-            /** Min End Net Worth */
+            /**
+             * Min End Net Worth
+             * @description success_at_least: the bequest floor, as on `ProjectRequest`. None keeps plain
+             *     solvency.
+             */
             min_end_net_worth?: number | null;
         };
         /**
@@ -2508,13 +2840,17 @@ export interface components {
          *     deterministic goals run at n_runs=1 and success_at_least carries its own n_runs.
          */
         SolveRequest: {
-            /** Household Id */
+            /**
+             * Household Id
+             * @description None picks the sole household — there is exactly one in v1.
+             */
             household_id?: number | null;
             /** Scenario Id */
             scenario_id?: number | null;
             /**
              * Start
              * Format: date
+             * @description Wide on purpose: past it a projection runs for millennia, not a plan.
              */
             start: string;
             /**
@@ -2532,6 +2868,7 @@ export interface components {
              *     }
              */
             assumptions?: components["schemas"]["AssumptionsIn"];
+            /** @description Inline scenario overrides, applied through `apply_scenario` and never persisted. */
             overrides?: components["schemas"]["ScenarioOverrides-Input"] | null;
             /**
              * Knob
@@ -2545,9 +2882,15 @@ export interface components {
          * @description How often the withdrawal rule cut spending across the Monte Carlo runs.
          */
         SpendingCutsOut: {
-            /** Share Of Runs */
+            /**
+             * Share Of Runs
+             * @description Fraction of runs that cut spending in at least one month. 0 under the fixed rule.
+             */
             share_of_runs: number;
-            /** Median Months */
+            /**
+             * Median Months
+             * @description Among the runs that cut, the median number of months spent cut. None if none did.
+             */
             median_months: number | null;
         };
         /**
@@ -2582,13 +2925,17 @@ export interface components {
          * @description Request body for /api/sweep — like SolveRequest but a whole curve, not one answer.
          */
         SweepRequest: {
-            /** Household Id */
+            /**
+             * Household Id
+             * @description None picks the sole household — there is exactly one in v1.
+             */
             household_id?: number | null;
             /** Scenario Id */
             scenario_id?: number | null;
             /**
              * Start
              * Format: date
+             * @description Wide on purpose: past it a projection runs for millennia, not a plan.
              */
             start: string;
             /**
@@ -2606,6 +2953,7 @@ export interface components {
              *     }
              */
             assumptions?: components["schemas"]["AssumptionsIn"];
+            /** @description Inline scenario overrides, applied through `apply_scenario` and never persisted. */
             overrides?: components["schemas"]["ScenarioOverrides-Input"] | null;
             /**
              * Knob
@@ -2682,13 +3030,17 @@ export interface components {
          * @description The deterministic plan plus the closed tax year to inspect.
          */
         TaxExplanationRequest: {
-            /** Household Id */
+            /**
+             * Household Id
+             * @description None picks the sole household — there is exactly one in v1.
+             */
             household_id?: number | null;
             /** Scenario Id */
             scenario_id?: number | null;
             /**
              * Start
              * Format: date
+             * @description Wide on purpose: past it a projection runs for millennia, not a plan.
              */
             start: string;
             /**
@@ -2706,6 +3058,7 @@ export interface components {
              *     }
              */
             assumptions?: components["schemas"]["AssumptionsIn"];
+            /** @description Inline scenario overrides, applied through `apply_scenario` and never persisted. */
             overrides?: components["schemas"]["ScenarioOverrides-Input"] | null;
             /** Year */
             year: number;
@@ -3666,9 +4019,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["FbarOut"];
                 };
             };
             /** @description Validation Error */
@@ -3897,9 +4248,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ExportDocument"];
                 };
             };
             /** @description Validation Error */
@@ -3932,9 +4281,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ImportOut"];
                 };
             };
             /** @description Validation Error */
@@ -4091,9 +4438,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["MetaOut"];
                 };
             };
         };
@@ -4168,9 +4513,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    }[];
+                    "application/json": components["schemas"]["RefreshOutcomeOut"][];
                 };
             };
             /** @description Validation Error */

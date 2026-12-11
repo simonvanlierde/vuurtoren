@@ -1,13 +1,11 @@
 """Price routes: a manually entered price, and the "Refresh prices" button."""
 
-from typing import Any
-
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from vuurtoren import domain, prices
 from vuurtoren.api.deps import SessionDep, get_or_404, household_or_404
-from vuurtoren.api.schemas import ManualPriceIn, PricePointOut
+from vuurtoren.api.schemas import ManualPriceIn, PricePointOut, RefreshOutcomeOut
 from vuurtoren.prices import PriceUnavailable, record_manual_price
 from vuurtoren.tables import AccountRow
 
@@ -31,7 +29,7 @@ def create_manual_price(body: ManualPriceIn, session: SessionDep) -> BaseModel:
 @router.post("/api/refresh-prices")
 def refresh_prices(
     session: SessionDep, household_id: domain.Id | None = None
-) -> list[dict[str, Any]]:
+) -> list[RefreshOutcomeOut]:
     """Serve the "Refresh prices" button.
 
     A single account's failure is an entry in the result, never an error response: the
@@ -41,12 +39,12 @@ def refresh_prices(
     outcomes = prices.refresh_prices(session, household.id)
     session.commit()
     return [
-        {
-            "account_id": o.account_id,
-            "account_name": o.account_name,
-            "ok": o.ok,
-            "value_eur": None if o.value_eur is None else str(o.value_eur),
-            "error": o.error,
-        }
+        RefreshOutcomeOut(
+            account_id=o.account_id,
+            account_name=o.account_name,
+            ok=o.ok,
+            value_eur=None if o.value_eur is None else str(o.value_eur),
+            error=o.error,
+        )
         for o in outcomes
     ]
