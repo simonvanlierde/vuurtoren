@@ -44,7 +44,7 @@ msgid "treatment.pensionOwn"
 msgstr "pensioen, eigen bijdragen"
 
 msgid "treatment.annuity"
-msgstr "particuliere lijfrente"
+msgstr "particuliere rente (Rentenversicherung)"
 
 msgid "treatment.none"
 msgstr "onbelast"

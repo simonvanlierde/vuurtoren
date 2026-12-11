@@ -16,6 +16,7 @@ import pytest
 import vuurtoren.engine
 from test_regime import state as _state
 from vuurtoren.domain import (
+    OWNER_TAXED_TREATMENTS,
     Account,
     AccountKind,
     CashFlow,
@@ -36,6 +37,12 @@ from vuurtoren.engine import (
     project,
 )
 from vuurtoren.tax.at.config import ATTaxConfig
+from vuurtoren.tax.at.income import (
+    income_tax,
+    income_tax_array,
+    pension_tax_array,
+    sonderzahlung_tax,
+)
 from vuurtoren.tax.at.regime import (
     ANNUITY,
     BANK,
@@ -258,16 +265,72 @@ def _annuitant_plan(treatment: str) -> PlanInput:
 
 
 def test_an_annuity_drawdown_is_untaxed_until_the_premiums_are_paid_back() -> None:
-    """The engine end to end: no tax in the first year, the tariff once 200,000 is out."""
-    tax = project(_annuitant_plan(ANNUITY)).tax_paid["withdrawal_tax"][0]
+    """The engine end to end: no tax in 2026, then the tariff on what passed 200,000.
+
+    The pot earns nothing, so what has been paid out by the end of 2027 is 300,000 less
+    the balance, and the 2027 gain is that less the 200,000 premiums. The owner has no
+    other income, so the scalar tariff on that gain is the whole year's tax.
+    """
+    p = project(_annuitant_plan(ANNUITY))
+    tax = p.tax_paid["withdrawal_tax"][0]
+    paid_out = 300_000.0 - p.account_balances[2][0]
+    assert float(paid_out[12]) < 200_000.0  # 2026 returned capital only
+    gain = Decimal(str(round(float(paid_out[24]) - 200_000.0, 2)))
     assert float(tax[0]) == 0.0
-    assert float(tax[1]) > 0.0
+    assert float(tax[1]) == pytest.approx(float(income_tax(gain, cfg=CFG)), abs=0.01)
 
 
 def test_a_pensionskasse_drawdown_is_taxed_from_the_first_payout() -> None:
     """The same pot as an employer pension: the whole payout is income from the start."""
     tax = project(_annuitant_plan(PENSION)).tax_paid["withdrawal_tax"][0]
     assert float(tax[0]) > 0.0
+    assert float(tax[1]) > 0.0
+
+
+def test_own_contributions_stop_being_taxed_in_2028_in_the_projection() -> None:
+    """The dated share reaches the engine: a quarter taxed in 2026 and 2027, none in 2028."""
+    tax = project(_annuitant_plan(PENSION_OWN)).tax_paid["withdrawal_tax"][0]
+    assert float(tax[0]) > 0.0
+    assert float(tax[1]) > 0.0
+    assert float(tax[2]) == 0.0
+
+
+@pytest.mark.parametrize(
+    ("year", "share", "source_year"),
+    [(2026, Decimal("0.25"), 2026), (2027, Decimal("0.25"), 2026), (2028, Decimal(0), 2028)],
+)
+def test_the_own_contribution_share_is_dated(year: int, share: Decimal, source_year: int) -> None:
+    """2027 still reads the 2026 figure; 2028 reads its own (§ 124b Z 501 EStG)."""
+    cfg = defaults_for("AT", year, expect=ATTaxConfig)
+    assert cfg.pension_own_contribution_taxable_share == share
+    assert cfg.source_years["pension_own_contribution_taxable_share"] == source_year
+    sources = cfg.provenance["pension_own_contribution_taxable_share"].sources
+    assert ("https://www.ris.bka.gv.at/eli/bgbl/I/2026/88" in sources) == (year >= 2028)
+
+
+_EDGES = [0.0, 13_539.0, 13_539.01, 21_992.0, 36_458.0, 70_365.0, 104_859.0, 1e6, 1_000_001.0]
+
+
+@pytest.mark.parametrize("taxable", _EDGES)
+def test_the_array_tariff_matches_the_scalar_one_at_every_band_edge(taxable: float) -> None:
+    """`income_tax_array` is `income_tax` per run (the Rust core checks the scalar one)."""
+    expected = income_tax(Decimal(str(taxable)), cfg=CFG)
+    assert float(income_tax_array(np.array([taxable]), cfg=CFG)[0]) == pytest.approx(
+        float(expected), abs=1e-6
+    )
+
+
+@pytest.mark.parametrize("payout", [*_EDGES, 2_615.0 * 7, 2_615.01 * 7, 620.0 * 7, 30_000.0])
+def test_the_array_pension_tax_matches_the_scalar_tariff_and_sechstel(payout: float) -> None:
+    """12/14 through `income_tax`, 2/14 through `sonderzahlung_tax`, as the scalar code does.
+
+    The 2,615 cases sit on the Freigrenze: at it the Sechstel is free, a cent above it is not.
+    """
+    amount = Decimal(str(payout))
+    sonstige = amount * CFG.sonderzahlung_share
+    expected = income_tax(amount - sonstige, cfg=CFG) + sonderzahlung_tax(sonstige, cfg=CFG)
+    got = pension_tax_array(np.array([payout]), other_net=np.zeros(1), sechstel=True, cfg=CFG)
+    assert float(got[0]) == pytest.approx(float(expected), abs=0.01)
 
 
 def test_a_taxed_investment_wrapper_is_still_a_sweep_destination() -> None:
@@ -467,6 +530,18 @@ def test_a_move_that_leaves_an_account_untagged_for_the_new_country_is_refused()
     plan = _drawdown(_vienna_plan(), "NL", _TO_NL)
     with pytest.raises(ValueError, match=r"Move to AT.*Equity"):
         project(replace(plan, milestones=[_move("AT", {1: "at.bank"})]))
+
+
+@pytest.mark.parametrize("treatment", sorted(OWNER_TAXED_TREATMENTS))
+def test_a_move_cannot_retag_an_ownerless_account_onto_a_pension(treatment: str) -> None:
+    """A payout is taxed on its owner's income, so a retag needs an owner like a save does."""
+    country = treatment.split(".", 1)[0].upper()
+    start, start_tags, bank = (
+        ("AT", _TO_AT, _TO_NL[1]) if country == "NL" else ("NL", _TO_NL, _TO_AT[1])
+    )
+    plan = _drawdown(_vienna_plan(), start, start_tags)
+    with pytest.raises(ValueError, match=r"Move to .*'Equity'.*no owner"):
+        project(replace(plan, milestones=[_move(country, {1: bank, 2: treatment})]))
 
 
 def test_a_move_cannot_retag_an_account_the_plan_does_not_hold() -> None:

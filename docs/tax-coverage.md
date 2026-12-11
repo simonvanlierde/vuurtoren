@@ -96,17 +96,23 @@ In Austria a pension payout is Einkommensteuer income at the [§ 33 EStG](https:
 tariff, on top of the owner's other income, grossed up from take-home pay through the
 same tariff. Pick the treatment that matches the money:
 
-- **at.pension**, a Pensionskasse pension, or one whose contributions lowered your taxable
-  income, such as a Dutch lijfrente: taxed in full under [§ 25 EStG](https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10004570&Paragraf=25).
+- **at.pension**, a Pensionskasse pension: taxed in full under [§ 25 EStG](https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10004570&Paragraf=25).
   It is taken to be paid 14 times a year, so the 13th and 14th payments are taxed at 6%
   under [§ 67 EStG](https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10004570&Paragraf=67).
 - **at.pension_own**, the part of a Pensionskasse balance bought with your own
   contributions: 25% of it is taxed through 2027, and none from 2028
   ([§ 124b Z 501 EStG](https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10004570&Paragraf=124b)).
 - **at.annuity**, a private annuity such as a Rentenversicherung: taxed only once the
-  payouts exceed the premiums paid, under [§ 29 Z 1 EStG](https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10004570&Paragraf=29).
-  Enter the premiums as the account's cost basis; without one, the plan takes today's
-  value as the premiums.
+  payouts exceed the capital paid in, under [§ 29 Z 1 EStG](https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10004570&Paragraf=29).
+  Enter that capital as the account's cost basis. The courts take the premiums paid
+  ([VwGH 2004/15/0155](https://www.ris.bka.gv.at/Dokumente/Vwgh/JWR_2004150155_20050421X02/JWR_2004150155_20050421X02.html));
+  the BMF's income tax guidelines (EStR 2000 Rz 7018) take the value when the payout
+  starts, usually the end value of the savings phase. Either figure works as the cost
+  basis. Without one, the plan takes today's value.
+
+A Dutch lijfrente does not fit one of these by itself: a bank or insurer lijfrente is
+closer to at.annuity, a pension fund's to at.pension. How Austria and the
+Netherlands-Austria tax treaty treat it after a move is not modelled.
 
 ## Amounts carried from an earlier year
 

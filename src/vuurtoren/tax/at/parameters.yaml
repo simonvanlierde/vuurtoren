@@ -169,7 +169,13 @@ pension_own_contribution_taxable_share:
     - https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10004570&Paragraf=124b
   values:
     2026-01-01: {value: 0.25, status: final, verified_on: 2026-12-11}
-    2028-01-01: {value: 0.0, status: final, verified_on: 2026-12-11}
+    2028-01-01:
+      value: 0.0
+      status: final
+      verified_on: 2026-12-11
+      reference:
+        - https://www.ris.bka.gv.at/eli/bgbl/I/2026/88
+        - https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10004570&Paragraf=124b
 
 social_insurance_ceiling:
   description: Hoechstbeitragsgrundlage, the annual social insurance ceiling.

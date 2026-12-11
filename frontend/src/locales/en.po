@@ -44,7 +44,7 @@ msgid "treatment.pensionOwn"
 msgstr "pension, own contributions"
 
 msgid "treatment.annuity"
-msgstr "private annuity"
+msgstr "private annuity (Rentenversicherung)"
 
 msgid "treatment.none"
 msgstr "not taxed"

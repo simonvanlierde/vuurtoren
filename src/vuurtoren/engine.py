@@ -1461,7 +1461,8 @@ def _check_moves(run: _Run, milestone_fires: list[tuple[date, Milestone]]) -> No
     """Fail up front on a residence change that leaves an account the new regime cannot tax.
 
     Walks the moves in firing order, applying each one's `retag`, so a return trip is
-    checked against the treatments its first leg set.
+    checked against the treatments its first leg set. A retag onto a pension treatment
+    needs an owner, as a save does (`needs_owner`): its payout is taxed on their income.
     """
     treatments = {a.id: a.tax_treatment for a in run.plan.accounts if a.id is not None}
     for _fire, milestone in sorted(milestone_fires, key=lambda f: f[0]):
@@ -1473,6 +1474,19 @@ def _check_moves(run: _Run, milestone_fires: list[tuple[date, Milestone]]) -> No
             msg = f"milestone {milestone.label!r} retags unknown account(s) {unknown}"
             raise ValueError(msg)
         treatments |= params.retag
+        ownerless = [
+            pension_label(a.name, a.kind, treatments[a.id])
+            for a in run.plan.accounts
+            if a.id in params.retag
+            and a.owner_person_id is None
+            and needs_owner(a.kind, treatments[a.id])
+        ]
+        if ownerless:
+            msg = (
+                f"milestone {milestone.label!r} retags {', '.join(ownerless)}, which has "
+                "no owner: a pension is taxed on its owner's income, so pick an owner in Accounts"
+            )
+            raise ValueError(msg)
         valid = regime_for(params.country).valid_treatments()
         stale = [
             f"{run.accounts_by_id[i].name} ({t})" for i, t in treatments.items() if t not in valid

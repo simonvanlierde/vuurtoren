@@ -33,15 +33,25 @@ fund, Austria's higher purchase costs, and the Regelpensionsalter.
    paid in, which is the premiums (VwGH 21.04.2005, 2004/15/0155). What is left out:
 
    - The tariff alone: no Pensionistenabsetzbetrag (§ 33 Abs 6) or other credits, which
-     **overstates** a small pension's tax; and the owner's take-home income is grossed up
-     through the tariff without social insurance, which **understates** it. **Either**.
+     **overstates** a small pension's tax. The owner's take-home income is grossed up
+     through the tariff alone, without social insurance, credits or a wage's own
+     Sechstel, which bends it **either** way.
    - From 2028 the own-contribution share is zero, but contributions paid before 2021 stay
      25% taxable (**understates**); until then a contribution that drew the § 108a premium
      is tax-free (**overstates**).
    - Payouts from two pension treatments in one year are each stacked on the owner's other
-     income, not on each other, which **understates** the tax.
+     income, not on each other, and `PENSION` and `PENSION_OWN` each get their own 620
+     Freibetrag and 2,615 Freigrenze. Both **understate**.
    - Every Pensionskasse is taken to pay 14 times; one paying 12 times has no Sechstel. And
      the Sechstel's 6% stops after 25,000 a year (§ 67 Abs 1 Z 3). Both **understate**.
+   - The Veranlagungsfreibetrag (§ 39 Abs 5; up to 730, gone at 1,460 of other income) is
+     not taken off a small annuity gain: **overstates**, by at most 730 of income.
+   - The annuity's capital is its cost basis, read as the premiums (VwGH 2004/15/0155,
+     BFG RV/3100010/2017). EStR 2000 Rz 7018 takes the value at the start of payout,
+     usually higher; under that reading the premiums **overstate** the tax. An annuity
+     with no stored basis takes today's balance as its capital, which **understates** it.
+   - A Dutch lijfrente after a move is filed under one of these treatments by hand. How
+     Austrian law and the Netherlands-Austria treaty classify it is not modelled: **either**.
 7. Bank interest is floored at zero per owner and treatment, not per account, so a
    deposit with negative growth offsets another's interest. § 27 Abs 8 EStG excludes
    bank interest from loss offsetting, so this **understates** the tax.
@@ -89,14 +99,16 @@ _LIMITATIONS = (
         nl=(
             "Pensioenuitkeringen worden belast met alleen het tarief van § 33 EStG: zonder "
             "Pensionistenabsetzbetrag of andere Absetzbetraege (te hoog voor een klein "
-            "pensioen), en je overige netto-inkomen wordt zonder sociale premies naar bruto "
-            "teruggerekend (te laag)."
+            "pensioen). Je overige netto-inkomen wordt alleen via dat tarief naar bruto "
+            "teruggerekend, zonder sociale premies, Absetzbetraege of het Sechstel van een "
+            "loon, dus het kan beide kanten op."
         ),
         en=(
             "Pension payouts are taxed with the § 33 EStG tariff alone: no "
             "Pensionistenabsetzbetrag or other Absetzbetraege (too high for a small "
-            "pension), and your other take-home income is grossed up without social "
-            "insurance (too low)."
+            "pension). Your other take-home income is grossed up through that tariff alone, "
+            "without social insurance, Absetzbetraege or a wage's own Sechstel, so it can "
+            "go either way."
         ),
     ),
     Limitation(
@@ -117,11 +129,66 @@ _LIMITATIONS = (
         direction="understates",
         nl=(
             "Uitkeringen uit twee soorten pensioen in hetzelfde jaar worden elk op je "
-            "overige inkomen gestapeld, niet op elkaar, dus de belasting valt te laag uit."
+            "overige inkomen gestapeld, niet op elkaar, en at.pension en at.pension_own "
+            "krijgen elk een eigen Freibetrag van 620 en Freigrenze van 2.615. De "
+            "belasting valt dus te laag uit."
         ),
         en=(
             "Payouts from two kinds of pension in one year are each stacked on your other "
-            "income, not on each other, so tax reads too low."
+            "income, not on each other, and at.pension and at.pension_own each get their "
+            "own 620 Freibetrag and 2,615 Freigrenze. So tax reads too low."
+        ),
+    ),
+    Limitation(
+        direction="overstates",
+        nl=(
+            "De Veranlagungsfreibetrag (§ 39 Abs 5 EStG, tot 730 en weg bij 1.460 aan "
+            "overige inkomsten) gaat niet af van een kleine winst op een particuliere rente. "
+            "Te hoog, met hooguit 730 aan inkomen."
+        ),
+        en=(
+            "The Veranlagungsfreibetrag (§ 39 Abs 5 EStG, up to 730 and gone at 1,460 of "
+            "other income) is not taken off a small annuity gain. Too high, by at most 730 "
+            "of income."
+        ),
+    ),
+    Limitation(
+        direction="overstates",
+        nl=(
+            "Een particuliere rente is belast zodra de uitkeringen de kostprijs van de "
+            "rekening passeren, hier de betaalde premies (VwGH 2004/15/0155). EStR 2000 "
+            "Rz 7018 rekent met de waarde bij de start van de uitkering, meestal hoger; "
+            "volgt het Finanzamt dat, dan valt de belasting hier te hoog uit."
+        ),
+        en=(
+            "An annuity is taxed once its payouts pass the account's cost basis, read as "
+            "the premiums paid (VwGH 2004/15/0155). EStR 2000 Rz 7018 uses the value at "
+            "the start of payout, usually higher; where the Finanzamt follows it, tax "
+            "reads too high here."
+        ),
+    ),
+    Limitation(
+        direction="understates",
+        nl=(
+            "Een particuliere rente zonder opgeslagen kostprijs neemt het huidige saldo als "
+            "betaalde premies, dus de belasting valt te laag uit."
+        ),
+        en=(
+            "An annuity with no stored cost basis takes today's balance as the premiums "
+            "paid, so tax reads too low."
+        ),
+    ),
+    Limitation(
+        direction="either",
+        nl=(
+            "Een Nederlandse lijfrente kies je na een verhuizing zelf als at.annuity of "
+            "at.pension. Hoe het Oostenrijkse recht en het belastingverdrag tussen Nederland "
+            "en Oostenrijk haar indelen, zit niet in het model."
+        ),
+        en=(
+            "After a move you file a Dutch lijfrente as at.annuity or at.pension yourself. "
+            "How Austrian law and the Netherlands-Austria tax treaty classify it is not "
+            "modelled."
         ),
     ),
     Limitation(
@@ -230,16 +297,15 @@ DEBT = "at.debt"
 HOME = "at.home"
 PENSION = "at.pension"
 """A Pensionskasse or betriebliche Kollektivversicherung pension (§ 25 Abs 1 Z 2 EStG), or
-the part of one that the employer paid for: taxed in full. Also any pension whose
-contributions reduced taxable income when paid, such as a Dutch lijfrente after a move
-(lit b)."""
+the part of one that the employer paid for: taxed in full."""
 PENSION_OWN = "at.pension_own"
 """The part of a Pensionskasse pension bought with the employee's own contributions from
 taxed income. A Pensionskasse statement splits the balance this way; enter each part as
 its own account."""
 ANNUITY = "at.annuity"
 """A private annuity, such as a Rentenversicherung (§ 29 Z 1 EStG): taxed only once the
-payouts exceed the capital paid in, which is the account's cost basis."""
+payouts exceed the capital paid in, which is the account's cost basis (module docstring,
+6, on which figure that is)."""
 NONE = "at.none"
 
 _TREATMENTS = frozenset(

@@ -331,6 +331,19 @@ because the statute taxes three things differently:
   `capital_first_treatments()`: a sale of such an account consumes the basis before it
   realizes any gain.
 
+The annuity's capital is the account's cost basis. VwGH 21.04.2005, 2004/15/0155
+(https://www.ris.bka.gv.at/Dokumente/Vwgh/JWR_2004150155_20050421X02/JWR_2004150155_20050421X02.html)
+and BFG RV/3100010/2017
+(https://rdb.manz.at/__api/documents/rdb.tso.ENfindok117513TE/formats/117513.1.pdf) take
+the premiums paid; EStR 2000 Rz 7018 takes the one-off value at the start of payout,
+usually the end value of the savings phase. The model takes whichever the user enters, and
+lists the premium reading as overstating where the Finanzamt follows the guidelines.
+
+A US person's overlay sees an `at.annuity` sale's realized gain like any other sale's:
+nothing until the premiums are back, then every payout as a long-term capital gain at the
+preferential rates. US law taxes an annuity payment under § 72, by an exclusion ratio and
+as ordinary income from the first payment, so the overlay understates US tax on it.
+
 Rejected: one treatment with the own-contribution share derived from `cost_basis`. An
 account with no stated basis opens at its own value, which would read every unstated
 employer pension as wholly own-funded and tax a quarter of it.
