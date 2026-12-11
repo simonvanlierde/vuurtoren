@@ -21,7 +21,9 @@ test("start empty, then import a saved export", async ({ page }) => {
 
   // Import into the seeded database is refused, and the message names the way out.
   await page.getByLabel("Import JSON…").setInputFiles(file);
-  await expect(page.getByRole("alert")).toContainText("Start with an empty household");
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Start with an empty household" }),
+  ).toBeVisible();
 
   // The example banner takes the reader to the reset button.
   await page.getByRole("link", { name: "Replace it in Settings." }).click({ timeout: 10_000 });

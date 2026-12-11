@@ -1,4 +1,8 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
+
+// Settings has more than one live region (the Actual import has its own), so scope to the household form.
+const householdStatus = (page: Page) =>
+  page.locator("form", { has: page.getByLabel("Plan until age") }).getByRole("status");
 
 // Restore the shared example household after each check.
 test("household save feedback survives the saved household refetch", async ({ page, request }) => {
@@ -18,7 +22,7 @@ test("household status stays quiet until a save, and a blank age cannot be saved
   page,
 }) => {
   await page.goto("/#settings");
-  await expect(page.getByRole("status")).toHaveText("");
+  await expect(householdStatus(page)).toHaveText("");
   await page.getByLabel("Plan until age", { exact: true }).fill("");
   await expect(
     page.getByText("Plan until age needs a whole number", { exact: true }),
@@ -50,7 +54,7 @@ test("editing during a household save keeps the newer unsaved draft", async ({ p
     await name.fill("Submitted household");
     await save.click();
     await requested;
-    await expect(page.getByRole("status")).toHaveText("Saving…");
+    await expect(householdStatus(page)).toHaveText("Saving…");
     await name.fill("Newer unsaved household");
     release();
     await expect(save).toBeEnabled();
@@ -61,7 +65,7 @@ test("editing during a household save keeps the newer unsaved draft", async ({ p
       "Submitted household",
     );
     await save.click();
-    await expect(page.getByRole("status")).toHaveText("Saved ✓");
+    await expect(householdStatus(page)).toHaveText("Saved ✓");
     expect((await (await request.get("/api/households")).json())[0].name).toBe(
       "Newer unsaved household",
     );
