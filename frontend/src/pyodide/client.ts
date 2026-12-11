@@ -61,22 +61,49 @@ function ensureWorker(): Worker {
       }
     }
   });
+  // An error the worker's own handler did not catch carries no request id, and no reply will
+  // come. Only one request is ever posted, so it is the one in flight: fail it, move the queue.
+  worker.addEventListener("error", (e: ErrorEvent) => {
+    if (inFlight === null) return;
+    const req = pending.get(inFlight);
+    if (req) note(req);
+    req?.reject(new Error(e.message || "Pyodide worker error"));
+    settle(inFlight);
+  });
   return worker;
 }
 
 export function bootWorker(onProgress: (stage: string) => void): Promise<void> {
   progressCb = onProgress;
   const w = ensureWorker();
-  return new Promise((resolve, reject) => {
+  // Boot's own listeners go once it settles: a later error must not tear down a live worker.
+  const listening = new AbortController();
+  return new Promise<void>((resolve, reject) => {
     readyResolve = resolve;
-    w.addEventListener("message", (e: MessageEvent) => {
-      if (e.data?.type === "error" && e.data.id == null) reject(new Error(e.data.message));
+    // A failed boot leaves a worker that may never answer, so drop it: a retry builds a new one.
+    const fail = (message: string) => {
+      w.terminate();
+      worker = null;
+      readyResolve = null;
+      inFlight = null;
+      reject(new Error(message));
+    };
+    const { signal } = listening;
+    w.addEventListener(
+      "message",
+      (e: MessageEvent) => {
+        if (e.data?.type === "error" && e.data.id == null) fail(e.data.message);
+      },
+      { signal },
+    );
+    w.addEventListener("error", (e: ErrorEvent) => fail(e.message || "Pyodide worker error"), {
+      signal,
     });
     // Absolute site base (origin + Vite's base path) so the worker's asset fetches work
     // at root or under a project subpath (GitHub Pages serves under /<repo>/).
     const base = new URL(import.meta.env.BASE_URL, location.href).href;
     w.postMessage({ type: "init", base });
-  });
+  }).finally(() => listening.abort());
 }
 
 const note = (req: Queued, status?: number) =>
