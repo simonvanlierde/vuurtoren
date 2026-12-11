@@ -122,7 +122,7 @@ def check_treatment(tax_country: str, tax_treatment: str) -> None:
         )
 
 
-def _validate_account(body: AccountIn, session: Session) -> None:
+def validate_account(body: AccountIn, session: Session) -> None:
     """Gate an account create/update on its household's regime."""
     check_treatment(household_or_404(session, body.household_id).tax_country, body.tax_treatment)
 
@@ -186,7 +186,7 @@ _register_crud(
     AccountRow,
     AccountIn,
     domain.Account,
-    validate=_validate_account,
+    validate=validate_account,
 )
 _register_crud(router, "cash-flows", "cash_flow", CashFlowRow, CashFlowIn, domain.CashFlow)
 _register_crud(

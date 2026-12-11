@@ -2031,3 +2031,75 @@ msgstr "Laatste koers: '{'date'}'. Live koersen vereisen de zelfgehoste versie."
 
 msgid "plan.calculating"
 msgstr "berekenen…"
+
+msgid "import.actual.title"
+msgstr "Importeren uit Actual Budget"
+
+msgid "import.actual.intro"
+msgstr "Kies de zip die Actual opslaat onder Settings, Export data. Je ziet wat erin staat voordat er iets wordt opgeslagen, en je kiest per rekening wat ermee gebeurt."
+
+msgid "import.actual.pick"
+msgstr "Kies een Actual-export…"
+
+msgid "import.actual.reading"
+msgstr "Lezen…"
+
+msgid "import.actual.readError"
+msgstr "Het bestand kan niet worden gelezen."
+
+msgid "import.actual.accounts"
+msgstr "Rekeningen in de Actual-export"
+
+msgid "import.actual.account"
+msgstr "Rekening"
+
+msgid "import.actual.balance"
+msgstr "Saldo"
+
+msgid "import.actual.action"
+msgstr "Importeren als"
+
+msgid "import.actual.skip"
+msgstr "Overslaan"
+
+msgid "import.actual.new"
+msgstr "Nieuwe rekening"
+
+msgid "import.actual.update"
+msgstr "'{'name'}' bijwerken"
+
+msgid "import.actual.spending"
+msgstr "Uitgaven"
+
+msgid "import.actual.window"
+msgstr "Gemiddelde over '{'months'}' volledige maanden, '{'from'}' tot en met '{'to'}'."
+
+msgid "import.actual.noWindow"
+msgstr "De export heeft nog geen volledige maand aan uitgaven."
+
+msgid "import.actual.mode.groups"
+msgstr "Eén uitgavenstroom per categoriegroep"
+
+msgid "import.actual.mode.total"
+msgstr "Eén uitgavenstroom voor het totaal"
+
+msgid "import.actual.perMonth"
+msgstr "per maand"
+
+msgid "import.actual.spendingTotal"
+msgstr "Uitgaven (Actual Budget)"
+
+msgid "import.actual.uncategorized"
+msgstr "Zonder categorie"
+
+msgid "import.actual.notImported"
+msgstr "Niet geïmporteerd: losse transacties, budgetten, overboekingen naar rekeningen buiten het budget, en ontvangsten zonder categorie ('{'inflow'}' per maand). Inkomen ook niet: voeg dat per persoon toe onder Kasstromen, zodat het stopt als die persoon met pensioen gaat."
+
+msgid "import.actual.apply"
+msgstr "Importeren"
+
+msgid "import.actual.chooseTreatment"
+msgstr "Kies eerst voor elke nieuwe rekening een fiscale behandeling."
+
+msgid "import.actual.done"
+msgstr "Geïmporteerd: '{'created'}' nieuwe rekeningen, '{'updated'}' bijgewerkt, '{'flows'}' uitgavenstromen."

@@ -5,11 +5,16 @@ of that premise: the modules serving them never write, and the list names exactl
 POST routes, so a new compute route that is missing from it fails here.
 """
 
+import inspect
 import re
 from pathlib import Path
 
+from vuurtoren.api.imports import preview_actual
+
 ROOT = Path(__file__).resolve().parents[1]
 MODULES = [ROOT / "src/vuurtoren/api/compute.py", ROOT / "src/vuurtoren/api/reporting.py"]
+# The one read-only POST outside those modules, beside the import's apply, which writes.
+PREVIEW = "import/actual/preview"
 
 
 def test_compute_and_reporting_routes_never_write() -> None:
@@ -20,7 +25,7 @@ def test_compute_and_reporting_routes_never_write() -> None:
 
 
 def test_unsaved_read_only_list_matches_their_post_routes() -> None:
-    """READ_ONLY names exactly the POST routes of the two modules."""
+    """READ_ONLY names exactly the POST routes of the two modules, and the Actual preview."""
     routes = {
         path
         for module in MODULES
@@ -29,4 +34,9 @@ def test_unsaved_read_only_list_matches_their_post_routes() -> None:
     source = (ROOT / "frontend/src/pyodide/unsaved.ts").read_text()
     block = re.search(r"const READ_ONLY = new Set\(\[(.*?)\]\)", source, re.DOTALL)
     assert block, "READ_ONLY not found in unsaved.ts"
-    assert set(re.findall(r'"([^"]+)"', block.group(1))) == routes
+    assert set(re.findall(r'"([^"]+)"', block.group(1))) == routes | {PREVIEW}
+
+
+def test_the_actual_preview_has_no_session() -> None:
+    """The preview gets the file and nothing it could write to."""
+    assert list(inspect.signature(preview_actual).parameters) == ["body"]

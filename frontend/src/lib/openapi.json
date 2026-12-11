@@ -1409,6 +1409,45 @@
         }
       }
     },
+    "/api/import/actual/apply": {
+      "post": {
+        "summary": "Apply Actual",
+        "description": "Write the mapped rows in one transaction.\n\nEach row passes the checks its CRUD route makes. One refused row is a 404 or 422\nthat names it, and nothing is written.",
+        "operationId": "apply_actual_api_import_actual_apply_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActualApplyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActualApplied"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/tax-config": {
       "get": {
         "summary": "Get Tax Config",
@@ -2148,6 +2187,34 @@
         "title": "AccountKind",
         "description": "Economic nature. Country-neutral. The ENGINE reads this.\n\nDEBT-kind account balances are stored NEGATIVE (the amount owed, signed): a\nEUR50,000 loan is ``manual_value = Decimal(\"-50000\")``. Net worth sums the\ncomponents, so debt must carry its own sign."
       },
+      "AccountValueIn": {
+        "properties": {
+          "account_id": {
+            "type": "integer",
+            "title": "Account Id"
+          },
+          "manual_value": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000000000000.0,
+                "minimum": -10000000000000.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Manual Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "account_id",
+          "manual_value"
+        ],
+        "title": "AccountValueIn",
+        "description": "A new `manual_value` for an account that already exists."
+      },
       "ActualAccount": {
         "properties": {
           "id": {
@@ -2181,6 +2248,61 @@
         ],
         "title": "ActualAccount",
         "description": "One account and its balance, over every live transaction including future ones."
+      },
+      "ActualApplied": {
+        "properties": {
+          "accounts_created": {
+            "type": "integer",
+            "title": "Accounts Created"
+          },
+          "accounts_updated": {
+            "type": "integer",
+            "title": "Accounts Updated"
+          },
+          "cash_flows_created": {
+            "type": "integer",
+            "title": "Cash Flows Created"
+          }
+        },
+        "type": "object",
+        "required": [
+          "accounts_created",
+          "accounts_updated",
+          "cash_flows_created"
+        ],
+        "title": "ActualApplied",
+        "description": "How many rows the import wrote."
+      },
+      "ActualApplyIn": {
+        "properties": {
+          "new_accounts": {
+            "items": {
+              "$ref": "#/components/schemas/AccountIn"
+            },
+            "type": "array",
+            "title": "New Accounts",
+            "default": []
+          },
+          "updates": {
+            "items": {
+              "$ref": "#/components/schemas/AccountValueIn"
+            },
+            "type": "array",
+            "title": "Updates",
+            "default": []
+          },
+          "cash_flows": {
+            "items": {
+              "$ref": "#/components/schemas/CashFlowIn"
+            },
+            "type": "array",
+            "title": "Cash Flows",
+            "default": []
+          }
+        },
+        "type": "object",
+        "title": "ActualApplyIn",
+        "description": "The rows a mapped import writes. An account the user skipped is in no list."
       },
       "ActualFileIn": {
         "properties": {

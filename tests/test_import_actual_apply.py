@@ -1,0 +1,139 @@
+"""`POST /api/import/actual/apply`: a mapped Actual import, written in one transaction.
+
+The mapping is the client's: new accounts, new values for existing ones, and expense
+flows. Each row passes the checks its CRUD route makes, and one refused row leaves the
+database as it was.
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import sessionmaker
+
+from vuurtoren.api import app, get_session
+from vuurtoren.db import create_all, make_engine
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+    from pathlib import Path
+
+APPLY = "/api/import/actual/apply"
+
+
+@pytest.fixture
+def client(tmp_path: Path) -> Iterator[TestClient]:
+    """A TestClient on a temp SQLite file."""
+    engine = make_engine(tmp_path / "test.db")
+    create_all(engine)
+    factory = sessionmaker(bind=engine)
+
+    def _session() -> Iterator[object]:
+        with factory() as session:
+            yield session
+
+    app.dependency_overrides[get_session] = _session
+    try:
+        yield TestClient(app)
+    finally:
+        app.dependency_overrides.clear()
+
+
+def _household(client: TestClient) -> int:
+    return client.post("/api/households", json={"name": "Lighthouse Keepers"}).json()["id"]
+
+
+def _account(client: TestClient, hh: int, **kw: Any) -> int:  # noqa: ANN401 -- JSON fields
+    body = {"household_id": hh, "name": "Old savings", "tax_treatment": "nl.box3_bank", **kw}
+    r = client.post("/api/accounts", json=body)
+    assert r.status_code == 201, r.text
+    return r.json()["id"]
+
+
+def _state(client: TestClient) -> tuple[list[Any], list[Any]]:
+    return client.get("/api/accounts").json(), client.get("/api/cash-flows").json()
+
+
+def test_new_update_and_skip(client: TestClient) -> None:
+    """A new account is created, an existing one gets the balance, a skipped one is untouched."""
+    hh = _household(client)
+    updated = _account(client, hh, manual_value="100.00")
+    skipped = _account(client, hh, name="Untouched", manual_value="5.00")
+    r = client.post(
+        APPLY,
+        json={
+            "new_accounts": [
+                {
+                    "household_id": hh,
+                    "name": "Tidewater Index Fund",
+                    "kind": "equity",
+                    "tax_treatment": "nl.box3_investment",
+                    "manual_value": "25750.50",
+                }
+            ],
+            "updates": [{"account_id": updated, "manual_value": "10500.00"}],
+            "cash_flows": [
+                {"household_id": hh, "label": "Housing", "amount_monthly": "1250.00"},
+                {"household_id": hh, "label": "Food", "amount_monthly": "412.34"},
+            ],
+        },
+    )
+    assert r.status_code == 201, r.text
+    assert r.json() == {"accounts_created": 1, "accounts_updated": 1, "cash_flows_created": 2}
+    accounts, flows = _state(client)
+    by_id = {a["id"]: a for a in accounts}
+    assert by_id[updated]["manual_value"] == "10500.00"
+    assert by_id[skipped]["manual_value"] == "5.00"
+    (new,) = [a for a in accounts if a["id"] not in {updated, skipped}]
+    assert (new["name"], new["kind"], new["manual_value"]) == (
+        "Tidewater Index Fund",
+        "equity",
+        "25750.50",
+    )
+    assert [(f["label"], f["kind"], f["amount_monthly"]) for f in flows] == [
+        ("Housing", "expense", "1250.00"),
+        ("Food", "expense", "412.34"),
+    ]
+
+
+# Each bad row comes after a good one of every type, so a write that is not rolled back shows.
+BAD_ROWS = {
+    "unknown treatment": ("new_accounts", {"name": "Bad", "tax_treatment": "nl.box3_investmnet"}),
+    "negative asset": (
+        "new_accounts",
+        {"name": "Bad", "tax_treatment": "nl.box3_bank", "manual_value": "-1.00"},
+    ),
+    "unknown household": (
+        "cash_flows",
+        {"household_id": 999, "label": "Bad", "amount_monthly": "1.00"},
+    ),
+    "unknown account": ("updates", {"account_id": 999, "manual_value": "1.00"}),
+    "debt made positive": ("updates", {"account_id": "debt", "manual_value": "1.00"}),
+}
+
+
+@pytest.mark.parametrize("bad", BAD_ROWS.values(), ids=BAD_ROWS.keys())
+def test_one_bad_row_writes_nothing(client: TestClient, bad: tuple[str, dict[str, Any]]) -> None:
+    """Every way a row is refused rolls back the rows before it."""
+    hh = _household(client)
+    existing = _account(client, hh, manual_value="100.00")
+    debt = _account(
+        client, hh, name="Loan", kind="debt", tax_treatment="nl.box3_debt", manual_value="-50.00"
+    )
+    body: dict[str, list[dict[str, Any]]] = {
+        "new_accounts": [{"household_id": hh, "name": "Good", "tax_treatment": "nl.box3_bank"}],
+        "updates": [{"account_id": existing, "manual_value": "200.00"}],
+        "cash_flows": [{"household_id": hh, "label": "Good", "amount_monthly": "10.00"}],
+    }
+    section, row = bad
+    row = {"household_id": hh, **row} if section != "updates" else dict(row)
+    if row.get("account_id") == "debt":
+        row["account_id"] = debt
+    body[section].append(row)
+    before = _state(client)
+    r = client.post(APPLY, json=body)
+    assert r.status_code in {404, 422}, r.text
+    assert r.json()["detail"] != "Not Found", "the route is missing"
+    assert _state(client) == before

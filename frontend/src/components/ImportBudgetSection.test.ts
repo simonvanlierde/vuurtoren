@@ -1,0 +1,68 @@
+import { expect, test } from "vitest";
+import type { ActualPreview } from "../lib/api";
+import { applyBody, defaultChoices } from "./ImportBudgetSection";
+
+const preview: ActualPreview = {
+  budget_name: "Lighthouse Keepers",
+  first_month: "2026-01-01",
+  last_month: "2026-11-01",
+  months: 11,
+  accounts: [
+    { id: "a", name: "Harbour Current", balance: "18518.82", offbudget: false, closed: false },
+    { id: "b", name: "Tidewater Index Fund", balance: "25750.50", offbudget: true, closed: false },
+    { id: "c", name: "Old Rowing Club", balance: "0.00", offbudget: false, closed: true },
+  ],
+  spending: [
+    { group: "Housing", monthly_average: "1250.00" },
+    { group: "Usual Expenses", monthly_average: "440.61" },
+    { group: null, monthly_average: "-5.00" },
+  ],
+  income_monthly_average: "3123.45",
+  uncategorized_inflow_monthly_average: "0.00",
+  warnings: [],
+};
+
+test("a closed account is skipped and an off-budget one defaults to equity", () => {
+  expect(defaultChoices(preview)).toEqual({
+    a: { action: "new", kind: "cash", treatment: "" },
+    b: { action: "new", kind: "equity", treatment: "" },
+    c: { action: "skip", kind: "cash", treatment: "" },
+  });
+});
+
+test("new, update and skip each map to their own list", () => {
+  const body = applyBody(
+    preview,
+    {
+      a: { action: "update:7", kind: "cash", treatment: "" },
+      b: { action: "new", kind: "equity", treatment: "nl.box3_investment" },
+      c: { action: "skip", kind: "cash", treatment: "" },
+    },
+    "groups",
+    1,
+    "Total",
+    "Uncategorized",
+  );
+  expect(body.updates).toEqual([{ account_id: 7, manual_value: "18518.82" }]);
+  expect(body.new_accounts).toEqual([
+    {
+      household_id: 1,
+      name: "Tidewater Index Fund",
+      kind: "equity",
+      tax_treatment: "nl.box3_investment",
+      manual_value: "25750.50",
+    },
+  ]);
+  // The net refund group adds no flow.
+  expect(body.cash_flows?.map((f) => [f.label, f.amount_monthly])).toEqual([
+    ["Housing", "1250.00"],
+    ["Usual Expenses", "440.61"],
+  ]);
+});
+
+test("the total is the net of every group, as one flow", () => {
+  const body = applyBody(preview, defaultChoices(preview), "total", 1, "Total", "Uncategorized");
+  expect(body.cash_flows).toEqual([
+    { household_id: 1, label: "Total", kind: "expense", amount_monthly: "1685.61" },
+  ]);
+});
