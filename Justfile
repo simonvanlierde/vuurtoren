@@ -96,10 +96,10 @@ mutation-diff base='origin/main':
 mutation-baseline:
     sed 's/__mutmut_[0-9]*$//' reports/mutation/survivors.txt | sort | uniq -c | awk '{ print $1, $2 }' > tests/mutation-baseline.txt
 
-# Rebuild the social card (frontend/public/og.png) from the example household's Plan.
+# Rebuild the social card (frontend/public/og.png) from the browser demo household's Plan.
 og-card:
     pnpm -C frontend build
-    @port="${E2E_PORT:-8123}"; VUURTOREN_SMOKE_PORT="$port" uv run python scripts/smoke_server.py >/dev/null 2>&1 & server=$!; trap 'kill "$server" 2>/dev/null' EXIT INT TERM; VUURTOREN_URL="http://127.0.0.1:$port" node scripts/og-card.mjs
+    @port="${E2E_PORT:-8123}"; VUURTOREN_SMOKE_EMPTY=1 VUURTOREN_SMOKE_PORT="$port" uv run python scripts/smoke_server.py >/dev/null 2>&1 & server=$!; trap 'kill "$server" 2>/dev/null' EXIT INT TERM; VUURTOREN_URL="http://127.0.0.1:$port" node scripts/og-card.mjs
 
 # Re-capture docs/assets/plan.png (the README hero: 1280x920, the browser demo's household) with Playwright Chromium.
 screenshot:

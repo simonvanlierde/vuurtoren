@@ -1,7 +1,9 @@
-// Rebuild the social card: read the example household's Plan series from the running app,
-// write them into docs/og-card.html, and render frontend/public/og.png (1200 x 630).
-// Run through `just og-card`, which builds the frontend and serves the example
-// household on http://127.0.0.1:8123 (override with VUURTOREN_URL).
+// Rebuild the social card: import the browser demo's household into the running app, read
+// its Plan series, write them into docs/og-card.html, and render frontend/public/og.png
+// (1200 x 630). Run through `just og-card`, which builds the frontend and serves an empty
+// database on http://127.0.0.1:8123 (override with VUURTOREN_URL). demo.json is written
+// for the fixture's year, so the page clock sits on tests/demo_household.expected.json's
+// day, as in e2e/screenshot.spec.ts.
 import { readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "../frontend/node_modules/@playwright/test/index.mjs";
 
@@ -9,6 +11,8 @@ const url = process.env.VUURTOREN_URL ?? "http://127.0.0.1:8123";
 const card = new URL("../docs/og-card.html", import.meta.url);
 const png = new URL("../frontend/public/og.png", import.meta.url);
 const MONTHS = 420; // a little past what the 1200 px card shows
+const demo = readFileSync(new URL("../src/vuurtoren/demo.json", import.meta.url), "utf8");
+const expected = JSON.parse(readFileSync(new URL("../tests/demo_household.expected.json", import.meta.url), "utf8"));
 
 const api = async (path, init) => {
   const res = await fetch(`${url}/api/${path}`, { headers: { "content-type": "application/json" }, ...init });
@@ -26,10 +30,11 @@ try {
     await new Promise((r) => setTimeout(r, 1000));
   }
 
-  const [household] = await api("households");
-  if (household.name !== "Example Household") throw new Error("refusing to draw a household that is not the example");
+  // Import refuses a database that already holds a household, so this never draws another.
+  await api("import", { method: "POST", body: demo });
   // The Plan view posts the fixed-return projection and the Monte Carlo run itself.
   const page = await browser.newPage({ locale: "en-US", viewport: { width: 1280, height: 920 } });
+  await page.clock.setFixedTime(new Date(`${expected.today}T12:00:00`));
   const bodies = [];
   page.on("response", (r) => {
     if (r.url().endsWith("/api/project") && r.request().method() === "POST") bodies.push(r.json());
@@ -47,6 +52,7 @@ try {
   const shown = await page.locator("main").innerText();
   const label = new Date(`${fi}T00:00:00Z`).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
   if (!shown.includes(label)) throw new Error(`app shows a different FI date than ${label}`);
+  if (!fi.startsWith(expected.fi_month)) throw new Error(`FI date ${fi} is not the demo's ${expected.fi_month}`);
 
   // Today's euros, as the app's own toggle does, so the FIRE number is one flat line.
   const real = (a, f) => a.slice(0, MONTHS).map((v, i) => Math.round(v / f[i]));

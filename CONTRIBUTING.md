@@ -77,10 +77,10 @@ or worker startup. Use the fictional example household or a small fixture.
 
 ## The social card
 
-`frontend/public/og.png` is the link-preview image. `just og-card` rebuilds it: it serves
-the example household, reads the Plan's series and FI date from the running app into
-`docs/og-card.html`, and renders that page with Playwright's Chromium. Rerun it after a
-change to the example household or the tax figures.
+`frontend/public/og.png` is the link-preview image. `just og-card` rebuilds it: it imports
+the browser demo's household (`src/vuurtoren/demo.json`) into an empty server, reads the
+Plan's series and FI date from the running app into `docs/og-card.html`, and renders that page with Playwright's Chromium. Rerun it after a
+change to the demo household or the tax figures.
 
 ## Benchmarks
 
