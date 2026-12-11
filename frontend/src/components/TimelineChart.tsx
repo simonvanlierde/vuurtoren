@@ -9,6 +9,7 @@ import {
   linearScale,
   niceTicks,
   type TimelineTick,
+  visibleLabels,
   type XY,
 } from "../lib/timeline";
 import { BELOW_SM, useMediaQuery } from "../lib/useMediaQuery";
@@ -166,6 +167,12 @@ export function TimelineChart({
 
   // Pointer x -> month index, through the viewBox rather than CSS pixels: the SVG is
   // scaled to its container, so the two are only equal by accident.
+  const labelShown = visibleLabels(
+    markers.map((m) => ({ x: x(m.monthIndex), label: m.label })),
+    10,
+    markers.findIndex((m) => m.id === selectedId),
+  );
+
   const scrub = (e: PointerEvent<SVGSVGElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     if (rect.width === 0 || n < 2) return;
@@ -400,7 +407,7 @@ export function TimelineChart({
         ))}
 
         {/* milestone markers — keyboard focusable, click/Enter to open details */}
-        {markers.map((m) => {
+        {markers.map((m, i) => {
           const mx = x(m.monthIndex);
           const active = m.id === selectedId;
           return (
@@ -430,16 +437,22 @@ export function TimelineChart({
                 r={active ? 6 : 4}
                 className="fill-ink-navy dark:fill-paper"
               />
-              <text
-                x={mx}
-                y={PAD.top + 4}
-                textAnchor="middle"
-                className="fill-ink-navy dark:fill-paper"
-                fontSize="10"
-                fontWeight={active ? 700 : 400}
-              >
-                {m.label}
-              </text>
+              {labelShown[i] && (
+                <text
+                  x={mx}
+                  y={PAD.top + 4}
+                  textAnchor="middle"
+                  // A page-coloured halo keeps the label readable where the curve runs through it.
+                  className="fill-ink-navy stroke-paper dark:fill-paper dark:stroke-night-sea"
+                  strokeWidth={3}
+                  strokeLinejoin="round"
+                  paintOrder="stroke"
+                  fontSize="10"
+                  fontWeight={active ? 700 : 400}
+                >
+                  {m.label}
+                </text>
+              )}
             </g>
           );
         })}

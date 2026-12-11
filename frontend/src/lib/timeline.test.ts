@@ -7,6 +7,7 @@ import {
   linearScale,
   milestoneDate,
   niceTicks,
+  visibleLabels,
   yearTicks,
 } from "./timeline";
 
@@ -166,5 +167,34 @@ describe("yearTicks", () => {
 
   it("returns nothing for an empty axis", () => {
     expect(yearTicks([], "1990-01-01")).toEqual([]);
+  });
+});
+
+describe("visibleLabels", () => {
+  it("drops a label that would overlap one already kept, left to right", () => {
+    const markers = [
+      { x: 100, label: "Huis kopen" },
+      { x: 400, label: "Samen stoppen" },
+      { x: 410, label: "Daan stopt" },
+      { x: 418, label: "Sanne stopt" },
+      { x: 700, label: "Verkoop" },
+    ];
+    expect(visibleLabels(markers, 10)).toEqual([true, true, false, false, true]);
+  });
+
+  it("keeps the selected marker's label and drops its neighbours instead", () => {
+    const markers = [
+      { x: 400, label: "Samen stoppen" },
+      { x: 410, label: "Daan stopt" },
+    ];
+    expect(visibleLabels(markers, 10, 1)).toEqual([false, true]);
+  });
+
+  it("keeps labels that only come close", () => {
+    const markers = [
+      { x: 100, label: "Huis" },
+      { x: 140, label: "Auto" },
+    ];
+    expect(visibleLabels(markers, 10)).toEqual([true, true]);
   });
 });

@@ -142,3 +142,31 @@ export function yearTicks(
   }
   return out;
 }
+
+/**
+ * Which milestone labels to draw, so no two overlap: all of them sit on one row above the
+ * plot. Labels are kept left to right, `first` (the selected marker) before the rest, and a
+ * label that would overlap a kept one is dropped; its marker stays, and its name stays in
+ * the marker's accessible name and details. Width is estimated at 0.6 em per character.
+ */
+export function visibleLabels(
+  markers: readonly { x: number; label: string }[],
+  fontSize: number,
+  first: number | null = null,
+): boolean[] {
+  // Half the label's width plus a quarter em, so kept labels keep half an em apart.
+  const half = (label: string) => (label.length * fontSize * 0.6 + fontSize / 2) / 2;
+  const order = markers.map((_, i) => i).sort((a, b) => markers[a].x - markers[b].x);
+  if (first != null && first >= 0) order.unshift(...order.splice(order.indexOf(first), 1));
+  const kept: [number, number][] = [];
+  const shown = markers.map(() => false);
+  for (const i of order) {
+    const { x, label } = markers[i];
+    const box: [number, number] = [x - half(label), x + half(label)];
+    if (kept.every(([l, r]) => box[1] < l || box[0] > r)) {
+      kept.push(box);
+      shown[i] = true;
+    }
+  }
+  return shown;
+}

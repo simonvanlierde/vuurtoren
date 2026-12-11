@@ -21,7 +21,7 @@ for each. Amounts carried from earlier years follow the plan’s tax-indexing se
 where applicable. The plan still projects future Box 3 using the earlier WWR proposal.
 See [tax coverage and assumptions](docs/tax-coverage.md).
 
-![The Plan: net worth by asset class at fixed returns, with the Monte Carlo median dashed](docs/assets/plan.png)
+![The Plan for the browser demo's household: its FI date, and net worth by asset class in today's euros, which peaks when the couple stops working and falls as they live off it](docs/assets/plan.png)
 
 ## Local-first
 

@@ -6,73 +6,140 @@ All notable changes to vuurtoren are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - YYYY-MM-DD
+
+### Upgrading
+
+- **Export before you go back to v0.2.0.** A scenario tax amount saved in 0.3.0 is stored as
+  `{value, source_year}`, which v0.2.0 cannot read, so that scenario breaks there.
+- **Future migrations back up the database first.** The copy sits beside the file as
+  `<db>.pre-<rev>.bak`, and the three newest are kept. 0.3.0 adds no migration, so the
+  upgrade from 0.2.0 makes no backup. The migrations now ship inside the package, so an
+  installed wheel can create and upgrade its own database.
+- **v0.2.0 cannot import some 0.3.0 exports.** A saved scenario's tax amount now keeps the
+  price year it was entered in, and an export that holds such an amount is version 2.
+  v0.2.0 reads only version 1. Version 1 exports still import into 0.3.0.
+- **The scenarios API returns a tax amount as `{value, source_year}`**, not a bare number.
+- **Import fills an empty database only.** Importing into a database that already holds a
+  household is refused with a 409, and nothing is written. To restore an export, export the
+  current household if you want to keep it, use **Start with an empty household** in
+  Settings, then import.
+- **Charts open in today's euros.** An old share link without `real` also opens in today's
+  euros; add `real=0` to keep it nominal.
+- **Chart CSV money columns are renamed.** They end in `_eur_real` or `_eur_nominal`, for
+  example `net_worth_eur_real` where it was `net_worth_eur`.
+- **A Retire milestone keeps income whose first payment falls in or after its month.** It
+  stops only the person's own income that has already paid out, so a person-owned AOW or
+  pension that starts later still pays out. A plan that used Retire to stop a future income now shows it.
+- **Rate overrides in the tax panel are typed as percentages:** "36", not "0,36".
+- The spending guardrail counts a realization tax that rises per withdrawn euro (Austrian
+  KESt, as gains build up) in full, because it is money that leaves the portfolio. So a
+  growing KESt bill can trigger a cut.
+
 ### Added
 
-- The Plan’s cumulative-tax panel can explain one Dutch tax year, with the rules,
-  figures and dated source links. These are planning figures; see
-  [tax coverage and limits](docs/tax-coverage.md).
-- Contributors can build experimental tax kernels for native Python and Pyodide,
-  and compare them with Python. The app still uses the Python engine; see the
-  [compiled-core development guide](CONTRIBUTING.md#compiled-core-under-development).
-- A spending guardrail in the Plan's assumptions (Guyton-Klinger's capital-preservation
-  rule). It uses cash and liquid investments to calculate the withdrawal rate. It cuts
-  expenses when the rate rises past the band or the balance runs out while income falls
-  short. A year of income covering spending ends a drawdown, so retirement after a
-  career break starts from its own rate. Uncertainty shows how many runs cut spending
-  and for how many months. The rule is off by default.
+- A spending guardrail in the Plan's assumptions, based on Guyton-Klinger's
+  capital-preservation rule. It cuts spending when the withdrawal rate rises past the band,
+  or when the balance runs out while income falls short. Uncertainty shows how many runs cut
+  and for how long. It is off by default.
+- The MCP server answers three more questions: it compares scenarios by FI date and first
+  cash shortfall, finds the spending or contributions that meet an FI deadline, and explains
+  a Dutch tax year with its sources. See the [README](README.md#mcp-server).
+- The cumulative-tax panel can explain one Dutch tax year, with the rules, figures and
+  dated source links. See [tax coverage and limits](docs/tax-coverage.md).
+- "What these terms mean" under the Plan's headline defines FI date, Coast-FIRE, crossover,
+  FIRE number and savings rate.
+- Getting started has a step to say when you stop working, which opens a new Retire milestone.
+- Contributors can build experimental tax kernels for native Python and Pyodide and compare
+  them with the Python engine, which the app still uses. See the
+  [compiled-core guide](CONTRIBUTING.md#compiled-core-under-development).
 
 ### Changed
 
-- The Dutch plan uses the published 2027 provisional-assessment figures for Box 1
-  credits, Box 3 and the eigenwoningforfait threshold.
-  The fixed AOW age now covers 2032. [Tax coverage](docs/tax-coverage.md) shows
-  which figures can still change.
-- The browser preloads locked packages while Python starts. The snapshot experiment
-  and unmet warm-start target are documented in [browser startup](docs/browser-startup.md).
-- Dutch and English now use strictly compiled Lingui catalogs, with checks that
-  preserve every translated template and offline language switching.
-- Contributor checks adopt project-templates v0.15.0. Ready pull requests can publish
-  guarded [browser previews](docs/previews.md) once their environment secrets are set.
-- The link-preview image draws the Monte Carlo fan as a lighthouse beam that reaches the FIRE number at the FI date, and `just og-card` rebuilds it from the engine.
+- Every money chart, table and CSV says whether it is in today's euros or in the euros of
+  the year shown. Sensitivity is always in today's euros.
+- When no scenario changes anything, the Scenarios lens offers the standard set.
+- The browser demo is a Dutch household that buys a house, stops working at 54 and 52 and
+  lives off its savings until AOW, with a second scenario to compare.
+- The Dutch plan uses the published 2027 provisional-assessment figures for Box 1 credits,
+  Box 3 and the eigenwoningforfait threshold, and the fixed AOW age covers 2032.
+  [Tax coverage](docs/tax-coverage.md) shows which figures can still change.
+- The Plan screen is quieter: sliders are thin lines, amber marks only the FI date, and
+  today's euros, the bequest floor and Share sit under "Display and sharing".
+- The browser version starts sooner: it loads its Python packages while Python starts, and
+  the Plan no longer fetches data it already has. See
+  [browser startup](docs/browser-startup.md).
+- The link-preview image draws the Monte Carlo range as a lighthouse beam that reaches the
+  FIRE number at the FI date.
+- English and Dutch use strictly compiled Lingui catalogs, and switching language works
+  offline.
+- Contributor checks follow project-templates v0.15.0, and a ready pull request can publish
+  a [browser preview](docs/previews.md).
+- Python, frontend, GitHub Actions and git hook dependencies are updated.
 
 ### Fixed
 
-- `just mutation-diff` no longer fails a pull request that changes only functions mutmut makes
-  no mutants for (a decorated function, a `pass` body): it printed their patterns, and
-  `mutmut run` stopped with "Filtered for specific mutants, but nothing matches".
-- Saved scenario tax amounts retain their original price year when default figures
-  change. The scenarios API returns such an amount as `{value, source_year}` rather
-  than a bare number. Exports with those amounts use version 2, which v0.2.0 cannot
-  import. Version 1 exports still import.
-- An absurd plan assumption, such as 1e308 inflation, is a 422 that names the field
-  instead of a server error. Rates must lie between wide bounds (inflation −50% to
-  100%, withdrawal rate 0.1% to 100%), in requests and in saved scenarios alike.
-- People born in late 1960 reach AOW at 67 in the projection.
-- Cumulative tax subtracts housing refunds, and annual explanations show the exact
-  bracket contributions even when a scenario reverses the thresholds.
-- Tax figures retain every amendment source link, including when an empty reference
-  falls back to its field’s source.
-- The browser’s telemetry wheel matches the server’s security update.
-- Out-of-range or unknown values are refused with a 422 when you save or import them
-  (an absurd return rate used to save and then break every projection), and a failed
-  price download no longer fails the whole refresh.
+- Box 3's actual return (the tegenbewijs) counts bank interest and subtracts interest on
+  Box 3 debts. A savings-only household used to pay no Box 3 there.
+- In a year you move country, the new country's tax counts only what built up after the
+  move; Box 3 used to tax the whole year's growth.
+- Austrian bank interest is taxed.
+- The AOW age follows the statutory table for everyone born from 1948, including people
+  born before 1957 and in late 1960.
+- The spending guardrail counts unlocked pensions and the tax your portfolio pays, and
+  retiring early no longer stops your own AOW before it starts, also when its start date
+  falls mid-month.
+- Solved spending scales milestone changes, net SWR counts the WWR loss carry, and a
+  retirement month outside the plan is refused instead of moved to the edge.
 - A December sale is taxed in its own year, and FBAR, `NetWorthAt` and `FireBy` read the
-  31 December balance, not the 1 December one. A home bought late in the year pays
-  eigenwoningforfait only for the months owned.
-- The annual gift exemption now adds up across gifts in one year. A derived pension unlocks
-  in its first month, a down-year Austrian fund keeps its basis step-up, and a sale in the
-  same month as a purchase runs first.
-- Solved spending scales milestone changes, `retire_at` leaves future income where it
-  starts, net SWR counts the WWR loss carry, and a retirement month outside the plan is
-  refused instead of clamped.
+  31 December balance. A home bought late in the year pays eigenwoningforfait only for the
+  months owned.
+- The annual gift exemption adds up across gifts in one year. A derived pension unlocks in
+  its first month, a down-year Austrian fund keeps its basis step-up, and a sale in the same
+  month as a purchase runs first.
+- Cumulative tax subtracts housing refunds, and annual explanations show the exact bracket
+  amounts even when a scenario reverses the thresholds.
+- Tax figures keep every amendment's source link.
+- The Flows chart counts each December in its own year and marks partial years, and the
+  crossover month is no longer one month late.
+- An out-of-range or unknown value is refused with a 422 that names the field, when you
+  save, import or project. An absurd return rate used to save and then break every
+  projection.
+- Import refuses a file whose rows point outside it, and writes nothing when it refuses. Two
+  imports at once can no longer both succeed.
+- Sweep, retirement and solve refuse out-of-range point and run counts with a 422.
+- A household with no people says "add a person to the household before projecting"
+  instead of failing with a server error.
+- A failed price download no longer fails the whole refresh.
+- Typing "140.000" saves € 140.000, not € 140, and an amount that could be read two ways is
+  refused in English. Tax overrides read amounts the same way ("60.000" is € 60.000), and
+  rate overrides are typed as percentages.
+- The uncertainty CSV exports the bands the chart shows, in today's euros when the chart
+  is.
+- The fixed-return chart updates before Monte Carlo and sensitivity, also when you return to
+  an earlier assumption, and its caption names the bequest floor when one is set.
 - A new household shows the Getting started checklist, and balances and axis ticks use one
   number format.
-- The fixed-return chart updates before Monte Carlo and sensitivity, including when you
-  return to an earlier assumption. The chart caption names the bequest floor when set.
-- On phones, tax figures open by category, cash flows show the amount up front, and
-  the Save button stays visible while you scroll an editor. At high zoom, the whole
-  editor scrolls so you can reach every field. Chart labels fit at narrow widths.
-- Tax overrides accept either a decimal point or a decimal comma.
+- On phones, tax figures open by category, cash flows show the amount first, and the Save
+  button stays visible while you scroll an editor. At high zoom the whole editor scrolls,
+  and chart labels fit at narrow widths.
+- Milestone labels on the Plan chart no longer print over each other or over the curve. A
+  label with no room is left out; its marker stays.
+- Sliders and chart legend keys stay visible in high-contrast mode, and sliders are easier
+  to hit on a phone. Screen readers announce slider values as percentages, a mistyped
+  percentage shows an error, and milestone markers are easier to click.
+- The browser version asks before a reload or a closed tab throws away changes you have not
+  exported.
+- `just mutation-diff` no longer fails a pull request whose changed functions have no
+  mutants.
+
+### Security
+
+- The browser version loads the Python runtime from its own site, and checks each compiled
+  package it still fetches from jsDelivr against a pinned hash.
+- The browser version's Python worker follows the page's Content Security Policy, so it
+  cannot reach hosts the page does not allow.
+- The browser build's telemetry package has the same security fix as the server's.
 
 ## [0.2.0] - 2026-11-11
 
@@ -219,7 +286,8 @@ The first public release, and a beta: the export format and the API may still ch
   import. The browser build runs the same engine in WebAssembly, so nothing leaves the page;
   it cannot refresh prices.
 
-[Unreleased]: https://github.com/simonvanlierde/vuurtoren/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/simonvanlierde/vuurtoren/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/simonvanlierde/vuurtoren/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/simonvanlierde/vuurtoren/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/simonvanlierde/vuurtoren/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/simonvanlierde/vuurtoren/releases/tag/v0.1.0
