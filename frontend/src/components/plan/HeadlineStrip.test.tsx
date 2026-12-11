@@ -46,7 +46,7 @@ describe("HeadlineStrip", () => {
   const render = (p: ProjectionResponse) =>
     renderToStaticMarkup(
       <I18nProvider>
-        <HeadlineStrip projection={p} slot={null} />
+        <HeadlineStrip projection={p} slot={null} swr={0.04} />
       </I18nProvider>,
     );
 
@@ -60,12 +60,27 @@ describe("HeadlineStrip", () => {
     expect(html).toContain("April 2045");
   });
 
+  it.each([
+    ["FI date", "FIRE number"],
+    ["Coast-FIRE", "67"],
+    ["Crossover", "expected return"],
+    ["FIRE number", "safe withdrawal rate"],
+    ["Savings rate", "income"],
+  ])("defines %s where a screen reader finds it", (term, gist) => {
+    const html = render(projection({}));
+    const dt = html.match(new RegExp(`<dt[^>]*aria-describedby="([^"]+)"[^>]*>${term}</dt>`));
+    expect(dt, `${term} has no description`).not.toBeNull();
+    const def = html.match(new RegExp(`id="${dt?.[1]}"[^>]*>([^<]*)<`));
+    expect(def?.[1]).toContain(gist);
+  });
+
   it("calls FI with no spending undefined, not missed", () => {
     const html = render(projection({ fire_number: 0, fi_dates: [null], coast_fire_dates: [null] }));
     expect(html).toContain("Not defined");
     expect(html).not.toContain("Not reached");
     expect(html).not.toContain("text-destructive");
-    expect(html).not.toContain("Coast-FIRE");
+    // Only the definitions name Coast-FIRE; the evidence row under the FI date is gone.
+    expect(html).not.toMatch(/describedby="[^"]*plan\.headline\.coast"/);
   });
 
   it("marks a missed FI date as a shortfall", () => {

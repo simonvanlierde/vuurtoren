@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { parseAmountInput } from "./money";
-import { decodeShareState, encodeShareState, floorFieldText, type ShareState } from "./urlHash";
+import {
+  DEFAULT_REAL_TERMS,
+  decodeShareState,
+  encodeShareState,
+  floorFieldText,
+  type ShareState,
+} from "./urlHash";
 
 describe("share-state hash round-trip", () => {
   it("round-trips a full state through encode then decode", () => {
@@ -11,7 +17,7 @@ describe("share-state hash round-trip", () => {
       guardrail: true,
       guardrailBand: 0,
       guardrailCut: 0.25,
-      realTerms: true,
+      realTerms: false,
       minEndNetWorth: "100000",
     };
     expect(decodeShareState(`#${encodeShareState(state)}`)).toEqual(state);
@@ -31,9 +37,22 @@ describe("share-state hash round-trip", () => {
     expect(encodeShareState({ guardrail: false, guardrailBand: 0.25, guardrailCut: 0.1 })).toBe("");
   });
 
-  it("treats real=1 as the only truthy form and ignores anything else", () => {
-    expect(decodeShareState("#real=0").realTerms).toBeUndefined();
+  it("reads real=0 as nominal and real=1 as today's euros", () => {
+    expect(decodeShareState("#real=0").realTerms).toBe(false);
     expect(decodeShareState("#real=1").realTerms).toBe(true);
+    expect(decodeShareState("#real=yes").realTerms).toBeUndefined();
+  });
+
+  it("opens an old link without real in today's euros", () => {
+    const old = decodeShareState("#inflation=0.03&swr=0.04");
+    expect(old.realTerms).toBeUndefined();
+    expect(old.realTerms ?? DEFAULT_REAL_TERMS).toBe(true);
+  });
+
+  it("writes nominal as real=0 and leaves the default out", () => {
+    expect(encodeShareState({ realTerms: false })).toBe("real=0");
+    expect(encodeShareState({ realTerms: true })).toBe("");
+    expect(decodeShareState(`#${encodeShareState({ realTerms: false })}`).realTerms).toBe(false);
   });
 
   it("decodes a link from before the guardrail with the guardrail off", () => {

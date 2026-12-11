@@ -36,7 +36,7 @@ test("the demo household retires, draws down and shows the natively pinned FI mo
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download CSV" }).first().click();
   const rows = (await readFile(await (await download).path(), "utf8")).trim().split(/\r?\n/);
-  const column = rows[0].split(",").indexOf("net_worth_eur");
+  const column = rows[0].split(",").indexOf("net_worth_eur_real");
   const netWorth = rows.slice(1).map((r) => Number(r.split(",")[column]));
   expect(netWorth.at(-1)).toBeLessThan(Math.max(...netWorth));
 
@@ -44,4 +44,12 @@ test("the demo household retires, draws down and shows the natively pinned FI mo
   for (const name of ["Basis", "Eerder stoppen"]) {
     await expect(page.getByRole("checkbox", { name })).toBeVisible();
   }
+
+  // Its Retire milestones complete the last step, so Today shows no Getting started card.
+  // The plan already loaded the milestones, and the query cache keeps them for Today.
+  await page.evaluate(() => {
+    window.location.hash = "#today";
+  });
+  await expect(page.locator("dd.text-3xl").first()).toHaveText(/[1-9]/, { timeout: 20_000 });
+  await expect(page.getByRole("heading", { name: "Getting started" })).toHaveCount(0);
 });

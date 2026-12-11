@@ -61,7 +61,21 @@ test("first run: create household, person, account and flow through the UI", asy
   await flowDrawer.getByRole("button", { name: "Save", exact: true }).click();
   await expect(flowDrawer).not.toBeVisible();
 
+  // the last step asks when you stop working, and lands in a new Retire milestone
+  await page.goto("/#today");
+  const retire = page.getByRole("listitem").filter({ hasText: "Say when you stop working" });
+  await expect(retire).toContainText("AOW");
+  await retire.getByRole("button", { name: "Go" }).click();
+  await expect(page).toHaveURL(/#plan\/new-milestone/);
+  const milestoneDrawer = page.getByRole("dialog");
+  await expect(milestoneDrawer.getByRole("button", { name: "Retire" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.keyboard.press("Escape");
+  await expect(milestoneDrawer).not.toBeVisible();
+  expect(new URL(page.url()).hash).toBe("#plan");
+
   // the plan canvas now has a non-zero FIRE number headline
-  await page.goto("/#plan");
   await expect(page.locator("dd.text-2xl").first()).toHaveText(/[1-9]/, { timeout: 20_000 });
 });

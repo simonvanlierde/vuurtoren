@@ -11,8 +11,9 @@ import {
 import { monthsAfter, todayLocal } from "./dates";
 import { useLocale } from "./i18n";
 import { parseAmountInput } from "./money";
-import { decodeShareState, encodeShareState, floorFieldText } from "./urlHash";
+import { DEFAULT_REAL_TERMS, decodeShareState, encodeShareState, floorFieldText } from "./urlHash";
 import { useDebouncedValue } from "./useDebouncedValue";
+import { NEW_MILESTONE_HASH } from "./useHash";
 
 // Server defaults (`AssumptionsIn` in `api/schemas.py`) — mirrored here only for the sliders'
 // starting position; omitted fields in the request keep the server's own defaults.
@@ -49,7 +50,7 @@ export function usePlanState() {
   // (inflation, SWR, house appreciation) get a live slider in this view.
   // Display-only: deflate the charts to start-date euros. Never part of the request —
   // the engine always projects in nominal euros; this only transforms what's drawn.
-  const [realTerms, setRealTerms] = useState(shared.realTerms ?? false);
+  const [realTerms, setRealTerms] = useState(shared.realTerms ?? DEFAULT_REAL_TERMS);
   // Bequest floor: folded into the request, where it shapes the Monte Carlo
   // success probability only. Empty string = no floor (plain solvency).
   const [minEndNetWorth, setMinEndNetWorth] = useState(() => floorFieldText(shared.minEndNetWorth));
@@ -59,7 +60,10 @@ export function usePlanState() {
   const [taxYear, setTaxYear] = useState(() => new Date().getFullYear());
   const [overrides, setOverrides] = useState<Record<number, Record<string, string>>>({});
   const [previewOverrides, setPreviewOverrides] = useState<InlineOverrides | null>(null);
-  const [milestoneEditor, setMilestoneEditor] = useState<number | "new" | null>(null);
+  // Getting started's "when do you stop working" step lands here with the drawer open.
+  const [milestoneEditor, setMilestoneEditor] = useState<number | "new" | null>(() =>
+    typeof window !== "undefined" && window.location.hash === NEW_MILESTONE_HASH ? "new" : null,
+  );
 
   const hasEdits = Object.values(overrides).some((fields) => Object.keys(fields).length > 0);
 

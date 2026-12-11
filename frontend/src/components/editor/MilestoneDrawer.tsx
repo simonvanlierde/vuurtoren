@@ -14,6 +14,7 @@ import {
   useTaxCountries,
 } from "../../lib/api";
 import { useLocale, useT } from "../../lib/i18n";
+import { NEW_MILESTONE_HASH } from "../../lib/useHash";
 import type { usePlanState } from "../../lib/usePlanState";
 import { treatmentLabel } from "./AccountDrawer";
 import { EditorDrawer } from "./EditorDrawer";
@@ -71,6 +72,8 @@ export function MilestoneDrawer({
 
   function close() {
     setMilestoneEditor(null);
+    // Getting started opened it by URL; a reload must not open it again.
+    if (window.location.hash === NEW_MILESTONE_HASH) history.replaceState(null, "", "#plan");
   }
 
   function set<K extends keyof MilestoneDraft>(key: K, value: MilestoneDraft[K]) {

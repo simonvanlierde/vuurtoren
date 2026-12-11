@@ -7,6 +7,10 @@
 
 import { amountInputText } from "./money";
 
+/** Charts open in today's euros. A link without `real` (every link from before this
+ * default) opens that way too; only `real=0` asks for nominal euros. */
+export const DEFAULT_REAL_TERMS = true;
+
 export interface ShareState {
   inflation?: number;
   swr?: number;
@@ -28,7 +32,7 @@ export function encodeShareState(s: ShareState): string {
     if (s.guardrailBand != null) p.set("band", String(s.guardrailBand));
     if (s.guardrailCut != null) p.set("cut", String(s.guardrailCut));
   }
-  if (s.realTerms) p.set("real", "1");
+  if (s.realTerms === false) p.set("real", "0");
   if (s.minEndNetWorth) p.set("floor", s.minEndNetWorth);
   return p.toString();
 }
@@ -56,7 +60,8 @@ export function decodeShareState(hash: string): ShareState {
     const cut = num("cut");
     if (cut != null && cut >= 0 && cut <= 0.5) out.guardrailCut = cut;
   }
-  if (p.get("real") === "1") out.realTerms = true;
+  const real = p.get("real");
+  if (real === "1" || real === "0") out.realTerms = real === "1";
   const floor = p.get("floor");
   if (floor && Number.isFinite(Number(floor))) out.minEndNetWorth = floor;
   return out;

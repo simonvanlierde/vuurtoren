@@ -1,6 +1,7 @@
 /** The Opbouw (composition) lens: THE BEAM chart plus the milestone detail panel. Its
  * headline lives in the strip. */
 import { useEffect, useMemo, useState } from "react";
+import { ChartBasis } from "../../components/ChartFigure";
 import { ChartLegend, type LegendItem } from "../../components/ChartLegend";
 import { TimelineChart, type TimelineMarker } from "../../components/TimelineChart";
 import {
@@ -329,6 +330,7 @@ export function OpbouwLens({
   // and the p10–p90 cone by the same inflation factor, so no series on the beam is
   // nominal while another is real. Nominal is each series untouched.
   const real = plan.realTerms;
+  const basis = real ? "real" : "nominal";
   const factor = projection.data.inflation_factor;
   const netWorth = real
     ? toReal(projection.data.net_worth[0], factor)
@@ -361,9 +363,9 @@ export function OpbouwLens({
 
   const csvColumns = [
     { header: "month", values: months },
-    { header: "net_worth_eur", values: netWorth.map((v) => Math.round(v)) },
+    { header: `net_worth_eur_${basis}`, values: netWorth.map((v) => Math.round(v)) },
     ...Object.entries(components).map(([k, v]) => ({
-      header: `${k}_eur`,
+      header: `${k}_eur_${basis}`,
       values: v.map((n) => Math.round(n)),
     })),
   ];
@@ -384,6 +386,7 @@ export function OpbouwLens({
           {t("plan.opbouw.bandsError")} {apiErrorText(bands.error)}
         </p>
       )}
+      <ChartBasis basis={basis} />
       <TimelineChart
         months={months}
         netWorth={netWorth}
@@ -455,7 +458,7 @@ export function OpbouwLens({
             value: "kruispunt",
             group: "decide",
             label: t("plan.crossover.tab"),
-            content: <CrossoverPanel data={projection.data} />,
+            content: <CrossoverPanel data={projection.data} real={plan.realTerms} />,
           },
           {
             value: "oplossen",
@@ -490,6 +493,7 @@ export function OpbouwLens({
                 grossSwr={plan.swr}
                 country={household.tax_country}
                 request={plan.deferredAnalysisBase}
+                real={plan.realTerms}
               />
             ) : (
               <p className="p-4 text-sm sm:p-8">{t("plan.opbouw.loading")}</p>

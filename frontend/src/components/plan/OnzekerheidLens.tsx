@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ChartBasis } from "../../components/ChartFigure";
 import { TimelineChart } from "../../components/TimelineChart";
 import {
   type BaselineRevision,
@@ -134,6 +135,7 @@ export function OnzekerheidLens({
           {/* THE BEAM itself, not a second drawing of the same cone in Recharts. The
               curve is p50, so the dark line and the beam's median are one line — there
               is no composition on this lens and nothing else it could be. */}
+          <ChartBasis basis={plan.realTerms ? "real" : "nominal"} />
           <TimelineChart
             months={result.months}
             netWorth={bands.p50}
@@ -161,9 +163,9 @@ export function OnzekerheidLens({
               filename="onzekerheid-banden.csv"
               columns={[
                 { header: "month", values: result.months },
-                { header: "p10_eur", values: result.bands.p10.map((v) => Math.round(v)) },
-                { header: "p50_eur", values: result.bands.p50.map((v) => Math.round(v)) },
-                { header: "p90_eur", values: result.bands.p90.map((v) => Math.round(v)) },
+                { header: "p10_eur_nominal", values: result.bands.p10.map((v) => Math.round(v)) },
+                { header: "p50_eur_nominal", values: result.bands.p50.map((v) => Math.round(v)) },
+                { header: "p90_eur_nominal", values: result.bands.p90.map((v) => Math.round(v)) },
               ]}
             />
           </div>

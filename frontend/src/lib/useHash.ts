@@ -2,6 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 
 export const DEFAULT_VIEW = "today";
 
+/** Opens the Plan with a new milestone drawer, whose draft starts as Retire. */
+export const NEW_MILESTONE_HASH = "#plan/new-milestone";
+
 export type PlanLens = "opbouw" | "onzekerheid" | "scenarios";
 
 /** Old six-view hashes keep working after the four-surface restructure;

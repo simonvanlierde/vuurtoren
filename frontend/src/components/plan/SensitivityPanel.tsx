@@ -17,6 +17,7 @@ import { useT } from "../../lib/i18n";
 import { formatEuroTick } from "../../lib/money";
 import { linearScale } from "../../lib/timeline";
 import { BELOW_SM, useMediaQuery } from "../../lib/useMediaQuery";
+import { ChartBasis } from "../ChartFigure";
 
 /** Amber for the widest bar, quiet navy for the rest: one focal point, not a rainbow. */
 const WIDEST = SERIES.focus;
@@ -118,6 +119,8 @@ export function SensitivityPanel({ data }: { data: SensitivityResult | undefined
               .replace("{weak}", weakest.map(label).join(" and "))}
       </p>
 
+      {/* `solve.tornado_metric` always deflates end net worth, whatever the toggle says. */}
+      {!isYears && <ChartBasis basis="real" />}
       <svg
         viewBox={`0 0 ${W} ${H}`}
         className="w-full"

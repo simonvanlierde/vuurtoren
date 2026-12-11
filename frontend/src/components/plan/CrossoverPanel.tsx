@@ -1,7 +1,8 @@
 /** The crossover chart: monthly passive income (investment returns) against
  * monthly expenses — the *Your Money or Your Life* chart. The crossover month, where
  * returns first cover expenses, is the genre's most motivating milestone. Deterministic;
- * `investment_income` and `flow_totals.expenses` are both already on the response. */
+ * `investment_income` and `flow_totals.expenses` are both already on the response.
+ * Crossover is a ratio test, so deflating both lines moves the axis, never the month. */
 import {
   CartesianGrid,
   Line,
@@ -22,11 +23,13 @@ import { ChartLegend } from "../ChartLegend";
 import { CsvButton } from "./CsvButton";
 import { formatMonth } from "./HeadlineStrip";
 
-export function CrossoverPanel({ data }: { data: ProjectionResponse }) {
+export function CrossoverPanel({ data, real }: { data: ProjectionResponse; real: boolean }) {
   const t = useT();
   const [locale] = useLocale();
-  const rows = crossoverRows(data);
-  const crossover = crossoverMonth(rows);
+  const rows = crossoverRows(data, real);
+  const basis = real ? "real" : "nominal";
+  // The month comes from the nominal rows the headline reads, so rounding can't split them.
+  const crossover = crossoverMonth(real ? crossoverRows(data) : rows);
   const sentence =
     crossover != null
       ? t("plan.crossover.sentence").replace("{month}", formatMonth(crossover, "", locale))
@@ -45,13 +48,14 @@ export function CrossoverPanel({ data }: { data: ProjectionResponse }) {
           filename="kruispunt.csv"
           columns={[
             { header: "month", values: rows.map((r) => r.month) },
-            { header: "passive_income_eur", values: rows.map((r) => r.passive) },
-            { header: "expenses_eur", values: rows.map((r) => r.expense) },
+            { header: `passive_income_eur_${basis}`, values: rows.map((r) => r.passive) },
+            { header: `expenses_eur_${basis}`, values: rows.map((r) => r.expense) },
           ]}
         />
       </div>
       <ChartFigure
         label={t("plan.crossover.heading")}
+        basis={basis}
         summary={[
           `${t("plan.crossover.passive")}: ${t("chart.start")} ${formatEuros(rows[0]?.passive ?? 0)}, ${t("chart.end")} ${formatEuros(rows.at(-1)?.passive ?? 0)}`,
           `${t("plan.crossover.expenses")}: ${t("chart.start")} ${formatEuros(rows[0]?.expense ?? 0)}, ${t("chart.end")} ${formatEuros(rows.at(-1)?.expense ?? 0)}`,

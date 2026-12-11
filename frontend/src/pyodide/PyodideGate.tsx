@@ -41,10 +41,16 @@ export function PyodideGate({ children }: { children: ReactNode }) {
   const loadingKey = `demo.gate.loading.${stage}` as MsgKey;
   const loading = phase === "loading";
   return (
-    <div aria-busy={loading} className="mx-auto max-w-prose px-4 py-16 text-center">
+    // Centred text is hard to read in long lines on a phone, so it centres from `sm` up.
+    <div aria-busy={loading} className="mx-auto max-w-prose px-4 py-16 sm:text-center">
       <h1 className="font-display text-2xl font-bold">{t("demo.gate.title")}</h1>
       <p className="mt-4 text-lg">{t("demo.gate.lede")}</p>
+      <p className="mt-4">{t("demo.gate.proof")}</p>
       <p className="mt-4 text-ink-navy/70 dark:text-paper/70">{t("demo.gate.body")}</p>
+      {/* A phone has no Network tab to open. */}
+      <p className="mt-2 hidden text-ink-navy/70 sm:block dark:text-paper/70">
+        {t("demo.gate.network")}
+      </p>
       {phase === "error" ? (
         <div className="mt-8 space-y-3">
           <p role="alert" className="text-brick">

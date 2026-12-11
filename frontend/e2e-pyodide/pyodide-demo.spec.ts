@@ -12,6 +12,8 @@ test("browser build boots the demo and serves the seeded household in wasm", asy
   // The gate says what the product is before asking for a 20 MB download.
   await expect(page.getByRole("heading", { name: "vuurtoren" })).toBeVisible();
   await expect(page.getByText(/FIRE planner for Dutch households/i)).toBeVisible();
+  // ...and what sets it apart, before the download size.
+  await expect(page.getByText(/every tax figure shows its source/)).toBeVisible();
   // Started from the keyboard: the button keeps focus while the engine loads, the stage
   // is announced, and focus lands in the app once it is ready (WCAG 4.1.3, 2.4.3).
   const start = page.getByRole("button", { name: /start the demo/i });

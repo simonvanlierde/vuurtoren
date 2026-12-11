@@ -2,9 +2,8 @@
  * returns tax per year in `tax_paid` — summing and charting it makes the lifetime cost of
  * Box 3 visceral. Frontend-only; the data is already on the deterministic response.
  *
- * NOTE: nominal euros. `tax_paid` is per-year while `inflation_factor` is per-month, so
- * real-terms deflation is fiddly and a cumulative total-cost figure is the number people
- * quote. Real-terms deferred. Transfer tax (a one-off closing cost, not recurring plan tax)
+ * In today's euros each year's tax is deflated by the price level of the month its tax
+ * year closes, then summed. Transfer tax (a one-off closing cost, not recurring plan tax)
  * is left off the line. */
 import {
   Area,
@@ -37,6 +36,7 @@ export function CumulativeTaxPanel({
   grossSwr,
   country,
   request,
+  real,
 }: {
   data: ProjectionResponse;
   grossSwr: number;
@@ -44,6 +44,7 @@ export function CumulativeTaxPanel({
    * may only say it for NL; every other regime gets the neutral wording. */
   country: string | undefined;
   request: PlanRequestBody;
+  real: boolean;
 }) {
   const t = useT();
   const nl = country === "NL";
@@ -52,12 +53,20 @@ export function CumulativeTaxPanel({
   const keys = Object.keys(data.tax_paid);
   const yearCount = Math.min(years.length, data.tax_paid[keys[0]]?.[0]?.length ?? 0);
 
+  // The price level where each tax year closes: the first month label of the next year.
+  const deflator = (year: number) => {
+    if (!real) return 1;
+    const close = data.months.findIndex((m) => Number(m.slice(0, 4)) > year);
+    return data.inflation_factor[close === -1 ? data.months.length - 1 : close] || 1;
+  };
+
   let cumulative = 0;
   let cumulativeBox3 = 0;
   const rows: { year: number; cumulative: number }[] = [];
   for (let i = 0; i < yearCount; i++) {
-    cumulative += annualTaxTotal(data.tax_paid, i);
-    cumulativeBox3 += data.tax_paid[WEALTH_TAX]?.[0]?.[i] ?? 0;
+    const f = deflator(years[i]);
+    cumulative += annualTaxTotal(data.tax_paid, i) / f;
+    cumulativeBox3 += (data.tax_paid[WEALTH_TAX]?.[0]?.[i] ?? 0) / f;
     rows.push({ year: years[i], cumulative });
   }
 
@@ -93,12 +102,16 @@ export function CumulativeTaxPanel({
           filename="belasting-cumulatief.csv"
           columns={[
             { header: "year", values: rows.map((r) => r.year) },
-            { header: "cumulative_tax_eur", values: rows.map((r) => Math.round(r.cumulative)) },
+            {
+              header: `cumulative_tax_eur_${real ? "real" : "nominal"}`,
+              values: rows.map((r) => Math.round(r.cumulative)),
+            },
           ]}
         />
       </div>
       <ChartFigure
         label={t("plan.cumtax.heading")}
+        basis={real ? "real" : "nominal"}
         summary={[
           `${t("chart.start")} ${rows[0].year} ${formatEuros(rows[0].cumulative)}`,
           `${t("chart.end")} ${rows[rows.length - 1].year} ${formatEuros(rows[rows.length - 1].cumulative)}`,
