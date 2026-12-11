@@ -51,11 +51,26 @@ HORIZON_MONTHS = 60
 FAST = settings(max_examples=25, deadline=None, suppress_health_check=[HealthCheck.too_slow])
 
 _TREATMENT = {
-    AccountKind.EQUITY: "nl.box3_investment",
-    AccountKind.BOND: "nl.box3_investment",
-    AccountKind.PENSION: "nl.box1_pension",
-    AccountKind.DEBT: "nl.box3_debt",
+    AccountKind.EQUITY: "box3_investment",
+    AccountKind.BOND: "box3_investment",
+    AccountKind.PENSION: "box1_pension",
+    AccountKind.DEBT: "box3_debt",
 }
+_AT_TREATMENT = {
+    AccountKind.CASH: "bank",
+    AccountKind.EQUITY: "investment",
+    AccountKind.BOND: "investment",
+    AccountKind.PENSION: "pension",
+    AccountKind.DEBT: "debt",
+}
+"""Austria's key per kind: a realization tax, so a sale above cost is taxed when it is made."""
+
+
+def _treatment(country: str, kind: AccountKind) -> str:
+    if country == "AT":
+        return f"at.{_AT_TREATMENT[kind]}"
+    return "nl.box3_bank" if kind is AccountKind.CASH else f"nl.{_TREATMENT[kind]}"
+
 
 euros = st.integers(0, 200_000).map(Decimal)
 monthly = st.integers(0, 5_000).map(Decimal)
@@ -68,8 +83,12 @@ def _month(i: int) -> date:
 
 
 @st.composite
-def plans(draw: st.DrawFn, *, zero_rates: bool = False) -> PlanInput:
-    """A small valid plan; with `zero_rates`, no account, price or house grows."""
+def plans(draw: st.DrawFn, *, zero_rates: bool = False, country: str = "NL") -> PlanInput:
+    """A small valid plan; with `zero_rates`, no account, price or house grows.
+
+    Each holding's cost basis is drawn apart from its value, so under Austria's tax a sale
+    can realize a gain.
+    """
     r = st.just(0.0) if zero_rates else rate
     accounts = [
         Account(
@@ -78,7 +97,7 @@ def plans(draw: st.DrawFn, *, zero_rates: bool = False) -> PlanInput:
             owner_person_id=1,
             name="Cash",
             kind=AccountKind.CASH,
-            tax_treatment="nl.box3_bank",
+            tax_treatment=_treatment(country, AccountKind.CASH),
             manual_value=draw(euros),
             return_assumption=draw(r),
         )
@@ -92,9 +111,9 @@ def plans(draw: st.DrawFn, *, zero_rates: bool = False) -> PlanInput:
                 owner_person_id=1,
                 name=kind.value,
                 kind=kind,
-                tax_treatment=_TREATMENT[kind],
+                tax_treatment=_treatment(country, kind),
                 manual_value=-value if kind is AccountKind.DEBT else value,
-                cost_basis=None if kind is AccountKind.DEBT else value,
+                cost_basis=None if kind is AccountKind.DEBT else draw(euros),
                 return_assumption=draw(r),
             )
         )
@@ -122,7 +141,9 @@ def plans(draw: st.DrawFn, *, zero_rates: bool = False) -> PlanInput:
             )
         )
     return PlanInput(
-        household=Household(id=1, name="T", life_expectancy_age=LIFE_EXPECTANCY),
+        household=Household(
+            id=1, name="T", tax_country=country, life_expectancy_age=LIFE_EXPECTANCY
+        ),
         people=[Person(id=1, household_id=1, name="A", birth_date=BIRTH)],
         accounts=accounts,
         cash_flows=flows,
@@ -342,6 +363,21 @@ def _rebalance_plan() -> PlanInput:
     return replace(plan, accounts=[*plan.accounts, bond], milestones=milestones)
 
 
+def _in_austria(plan: PlanInput) -> PlanInput:
+    """`plan` under Austrian tax, each holding bought for half its value."""
+    accounts = [
+        a.model_copy(
+            update={
+                "tax_treatment": _treatment("AT", a.kind),
+                "cost_basis": None if a.cost_basis is None else a.cost_basis / 2,
+            }
+        )
+        for a in plan.accounts
+    ]
+    household = plan.household.model_copy(update={"tax_country": "AT"})
+    return replace(plan, household=household, accounts=accounts)
+
+
 def _retire_plan(income_start: date, retire_on: date = START) -> PlanInput:
     """A Retire on `retire_on` and an owned income starting on `income_start`.
 
@@ -433,6 +469,26 @@ def test_with_no_tax_and_no_growth_net_worth_moves_by_flows_less_costs(plan: Pla
         rtol=0,
         atol=0.005,
     )
+
+
+@FAST
+@given(plan=plans(zero_rates=True, country="AT"))
+@example(plan=_in_austria(_rebalance_plan()))
+def test_with_no_growth_austrian_net_worth_moves_by_flows_less_costs_and_tax(
+    plan: PlanInput,
+) -> None:
+    """Under Austria at zero growth, what leaves is the housing costs and the tax charged.
+
+    Sales by the sweep and by a rebalance realize gains over the drawn cost bases, so the
+    KESt they charge is the withdrawal tax; Austria levies no annual tax on holdings.
+    """
+    p = project(plan)
+    ref = _reference(plan)
+    tax = (
+        sum(v[0].sum() for v in p.tax_paid.values()) - 2 * p.tax_paid["housing_adjustment"][0].sum()
+    )
+    expected = (ref.inflow - ref.costs).sum() - tax - p.one_off_costs["transfer_tax"][0]
+    assert p.net_worth[0, -1] - p.net_worth[0, 0] == pytest.approx(expected, abs=0.01)
 
 
 def _rate_plan(*, inflation: float = 0.0, house_appreciation: float = 0.0) -> PlanInput:

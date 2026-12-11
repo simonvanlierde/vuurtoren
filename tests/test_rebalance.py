@@ -10,7 +10,14 @@ import numpy as np
 import pytest
 
 from test_engine import simple_plan
-from vuurtoren.domain import Account, AccountKind, Household, Milestone, Rebalance
+from vuurtoren.domain import (
+    Account,
+    AccountKind,
+    ChangeTaxResidence,
+    Household,
+    Milestone,
+    Rebalance,
+)
 from vuurtoren.engine import Assumptions, project
 
 if TYPE_CHECKING:
@@ -175,6 +182,39 @@ def test_a_rebalance_with_nothing_to_move_into_is_refused(missing: AccountKind) 
     plan = _plan([_account(2, kept, 100_000, "nl.box3_investment")], [_rebalance("0.6")])
     with pytest.raises(ValueError, match=missing.value):
         project(plan)
+
+
+@pytest.mark.parametrize(("share", "kind"), [("1", AccountKind.EQUITY), ("0", AccountKind.BOND)])
+def test_an_all_in_rebalance_needs_only_the_kind_it_keeps(share: str, kind: AccountKind) -> None:
+    """All equity with no bond account (or the reverse) moves nothing and is no error."""
+    plan = _plan([_account(2, kind, 100_000, "nl.box3_investment")], [_rebalance(share)])
+    assert project(plan).account_balances[2][0, 3] == pytest.approx(100_000.0, abs=0.005)
+
+
+def test_a_move_in_the_rebalance_month_comes_first_whatever_was_created_first() -> None:
+    """A move and a rebalance in one month: the rebalance is taxed under the new regime.
+
+    Created in either order, the plan projects the same, so the answer does not hang on
+    which milestone the user added first.
+    """
+    move = Milestone(
+        id=1,
+        household_id=1,
+        label="move",
+        on_date=FIRE,
+        params=ChangeTaxResidence(
+            country="AT", retag={1: "at.bank", 2: "at.investment", 3: "at.investment"}
+        ),
+    )
+    accounts = [
+        _account(2, AccountKind.EQUITY, 100_000, "nl.box3_investment", basis=40_000),
+        _account(3, AccountKind.BOND, 0, "nl.box3_investment"),
+    ]
+    first = project(_plan(accounts, [_rebalance("0.5", milestone_id=2), move]))
+    second = project(_plan(accounts, [move.model_copy(update={"id": 2}), _rebalance("0.5")]))
+    # 30k of the 50k sold is gain over cost: 27.5% KESt.
+    assert first.tax_paid["withdrawal_tax"][0, 0] == pytest.approx(8_250.0, abs=0.005)
+    np.testing.assert_array_equal(first.net_worth, second.net_worth)
 
 
 def test_equity_share_outside_zero_to_one_is_a_validation_error() -> None:

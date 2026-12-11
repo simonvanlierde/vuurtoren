@@ -95,6 +95,22 @@ describe("Milestone detail", () => {
   const render = (m: Milestone) =>
     nl(<MilestoneParams milestone={m} people={people} accounts={accounts} cashFlows={cashFlows} />);
 
+  it("shows a share or a rate as a Dutch percentage", () => {
+    expect(render(at({ type: "rebalance", equity_share: "0.6" }))).toContain(">60%<");
+    const buy = at({
+      type: "buy_property",
+      price: "400000",
+      mortgage: "300000",
+      annual_rate: "0.044",
+      term_months: 360,
+      vve_monthly: "0",
+      buyer_person_id: null,
+      gift_used: "0",
+      own_occupancy: true,
+    });
+    expect(render(buy)).toContain(">4,4%<");
+  });
+
   it("lists a move's new treatment per account by name", () => {
     const html = render(
       at({

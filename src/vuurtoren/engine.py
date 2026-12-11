@@ -1054,6 +1054,9 @@ class _Run:
     """Consecutive months in drawdown that income covered spending; twelve end the spell."""
     sold: np.ndarray = field(init=False)
     """Per run and tax year, the gross the cash sweep sold, before any withdrawal tax."""
+    rebalance_tax: np.ndarray = field(init=False)
+    """Per run and tax year, the withdrawal tax rebalancing charged. Not spending, so the
+    guardrail leaves it out, as `sold` leaves out what a rebalance sold."""
     anchor_has_tax: np.ndarray = field(init=False)
     """Per run, whether the spell's initial rate includes a closed year's tax bill."""
     cutting: np.ndarray = field(init=False)
@@ -1065,6 +1068,7 @@ class _Run:
         self.spending_cut = np.zeros_like(self.investment_income)
         self.cutting = np.zeros(self.n_runs, dtype=bool)
         self.sold = np.zeros_like(self.investment_drag)
+        self.rebalance_tax = np.zeros_like(self.investment_drag)
         self.accounts_by_id = {a.id: a for a in self.plan.accounts if a.id is not None}
         self.people_by_id = {p.id: p for p in self.plan.people}
         self.derive_state_pension_dates()
@@ -1427,8 +1431,18 @@ def _schedule_milestones(run: _Run) -> list[tuple[date, Milestone]]:
         _validate_milestone(milestone, run, flows_by_id)
     _check_moves(run, milestone_fires)
     # A sale fires before everything else in its month, so moving house works whichever
-    # milestone was created first; the rest keep list (id) order. The sort is stable.
-    milestone_fires.sort(key=lambda f: not isinstance(f[1].params, SellProperty))
+    # milestone was created first, and a rebalance after everything else, so it is taxed
+    # under a same-month move and reaches a same-month lump sum. The rest keep list (id)
+    # order. The sort is stable.
+    milestone_fires.sort(
+        key=lambda f: (
+            0
+            if isinstance(f[1].params, SellProperty)
+            else 2
+            if isinstance(f[1].params, Rebalance)
+            else 1
+        )
+    )
 
     # Same hazard on the flow side: a CONTRIBUTION's destination is indexed directly.
     for flow in plan.cash_flows:
@@ -1632,7 +1646,7 @@ def _portfolio_tax(run: _Run, i: int, annual: np.ndarray) -> np.ndarray | None:
     if year < first_full:
         return None
     yi = run.year_index[year]
-    sale_tax = run.tax_paid["withdrawal_tax"][:, yi]
+    sale_tax = run.tax_paid["withdrawal_tax"][:, yi] - run.rebalance_tax[:, yi]
     raised = run.sold[:, yi] - sale_tax
     per_euro = np.divide(sale_tax, raised, out=np.zeros(run.n_runs), where=raised > 0.0)
     return run.tax_paid["investment_tax"][:, yi] + annual * per_euro
@@ -2017,7 +2031,8 @@ def _rebalance(run: _Run, milestone: Milestone, params: Rebalance, when: date) -
 
     The same accounts the sweep buys into, split by kind; each run reaches the share of its
     own total. Within a kind the accounts keep their relative weights, and a kind holding
-    nothing is split evenly, as the sweep does.
+    nothing is split evenly, as the sweep does. A withdrawal tax on the sales comes out of
+    cash, as the sweep's does, and the next sweep refills it.
     """
     excluded = run.regime.sweep_excluded_treatments()
     liquid = [
@@ -2028,7 +2043,7 @@ def _rebalance(run: _Run, milestone: Milestone, params: Rebalance, when: date) -
     share = float(params.equity_share)
     sides = {AccountKind.EQUITY: share, AccountKind.BOND: 1.0 - share}
     ids = {kind: [a.id for a in liquid if a.kind is kind] for kind in sides}
-    missing = [kind.value for kind in sides if not ids[kind]]
+    missing = [kind.value for kind, fraction in sides.items() if fraction > 0.0 and not ids[kind]]
     if missing:
         msg = (
             f"milestone {milestone.label!r} rebalances in {when}, but there is no liquid "
@@ -2047,7 +2062,10 @@ def _rebalance(run: _Run, milestone: Milestone, params: Rebalance, when: date) -
             new = total * fraction * weight
             moved[i] = new - balances[i]
             balances[i] = new
+    yi = run.year_index[when.year]
+    charged = run.tax_paid["withdrawal_tax"][:, yi].copy()
     _book_moves(run, when, moved)
+    run.rebalance_tax[:, yi] += run.tax_paid["withdrawal_tax"][:, yi] - charged
 
 
 def _book_moves(run: _Run, when: date, moved: dict[int, np.ndarray]) -> None:

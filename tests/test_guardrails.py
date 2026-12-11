@@ -9,7 +9,16 @@ import numpy as np
 import pytest
 
 from test_engine import simple_plan
-from vuurtoren.domain import Account, AccountKind, CashFlow, CashFlowKind, LumpSumIn, Milestone
+from vuurtoren.domain import (
+    Account,
+    AccountKind,
+    CashFlow,
+    CashFlowKind,
+    Household,
+    LumpSumIn,
+    Milestone,
+    Rebalance,
+)
 from vuurtoren.engine import Assumptions, PlanInput, project
 from vuurtoren.scenarios import check_assumption_overrides
 from vuurtoren.tax.nl.regime import NLTaxRegime
@@ -356,3 +365,63 @@ def test_a_steady_tax_first_seen_after_the_anchor_month_does_not_cut(regime: _La
     plan = _with_equity(_plan(replace(GUARDRAIL, cash_buffer_mode="months")), 1_000_000)
     p = project(plan, regime=regime)
     assert not p.spending_cut[0, :61].any()
+
+
+def test_a_rebalance_s_kest_is_not_read_as_tax_on_spending() -> None:
+    """A rebalance's KESt is a one-off cost of the switch, not tax on what is spent.
+
+    The guardrail prices each euro of spending at the year's withdrawal tax over what
+    the sweep sold. A rebalance is not spending, so its tax stays out of that price. Here
+    it costs 13,750 (27.5% of the 50k gain on the 500k sold), too little to cut on wealth
+    alone; counted as spending tax, it nearly doubles the rate and cuts from 2028.
+    """
+    accounts = [
+        Account(
+            id=1,
+            household_id=1,
+            name="Cash",
+            kind=AccountKind.CASH,
+            tax_treatment="at.bank",
+            manual_value=Decimal(10_000),
+        ),
+        Account(
+            id=2,
+            household_id=1,
+            name="Equity",
+            kind=AccountKind.EQUITY,
+            tax_treatment="at.investment",
+            manual_value=Decimal(1_000_000),
+            cost_basis=Decimal(900_000),
+        ),
+        Account(
+            id=3,
+            household_id=1,
+            name="Bonds",
+            kind=AccountKind.BOND,
+            tax_treatment="at.investment",
+            manual_value=Decimal(0),
+        ),
+    ]
+    living = CashFlow(
+        id=1,
+        household_id=1,
+        label="living",
+        amount_monthly=Decimal(2500),
+        kind=CashFlowKind.EXPENSE,
+    )
+    plan = simple_plan(
+        household=Household(id=1, name="T", tax_country="AT"),
+        accounts=accounts,
+        cash_flows=[living],
+        assumptions=replace(GUARDRAIL, cash_buffer_mode="months"),
+    )
+    glide = Milestone(
+        id=1,
+        household_id=1,
+        label="glide",
+        on_date=date(2027, 6, 1),
+        params=Rebalance(equity_share=Decimal("0.5")),
+    )
+    held = project(plan).spending_cut[0]
+    rebalanced = project(replace(plan, milestones=[glide])).spending_cut[0]
+    np.testing.assert_array_equal(rebalanced[:49], held[:49])
