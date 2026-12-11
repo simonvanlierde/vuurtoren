@@ -13,18 +13,20 @@ MODULES = [ROOT / "src/vuurtoren/api/compute.py", ROOT / "src/vuurtoren/api/repo
 
 
 def test_compute_and_reporting_routes_never_write() -> None:
+    """No session write in either module, so their POSTs cannot change what an export holds."""
     for module in MODULES:
         writes = re.findall(r"\.(?:commit|add|add_all|delete|merge|flush)\(", module.read_text())
         assert not writes, f"{module.name} writes to a session: {writes}"
 
 
 def test_unsaved_read_only_list_matches_their_post_routes() -> None:
+    """READ_ONLY names exactly the POST routes of the two modules."""
     routes = {
         path
         for module in MODULES
         for path in re.findall(r'@router\.post\(\s*"/api/([^"]+)"', module.read_text())
     }
     source = (ROOT / "frontend/src/pyodide/unsaved.ts").read_text()
-    block = re.search(r"const READ_ONLY = new Set\(\[(.*?)\]\)", source, re.S)
+    block = re.search(r"const READ_ONLY = new Set\(\[(.*?)\]\)", source, re.DOTALL)
     assert block, "READ_ONLY not found in unsaved.ts"
     assert set(re.findall(r'"([^"]+)"', block.group(1))) == routes
