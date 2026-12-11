@@ -7,6 +7,7 @@
 
 import type { TaxField } from "./api";
 import { type Locale, translators } from "./i18n";
+import { parseAmountInput } from "./money";
 
 export type { TaxField };
 
@@ -44,10 +45,21 @@ export function formatTaxValue(value: string, unit: TaxUnit, currency: string): 
   return value;
 }
 
-/** What an override box sends, from what was typed. Only a rate reads a comma as the
- * decimal mark: in money "59,357" is a grouped amount, so it stays a parse error. */
-export function taxInputValue(typed: string, unit: TaxUnit): string {
-  return unit === "/1" ? typed.replace(",", ".") : typed;
+/** What an override box sends, from what was typed: `value` is the Decimal string
+ * `parseAmountInput` reads (null when it reads none), `error` the message key to show
+ * (null when `value` may be sent). A rate is typed as the ratio the engine holds ("0,36"),
+ * so every unit reads the same Dutch-first way the editor drawers do. */
+export function readTaxInput(
+  typed: string,
+  unit: TaxUnit,
+  locale: Locale,
+): { value: string | null; error: string | null } {
+  if (typed.trim() === "") return { value: null, error: "plan.tax.error.empty" };
+  const value = parseAmountInput(typed, locale);
+  if (value !== null) return { value, error: taxValueError(value, unit) };
+  // Text the Dutch reading accepts was refused only because it reads two ways.
+  const ambiguous = parseAmountInput(typed, "nl") !== null;
+  return { value, error: ambiguous ? "editor.amountAmbiguous" : "plan.tax.error.notANumber" };
 }
 
 /** The server's own bounds (`TaxConfigBase._check_ranges`), applied at entry instead of

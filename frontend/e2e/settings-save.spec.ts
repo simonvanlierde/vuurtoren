@@ -96,7 +96,7 @@ test("tax editor explains the selected year and keeps edits in that year", async
   await expect(page.getByText("Edits apply only to 2031.", { exact: false })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Rate", exact: true })).not.toBeVisible();
   await page.getByLabel("Year", { exact: true }).fill("2030");
-  await expect(page.getByRole("textbox", { name: "Rate", exact: true })).toHaveValue("0.40");
+  await expect(page.getByRole("textbox", { name: "Rate", exact: true })).toHaveValue("0,40");
   const editedRate = page.getByRole("row").filter({
     has: page.getByRole("textbox", { name: "Rate", exact: true }),
   });

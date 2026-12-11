@@ -4,8 +4,8 @@ import { translators } from "./i18n";
 import {
   formatTaxValue,
   groupTaxFields,
+  readTaxInput,
   type TaxField,
-  taxInputValue,
   taxValueError,
 } from "./taxFields";
 
@@ -188,13 +188,27 @@ describe("taxValueError", () => {
   });
 });
 
-describe("taxInputValue", () => {
-  it("reads a decimal comma in a rate", () => {
-    expect(taxInputValue("0,41", "/1")).toBe("0.41");
-  });
-
-  it("refuses a comma in money: 59,357 is a grouped amount, not 59.357", () => {
-    const value = taxInputValue("59,357", "currency");
-    expect(taxValueError(value, "currency")).toBe("plan.tax.error.notANumber");
+describe("readTaxInput", () => {
+  // The panel shows "€ 60.000" beside the box, so a Dutch reader types it back that way.
+  // `Number()` read "60.000" as 60 and committed it.
+  it.each([
+    ["currency", "nl", "60.000", "60000", null],
+    ["currency", "nl", "60000", "60000", null],
+    // DESIGN.md's Dutch Numbers Rule: a reading a factor 1000 apart is refused in en.
+    ["currency", "en", "60,000", null, "editor.amountAmbiguous"],
+    ["currency", "en", "60,000.00", "60000.00", null],
+    ["currency", "en", "60000", "60000", null],
+    ["currency", "en", "1.250", null, "editor.amountAmbiguous"],
+    ["currency", "nl", "-1", "-1", "plan.tax.error.negativeMoney"],
+    ["/1", "nl", "0,36", "0.36", null],
+    ["/1", "en", "0.36", "0.36", null],
+    ["/1", "en", "0,36", "0.36", null],
+    ["/1", "nl", "36", "36", "plan.tax.error.rateRange"],
+    ["year", "nl", "2028", "2028", null],
+    ["year", "en", "35", "35", null],
+    ["currency", "nl", "", null, "plan.tax.error.empty"],
+    ["/1", "en", "nul", null, "plan.tax.error.notANumber"],
+  ] as const)("%s, %s: %s reads as %s (error %s)", (unit, locale, typed, value, error) => {
+    expect(readTaxInput(typed, unit, locale)).toEqual({ value, error });
   });
 });

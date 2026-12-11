@@ -4,13 +4,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useTaxConfig } from "../../lib/api";
 import { type MsgKey, useLocale, useT } from "../../lib/i18n";
+import { amountInputText } from "../../lib/money";
 import {
   formatTaxValue,
   groupTaxFields,
+  readTaxInput,
   type TaxFieldRow,
   type TaxStatus,
-  taxInputValue,
-  taxValueError,
 } from "../../lib/taxFields";
 import { BELOW_SM, useMediaQuery } from "../../lib/useMediaQuery";
 import { DataTable } from "../ui/DataTable";
@@ -74,15 +74,14 @@ function ValueCell({
   onReset: () => void;
 }) {
   const t = useT();
+  const [locale] = useLocale();
   const [editing, setEditing] = useState(false);
   // What is typed, which is not what is committed: an override only reaches the request
   // once it passes the field's range, so a half-typed "0." or an out-of-range rate shows
   // its error here instead of coming back as a failed projection with no field named.
-  const [typed, setTyped] = useState(override ?? row.field.value);
+  const [typed, setTyped] = useState(amountInputText(override ?? row.field.value));
   const open = editing || override !== undefined;
-  const errorKey = open
-    ? taxValueError(taxInputValue(typed, row.field.unit), row.field.unit)
-    : null;
+  const errorKey = open ? readTaxInput(typed, row.field.unit, locale).error : null;
 
   if (!open) {
     return (
@@ -111,8 +110,8 @@ function ValueCell({
           value={typed}
           onChange={(e) => {
             setTyped(e.target.value);
-            const value = taxInputValue(e.target.value, row.field.unit);
-            if (taxValueError(value, row.field.unit) === null) onEdit(value);
+            const { value, error } = readTaxInput(e.target.value, row.field.unit, locale);
+            if (value !== null && error === null) onEdit(value);
           }}
           aria-label={row.label}
           aria-invalid={errorKey !== null}
@@ -124,7 +123,7 @@ function ValueCell({
           type="button"
           onClick={() => {
             onReset();
-            setTyped(row.field.value);
+            setTyped(amountInputText(row.field.value));
             setEditing(false);
           }}
           aria-label={t("plan.tax.resetAria").replace("{field}", row.label)}
@@ -137,7 +136,7 @@ function ValueCell({
       </div>
       {errorKey && (
         <p role="alert" className="text-xs text-brick">
-          {t(errorKey as MsgKey)}
+          {t(errorKey as MsgKey).replace("{text}", typed.trim())}
         </p>
       )}
     </div>
