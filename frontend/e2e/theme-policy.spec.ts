@@ -29,6 +29,7 @@ test("the production policy allows the saved theme without inline scripts", asyn
     expect.stringMatching(/^https:\/\/cdn\.jsdelivr\.net\/pyodide\/v\d+\.\d+\.\d+\/full\/$/),
   ]);
   expect(directives.get("worker-src")).toEqual(["'self'", "blob:"]);
+  expect(directives.get("font-src")).toEqual(["'self'"]);
   expect(directives.get("img-src")).toEqual(["'self'"]);
   expect(directives.get("object-src")).toEqual(["'none'"]);
   expect(directives.get("base-uri")).toEqual(["'none'"]);

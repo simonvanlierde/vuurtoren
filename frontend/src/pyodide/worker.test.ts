@@ -14,7 +14,11 @@ afterEach(() => vi.unstubAllGlobals());
 
 it("preloads every staged wheel and bundled dependency while the runtime boots", async () => {
   const postMessage = vi.fn();
-  const worker = { postMessage, onmessage: null as ((e: MessageEvent) => Promise<void>) | null };
+  const worker = {
+    postMessage,
+    addEventListener: vi.fn(),
+    onmessage: null as ((e: MessageEvent) => Promise<void>) | null,
+  };
   vi.stubGlobal("self", worker);
   vi.stubGlobal(
     "fetch",
