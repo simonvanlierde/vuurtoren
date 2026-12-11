@@ -146,6 +146,8 @@ chart series ramp is the only place where more than three hues meet.
   (`series-violet`): extra series when a chart needs more than growth and debt. Pension
   is slate, and comparisons take blue and violet. Each has a lighter night-sea twin in
   `index.css`, and components reach them only through `lib/chartColors.ts`.
+  Legend and account-kind swatches set `forced-color-adjust: none`, so they keep these
+  colours in forced colours, as the SVG charts they key do.
 - **Beam Core** (`beam-core`): the bright centre of the uncertainty beam's gradient.
 - **User Marker** (`marker-user`): "this figure is yours, not the Belastingdienst's".
   Blue on purpose, so a user override never reads as a provisional official figure.
@@ -299,7 +301,8 @@ primary action uses a full-strength foreground border (`emphasis`) rather than a
   comma and no grouping (`140000,00`).
 - **Range slider:** a hairline ink rail and a 24 px ink thumb, neutral by the One Light
   Rule; amber appears only as the opaque focus ring around the thumb. `min-h-11` gives a
-  44 px hit area. Under forced colours the rail is `CanvasText` and the thumb `ButtonText`.
+  44 px hit area in both engines. Under forced colours the rail is `CanvasText`, the thumb
+  `ButtonText`, and keyboard focus a 2 px `Highlight` outline.
 
 ### Navigation
 

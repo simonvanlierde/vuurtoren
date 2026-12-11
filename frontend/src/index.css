@@ -48,10 +48,11 @@
    * Chrome — with a ~16px thumb that is hard to land on with a thumb. They are controls,
    * not the beam, so they stay neutral ink (the One Light Rule): a hairline rail and an
    * ink 24px thumb, with amber only on the focus ring. `min-h-11` gives the control a
-   * 44px touch height without moving the visual rail. `appearance: none` is what lets
+   * 44px touch height without moving the visual rail; no padding, since Firefox adds it
+   * to its own taller range box (48.8px with `py-3.5`). `appearance: none` is what lets
    * the thumb take a colour in both engines. */
   .slider {
-    @apply min-h-11 w-full touch-manipulation bg-transparent py-3.5;
+    @apply min-h-11 w-full touch-manipulation bg-transparent;
     appearance: none;
     accent-color: var(--foreground);
   }
