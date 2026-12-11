@@ -4,10 +4,14 @@
 // time. A queued request whose signal aborts (React Query superseding a projection) is
 // dropped before it reaches the worker. The one in flight cannot be interrupted: an abort
 // only rejects its promise, and its late result is ignored.
+import { noteSuccess } from "./unsaved";
 import workerUrl from "./worker.ts?worker&url";
 
 type Pending = { resolve: (r: Response) => void; reject: (e: Error) => void };
-type Queued = Pending & { id: number; message: Record<string, unknown> };
+type Queued = Pending & {
+  id: number;
+  message: { method: string; path: string } & Record<string, unknown>;
+};
 
 let worker: Worker | null = null;
 // A worker started from its own URL gets its CSP from that file's HTTP response, and a
@@ -19,7 +23,7 @@ let makeWorker = () => {
   const blob = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
   return new Worker(blob, { type: "module" });
 };
-const pending = new Map<number, Pending>();
+const pending = new Map<number, Queued>();
 const queue: Queued[] = [];
 let inFlight: number | null = null;
 let progressCb: (stage: string) => void = () => {};
@@ -42,7 +46,10 @@ function ensureWorker(): Worker {
     } else if (m.type === "response") {
       // A 204/304 must be built with a null body: Response throws on any other, even "".
       const body = m.status === 204 || m.status === 304 ? null : m.body;
-      pending.get(m.id)?.resolve(new Response(body, { status: m.status, headers: m.headers }));
+      const req = pending.get(m.id);
+      if (req && m.status < 300)
+        noteSuccess(req.message.method, req.message.path.slice("/api/".length));
+      req?.resolve(new Response(body, { status: m.status, headers: m.headers }));
       settle(m.id);
     } else if (m.type === "error") {
       if (m.id != null) {

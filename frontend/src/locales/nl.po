@@ -1852,6 +1852,9 @@ msgstr "Vervang het bij Instellingen."
 msgid "demo.banner.reload"
 msgstr "Herladen gooit je wijzigingen weg, dus exporteer ze eerst via Instellingen."
 
+msgid "demo.banner.unsaved"
+msgstr "Niet-opgeslagen wijzigingen: exporteer ze via Instellingen, anders gooit herladen ze weg."
+
 msgid "demo.banner"
 msgstr "Je gegevens verlaten deze browser nooit: de Netwerk-tab toont alleen deze site en de gecompileerde Python-pakketten van cdn.jsdelivr.net."
 

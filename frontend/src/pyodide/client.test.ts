@@ -1,5 +1,6 @@
 import { expect, test, vi } from "vitest";
 import { __setWorkerFactory, pyodideFetch } from "./client";
+import { isUnsaved } from "./unsaved";
 
 // One fake worker for the whole file: the client keeps its worker for the module's life.
 const listeners: ((e: MessageEvent) => void)[] = [];
@@ -84,4 +85,17 @@ test("resolves a 204 with no body, as every DELETE returns", async () => {
   const res = await req;
   expect(res.status).toBe(204);
   expect(res.ok).toBe(true);
+});
+
+test("only a write the app accepted marks edits unsaved", async () => {
+  vi.stubGlobal("addEventListener", vi.fn());
+  const refused = pyodideFetch("PUT", "households/1", { name: "" });
+  respond((posted.at(-1) as { id: number }).id, "{}", 422);
+  await refused;
+  expect(isUnsaved()).toBe(false);
+  const saved = pyodideFetch("PUT", "households/1", { name: "Hidde" });
+  respond((posted.at(-1) as { id: number }).id, "{}");
+  await saved;
+  expect(isUnsaved()).toBe(true);
+  vi.unstubAllGlobals();
 });
