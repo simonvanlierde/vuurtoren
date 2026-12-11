@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { saveNewMilestone } from "./milestones";
 
 /**
  * The one smoke test: visit all four surfaces
@@ -47,71 +48,68 @@ test("all surfaces render non-zero headlines and no console errors", async ({ pa
   await expect(page.locator("svg").first()).toBeVisible();
 
   // Plan — add a milestone from the deck, with a live create-preview.
-  await page.getByRole("tab", { name: "Milestones" }).click();
-  await page.getByRole("button", { name: "+ milestone" }).click();
-  const milestoneDrawer = page.getByRole("dialog");
-  // Unique per run: with reuseExistingServer, a second local run against the same
-  // seeded database would otherwise find two "Test windfall" chips and fail strict mode.
-  const windfallLabel = `Test windfall ${Date.now()}`;
-  await milestoneDrawer.getByLabel("Label").fill(windfallLabel);
-  await milestoneDrawer.getByRole("button", { name: "Lump sum in" }).click();
-  await milestoneDrawer.getByLabel("Date", { exact: true }).fill("2030-01-01");
-  await milestoneDrawer.getByLabel("Amount (EUR)").fill("50000");
-  await milestoneDrawer.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(milestoneDrawer).not.toBeVisible();
-  // The beam chart also gets a "Milestone: {label}" marker once the new milestone
-  // falls inside the horizon — anchor to the chip's own accessible name.
-  await expect(page.getByRole("button", { name: new RegExp(`^${windfallLabel}`) })).toBeVisible();
+  let milestoneId: number | undefined;
+  try {
+    await page.getByRole("tab", { name: "Milestones" }).click();
+    await page.getByRole("button", { name: "+ milestone" }).click();
+    const milestoneDrawer = page.getByRole("dialog");
+    // Unique per run: with reuseExistingServer, a second local run against the same
+    // seeded database would otherwise find two "Test windfall" chips and fail strict mode.
+    const windfallLabel = `Test windfall ${Date.now()}`;
+    await milestoneDrawer.getByLabel("Label").fill(windfallLabel);
+    await milestoneDrawer.getByRole("button", { name: "Lump sum in" }).click();
+    await milestoneDrawer.getByLabel("Date", { exact: true }).fill("2030-01-01");
+    await milestoneDrawer.getByLabel("Amount (EUR)").fill("50000");
+    milestoneId = await saveNewMilestone(page, milestoneDrawer);
+    await expect(milestoneDrawer).not.toBeVisible();
+    // The beam chart also gets a "Milestone: {label}" marker once the new milestone
+    // falls inside the horizon — anchor to the chip's own accessible name.
+    await expect(page.getByRole("button", { name: new RegExp(`^${windfallLabel}`) })).toBeVisible();
 
-  // Legacy Timeline hash lands on Plan with the strip visible.
-  await page.goto("/#timeline");
-  await expectNonZeroFigure(page.locator("dd.text-2xl").first());
+    // Legacy Timeline hash lands on Plan with the strip visible.
+    await page.goto("/#timeline");
+    await expectNonZeroFigure(page.locator("dd.text-2xl").first());
 
-  // Plan — Uncertainty lens: run Monte Carlo from the deck's Run controls tab.
-  await page.getByRole("tab", { name: "Uncertainty" }).click();
-  await page.getByRole("tab", { name: "Run controls" }).click();
-  await page.getByRole("button", { name: "Run", exact: true }).click();
-  await expect(page.locator("dd.text-2xl").nth(2)).toHaveText(/%/, { timeout: 60_000 });
+    // Plan — Uncertainty lens: run Monte Carlo from the deck's Run controls tab.
+    await page.getByRole("tab", { name: "Uncertainty" }).click();
+    await page.getByRole("tab", { name: "Run controls" }).click();
+    await page.getByRole("button", { name: "Run", exact: true }).click();
+    await expect(page.locator("dd.text-2xl").nth(2)).toHaveText(/%/, { timeout: 60_000 });
 
-  // Plan — Scenarios lens: the seeded "Baseline" changes nothing, so the lens offers the
-  // standard set in place; the end-state deck tab shows the baseline row.
-  await page.getByRole("tab", { name: "Scenarios" }).click();
-  await expect(page.getByText(/^Nothing to compare yet/)).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByRole("button", { name: "Add standard tax scenarios" })).toBeVisible();
-  await expect(page.getByRole("tab", { name: "End state" })).toBeVisible();
-  await expectNonZeroFigure(page.locator("td.tabular-nums").first());
+    // Plan — Scenarios lens: the seeded "Baseline" changes nothing, so the lens offers the
+    // standard set in place; the end-state deck tab shows the baseline row.
+    await page.getByRole("tab", { name: "Scenarios" }).click();
+    await expect(page.getByText(/^Nothing to compare yet/)).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("button", { name: "Add standard tax scenarios" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "End state" })).toBeVisible();
+    await expectNonZeroFigure(page.locator("td.tabular-nums").first());
 
-  // Flows: this year's income total.
-  await page.goto("/#flows");
-  await expectNonZeroFigure(page.locator(".tabular-nums").first());
+    // Flows: this year's income total.
+    await page.goto("/#flows");
+    await expectNonZeroFigure(page.locator(".tabular-nums").first());
 
-  // Settings renders both controls.
-  await page.goto("/#settings");
-  await expect(page.getByLabel("Language")).toBeVisible();
-  await expect(page.getByLabel("Theme")).toBeVisible();
+    // Settings renders both controls.
+    await page.goto("/#settings");
+    await expect(page.getByLabel("Language")).toBeVisible();
+    await expect(page.getByLabel("Theme")).toBeVisible();
 
-  // Deep-hash lens selection: Uncertainty tab selected on monte-carlo hash.
-  await page.goto("/#monte-carlo");
-  await expect(page.getByRole("tab", { name: "Uncertainty" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+    // Deep-hash lens selection: Uncertainty tab selected on monte-carlo hash.
+    await page.goto("/#monte-carlo");
+    await expect(page.getByRole("tab", { name: "Uncertainty" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
 
-  // Deep-hash lens selection: Scenarios tab selected on scenarios hash.
-  await page.goto("/#scenarios");
-  await expect(page.getByRole("tab", { name: "Scenarios" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+    // Deep-hash lens selection: Scenarios tab selected on scenarios hash.
+    await page.goto("/#scenarios");
+    await expect(page.getByRole("tab", { name: "Scenarios" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
 
-  expect(errors).toEqual([]);
-
-  // The other specs share this database; leave it as the seed made it.
-  const stored = (await (await request.get("/api/milestones")).json()) as {
-    id: number;
-    label: string;
-  }[];
-  const mine = stored.find((m) => m.label === windfallLabel);
-  expect(mine).toBeDefined();
-  expect((await request.delete(`/api/milestones/${mine?.id}`)).status()).toBe(204);
+    expect(errors).toEqual([]);
+  } finally {
+    // The other specs share this database; leave it as the seed made it.
+    if (milestoneId !== undefined) await request.delete(`/api/milestones/${milestoneId}`);
+  }
 });
