@@ -442,7 +442,11 @@ export function TimelineChart({
                   x={mx}
                   y={PAD.top + 4}
                   textAnchor="middle"
-                  className="fill-ink-navy dark:fill-paper"
+                  // A page-coloured halo keeps the label readable where the curve runs through it.
+                  className="fill-ink-navy stroke-paper dark:fill-paper dark:stroke-night-sea"
+                  strokeWidth={3}
+                  strokeLinejoin="round"
+                  paintOrder="stroke"
                   fontSize="10"
                   fontWeight={active ? 700 : 400}
                 >
