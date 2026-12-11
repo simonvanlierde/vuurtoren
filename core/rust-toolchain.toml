@@ -1,5 +1,6 @@
-# The toolchain core.yml pins with RUSTUP_TOOLCHAIN; change both together.
+# The toolchain core.yml pins with RUSTUP_TOOLCHAIN; change both together. No components
+# list: CI installs rustfmt and clippy itself, and listing them here would download them
+# into the wasm build image on every `just core-pyodide`.
 [toolchain]
 channel = "1.99.1"
-components = ["rustfmt", "clippy"]
 profile = "minimal"

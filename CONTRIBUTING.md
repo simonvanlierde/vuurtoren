@@ -67,8 +67,10 @@ branch changed and fails above the baseline; a pull request that touches the tax
 
 ## What to test
 
-Every change comes with a test that fails without it: a bug fix with its repro, a feature
-with the behaviour it adds. A docs-only change needs none. For a bug fix, reproduce the failure through the same entry point before changing the code.
+Every change comes with a test that fails without it: a feature with the behaviour it adds,
+a bug fix with its repro, written through the same entry point before the code changes. A
+docs-only change needs none.
+
 Put tax calculations and engine behavior in pytest. Use Vitest for frontend logic and
 Playwright for behavior that depends on the browser, such as navigation, keyboard controls
 or worker startup. Use the fictional example household or a small fixture.
@@ -256,8 +258,8 @@ engine changes. Austria (`tax/at/`) is the smaller worked example; the Dutch pac
 7. **Test it.** Test the rules against the published examples in
    `tests/test_<cc>_regime.py` (Austria: `test_at_regime.py`, `test_at_income.py`), and
    add the country to the tests that list countries by name: the registration and
-   source-year tests in `tests/test_tax_config.py` and the tax-config endpoint test in
-   `tests/test_api.py`. The provenance test reaches every registered country on its own.
+   source-year tests in `tests/test_tax_config.py`, the tax-config endpoint test in
+   `tests/test_api.py`, and a case for the country's list in `tests/test_limitations.py`. The provenance test reaches every registered country on its own.
    Austria has no golden baseline yet.
 
 Some things stay Dutch-only until someone builds them for the new country. The tax
@@ -323,7 +325,8 @@ selecting them in the projection loop.
 `just core-check` runs the crate checks `.github/workflows/core.yml` runs (rustfmt,
 clippy with warnings as errors, tests and doctests) on the toolchain `core/rust-toolchain.toml`
 pins. It and `just core-native` need [rustup](https://rustup.rs/), which installs that
-toolchain on first use. `just core-pyodide` also needs Docker and the frontend
+toolchain on first use; add its linters once with `rustup component add clippy rustfmt`
+from `core/`. `just core-pyodide` also needs Docker and the frontend
 dependencies.
 
 ```bash

@@ -7,7 +7,7 @@ body:
       value: >-
         Lees eerst [de vergelijkingsgids](https://github.com/simonvanlierde/vuurtoren/blob/main/docs/community-validation.md).
         Gebruik een nieuwe, fictieve casus en bereken ook de referentie opnieuw voor die
-        invoer. Deel geen echte geboortedata, posities, rekeningnummers, ISINs, aangiften,
+        invoer. Deel geen echte geboortedata, posities, rekeningnummers, ISIN's, aangiften,
         screenshots met persoonsgegevens of huishoudexports.
   - type: dropdown
     id: onderwerp
@@ -53,9 +53,9 @@ body:
     attributes:
       label: Fictieve invoer en gebruikte aannames
       description: >-
-        Voor Box 3: belastingjaar, peildatum, forfaitair of tegenbewijs, partnerverdeling, en
-        banktegoeden, overige bezittingen en schulden apart. Voor AOW: een verzonnen
-        geboortedatum.
+        Voor Box 3: belastingjaar, peildatum, forfaitair of tegenbewijs, heffingsvrij
+        vermogen en partnerverdeling. Houd banktegoeden, overige bezittingen en schulden
+        apart. Voor AOW: een verzonnen geboortedatum.
     validations:
       required: true
   - type: textarea
@@ -74,7 +74,7 @@ body:
   - type: textarea
     id: verschil
     attributes:
-      label: Overeenkomst of verschil
-      description: Leg uit hoe de bron en Vuurtoren afronden.
+      label: Overeenkomst of verschil, en vermoedelijke oorzaak
+      description: Wat wijkt af, en hoe de bron en Vuurtoren afronden.
     validations:
       required: true
