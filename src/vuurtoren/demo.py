@@ -8,10 +8,11 @@ house purchase eventually falls before the projection start, which the engine re
 each year's visitor sees the same plan from the same ages.
 
 AOW and the werkgeverspensioen are household-owned flows, so a `Retire` milestone does not
-stop them: it stops every income flow its person owns, started or not. The engine splits an
-unowned income flow equally between the partners. Each starts on its person's AOW date,
-which `demo_document` recomputes through the tax regime after the shift: the AOW age
-grows with the year it is reached, so whole years alone would drift from it.
+stop them: it stops only the income flows its person owns that started before its month.
+The engine splits an unowned income flow equally between the partners. Each starts on its
+person's AOW date, which `demo_document` recomputes through the tax regime after the
+shift: the AOW age grows with the year it is reached, so whole years alone would drift
+from it.
 """
 
 import json
