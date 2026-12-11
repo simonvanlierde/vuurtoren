@@ -11,7 +11,7 @@
   {
    "id": 1,
    "household_id": 1,
-   "name": "Daan",
+   "name": "Sanne",
    "birth_date": "1990-05-01",
    "tax_residence": "NL",
    "pension_age_override": null,
@@ -22,7 +22,7 @@
   {
    "id": 2,
    "household_id": 1,
-   "name": "Sanne",
+   "name": "Daan",
    "birth_date": "1992-10-01",
    "tax_residence": "NL",
    "pension_age_override": null,
@@ -35,7 +35,7 @@
   {
    "id": 1,
    "household_id": 1,
-   "name": "Indexfonds Daan",
+   "name": "Indexfonds Sanne",
    "kind": "equity",
    "tax_treatment": "nl.box3_investment",
    "overlay_treatment": null,
@@ -56,7 +56,7 @@
   {
    "id": 2,
    "household_id": 1,
-   "name": "Indexfonds Sanne",
+   "name": "Indexfonds Daan",
    "kind": "equity",
    "tax_treatment": "nl.box3_investment",
    "overlay_treatment": null,
@@ -98,7 +98,7 @@
   {
    "id": 4,
    "household_id": 1,
-   "name": "Lijfrente Sanne",
+   "name": "Lijfrente Daan",
    "kind": "pension",
    "tax_treatment": "nl.box1_pension",
    "overlay_treatment": null,
@@ -122,7 +122,7 @@
   {
    "id": 1,
    "household_id": 1,
-   "label": "Salaris Daan (netto)",
+   "label": "Salaris Sanne (netto)",
    "amount_monthly": "4000.00",
    "kind": "income",
    "owner_person_id": 1,
@@ -134,7 +134,7 @@
   {
    "id": 2,
    "household_id": 1,
-   "label": "Salaris Sanne (netto)",
+   "label": "Salaris Daan (netto)",
    "amount_monthly": "3400.00",
    "kind": "income",
    "owner_person_id": 2,
@@ -170,7 +170,7 @@
   {
    "id": 5,
    "household_id": 1,
-   "label": "AOW Daan",
+   "label": "AOW Sanne",
    "amount_monthly": "1080.00",
    "kind": "income",
    "owner_person_id": null,
@@ -182,7 +182,7 @@
   {
    "id": 6,
    "household_id": 1,
-   "label": "AOW Sanne",
+   "label": "AOW Daan",
    "amount_monthly": "1080.00",
    "kind": "income",
    "owner_person_id": null,
@@ -194,7 +194,7 @@
   {
    "id": 7,
    "household_id": 1,
-   "label": "Werkgeverspensioen Daan",
+   "label": "Werkgeverspensioen Sanne",
    "amount_monthly": "350.00",
    "kind": "income",
    "owner_person_id": null,
@@ -235,7 +235,7 @@
   {
    "id": 2,
    "household_id": 1,
-   "label": "Daan stopt met werken",
+   "label": "Sanne stopt met werken",
    "on_date": null,
    "age_person_id": 1,
    "age_years": 54,
@@ -247,7 +247,7 @@
   {
    "id": 3,
    "household_id": 1,
-   "label": "Sanne stopt met werken",
+   "label": "Daan stopt met werken",
    "on_date": null,
    "age_person_id": 2,
    "age_years": 52,
@@ -281,7 +281,7 @@
     "added_milestones": [
      {
       "household_id": 1,
-      "label": "Daan stopt eerder",
+      "label": "Sanne stopt eerder",
       "on_date": null,
       "age_person_id": 1,
       "age_years": 51,
@@ -293,7 +293,7 @@
      },
      {
       "household_id": 1,
-      "label": "Sanne stopt eerder",
+      "label": "Daan stopt eerder",
       "on_date": null,
       "age_person_id": 2,
       "age_years": 49,
