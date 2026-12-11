@@ -7,7 +7,7 @@ test("start empty, then import a saved export", async ({ page }) => {
   test.setTimeout(240_000);
   await page.goto("/#settings");
   await page.getByRole("button", { name: /start the demo/i }).click();
-  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Example Household", {
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Voorbeeldhuishouden", {
     timeout: 150_000,
   });
 
@@ -36,5 +36,5 @@ test("start empty, then import a saved export", async ({ page }) => {
   await page.getByRole("button", { name: "Create household" }).click();
   await page.getByLabel("Import JSON…").setInputFiles(file);
   await expect(page.getByText("Import complete.")).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Example Household");
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Voorbeeldhuishouden");
 });

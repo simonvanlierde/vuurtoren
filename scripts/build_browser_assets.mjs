@@ -1,7 +1,8 @@
-// Build the vuurtoren wheel and stage the browser build's runtime assets: that wheel, the
-// example household, and the pure-Python wheels the worker installs that this Pyodide
-// release does not bundle, and the runtime itself (loader, wasm, stdlib), so the boot
-// fetches only the compiled wheels from jsDelivr, each checked against the lockfile's sha256.
+// Build the vuurtoren wheel (which carries the demo household) and stage the browser
+// build's runtime assets: that wheel, the pure-Python wheels the worker installs that this
+// Pyodide release does not bundle, and the runtime itself (loader, wasm, stdlib), so the
+// boot fetches only the compiled wheels from jsDelivr, each checked against the
+// lockfile's sha256.
 //   node scripts/build_browser_assets.mjs
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -35,7 +36,6 @@ if (!wheel) throw new Error("uv build produced no wheel");
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 copyFileSync(join(REPO, "dist", wheel), join(OUT, wheel));
-copyFileSync(join(REPO, "household.example.toml"), join(OUT, "household.example.toml"));
 
 // wheels.json names the packages; the version, URL and sha256 come from uv.lock, so what
 // ships is what the backend tests.
@@ -99,8 +99,8 @@ writeFileSync(join(OUT, "pyodide-lock.json"), JSON.stringify(lockfile));
 
 writeFileSync(
   join(OUT, "manifest.json"),
-  JSON.stringify({ household: "household.example.toml", pyodide: pins.pyodide, packages }, null, 2),
+  JSON.stringify({ pyodide: pins.pyodide, packages }, null, 2),
 );
 console.log(
-  `staged ${wheel}, ${wheels.length} dependency wheels, household.example.toml and manifest.json in frontend/public/pyodide/`,
+  `staged ${wheel}, ${wheels.length} dependency wheels and manifest.json in frontend/public/pyodide/`,
 );

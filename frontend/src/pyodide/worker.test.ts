@@ -22,16 +22,9 @@ it("preloads every staged wheel and bundled dependency while the runtime boots",
   vi.stubGlobal("self", worker);
   vi.stubGlobal(
     "fetch",
-    vi
-      .fn()
-      .mockResolvedValueOnce({
-        json: async () => ({
-          household: "household.example.toml",
-          packages: ["anyio", "vuurtoren"],
-          pyodide: ["numpy", "idna"],
-        }),
-      })
-      .mockResolvedValueOnce({ arrayBuffer: async () => new ArrayBuffer(0) }),
+    vi.fn().mockResolvedValueOnce({
+      json: async () => ({ packages: ["anyio", "vuurtoren"], pyodide: ["numpy", "idna"] }),
+    }),
   );
   await import("./worker");
   await worker.onmessage?.({

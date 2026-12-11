@@ -3,7 +3,7 @@ FastAPI app in wasm plus these two shims) is proven by the e2e-pyodide Playwrigh
 
 import json
 import os
-from pathlib import Path
+from datetime import date
 
 os.environ["VUURTOREN_DB"] = "/tmp/vuurtoren.db"  # MEMFS; default_db_path() reads this
 
@@ -26,14 +26,16 @@ anyio.to_thread.run_sync = _run_sync_inline
 import vuurtoren.db as vdb  # noqa: E402
 import vuurtoren.tables  # noqa: E402, F401  (registers models on Base.metadata)
 from sqlalchemy.orm import sessionmaker  # noqa: E402
-from vuurtoren.seed import load_household_spec, seed_household  # noqa: E402
+from vuurtoren.api.export import import_document  # noqa: E402
+from vuurtoren.api.schemas import ImportDocument  # noqa: E402
+from vuurtoren.demo import demo_document  # noqa: E402
 
 _engine = vdb.make_engine(vdb.default_db_path())
 vdb.Base.metadata.create_all(_engine)
 
+# The database lives in MEMFS, so every boot (a reload too) starts empty and seeds the demo.
 with sessionmaker(bind=_engine)() as _s:
-    seed_household(_s, load_household_spec(Path("/assets/household.example.toml")))
-    _s.commit()
+    import_document(_s, ImportDocument.model_validate(demo_document(date.today())))
 
 from vuurtoren.api import app  # noqa: E402
 
