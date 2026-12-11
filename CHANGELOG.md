@@ -10,9 +10,12 @@ All notable changes to vuurtoren are listed here. The format follows
 
 ### Upgrading
 
-- **The app backs up its database before it migrates it.** The copy sits beside the file as
-  `<db>.pre-<rev>.bak`, and the three newest are kept. The migrations now ship inside the
-  package, so an installed wheel can create and upgrade its own database.
+- **Export before you go back to v0.2.0.** A scenario tax amount saved in 0.3.0 is stored as
+  `{value, source_year}`, which v0.2.0 cannot read, so that scenario breaks there.
+- **Future migrations back up the database first.** The copy sits beside the file as
+  `<db>.pre-<rev>.bak`, and the three newest are kept. 0.3.0 adds no migration, so the
+  upgrade from 0.2.0 makes no backup. The migrations now ship inside the package, so an
+  installed wheel can create and upgrade its own database.
 - **v0.2.0 cannot import some 0.3.0 exports.** A saved scenario's tax amount now keeps the
   price year it was entered in, and an export that holds such an amount is version 2.
   v0.2.0 reads only version 1. Version 1 exports still import into 0.3.0.
@@ -25,9 +28,10 @@ All notable changes to vuurtoren are listed here. The format follows
   euros; add `real=0` to keep it nominal.
 - **Chart CSV money columns are renamed.** They end in `_eur_real` or `_eur_nominal`, for
   example `net_worth_eur_real` where it was `net_worth_eur`.
-- **A Retire milestone keeps income that starts in or after its month.** It stops only the
-  person's own income that has already started, so a person-owned AOW or pension that
-  starts later still pays out. A plan that used Retire to stop a future income now shows it.
+- **A Retire milestone keeps income whose first payment falls in or after its month.** It
+  stops only the person's own income that has already paid out, so a person-owned AOW or
+  pension that starts later still pays out. A plan that used Retire to stop a future income now shows it.
+- **Rate overrides in the tax panel are typed as percentages:** "36", not "0,36".
 - The spending guardrail counts a realization tax that rises per withdrawn euro (Austrian
   KESt, as gains build up) in full, because it is money that leaves the portfolio. So a
   growing KESt bill can trigger a cut.
@@ -45,7 +49,7 @@ All notable changes to vuurtoren are listed here. The format follows
   dated source links. See [tax coverage and limits](docs/tax-coverage.md).
 - "What these terms mean" under the Plan's headline defines FI date, Coast-FIRE, crossover,
   FIRE number and savings rate.
-- Getting started has a step to say when you stop working, which adds a Retire milestone.
+- Getting started has a step to say when you stop working, which opens a new Retire milestone.
 - Contributors can build experimental tax kernels for native Python and Pyodide and compare
   them with the Python engine, which the app still uses. See the
   [compiled-core guide](CONTRIBUTING.md#compiled-core-under-development).
@@ -53,7 +57,8 @@ All notable changes to vuurtoren are listed here. The format follows
 ### Changed
 
 - Every money chart, table and CSV says whether it is in today's euros or in the euros of
-  the year shown.
+  the year shown. Sensitivity is always in today's euros.
+- When no scenario changes anything, the Scenarios lens offers the standard set.
 - The browser demo is a Dutch household that buys a house, stops working at 54 and 52 and
   lives off its savings until AOW, with a second scenario to compare.
 - The Dutch plan uses the published 2027 provisional-assessment figures for Box 1 credits,
@@ -82,7 +87,8 @@ All notable changes to vuurtoren are listed here. The format follows
 - The AOW age follows the statutory table for everyone born from 1948, including people
   born before 1957 and in late 1960.
 - The spending guardrail counts unlocked pensions and the tax your portfolio pays, and
-  retiring early no longer stops your own AOW before it starts.
+  retiring early no longer stops your own AOW before it starts, also when its start date
+  falls mid-month.
 - Solved spending scales milestone changes, net SWR counts the WWR loss carry, and a
   retirement month outside the plan is refused instead of moved to the edge.
 - A December sale is taxed in its own year, and FBAR, `NetWorthAt` and `FireBy` read the
@@ -99,10 +105,17 @@ All notable changes to vuurtoren are listed here. The format follows
 - An out-of-range or unknown value is refused with a 422 that names the field, when you
   save, import or project. An absurd return rate used to save and then break every
   projection.
-- Import refuses a file whose rows point outside it, and writes nothing when it refuses.
+- Import refuses a file whose rows point outside it, and writes nothing when it refuses. Two
+  imports at once can no longer both succeed.
+- Sweep, retirement and solve refuse out-of-range point and run counts with a 422.
+- A household with no people says "add a person to the household before projecting"
+  instead of failing with a server error.
 - A failed price download no longer fails the whole refresh.
 - Typing "140.000" saves € 140.000, not € 140, and an amount that could be read two ways is
-  refused in English. Tax overrides accept a decimal point or a decimal comma.
+  refused in English. Tax overrides read amounts the same way ("60.000" is € 60.000), and
+  rate overrides are typed as percentages.
+- The uncertainty CSV exports the bands the chart shows, in today's euros when the chart
+  is.
 - The fixed-return chart updates before Monte Carlo and sensitivity, also when you return to
   an earlier assumption, and its caption names the bequest floor when one is set.
 - A new household shows the Getting started checklist, and balances and axis ticks use one
@@ -113,7 +126,8 @@ All notable changes to vuurtoren are listed here. The format follows
 - Milestone labels on the Plan chart no longer print over each other or over the curve. A
   label with no room is left out; its marker stays.
 - Sliders and chart legend keys stay visible in high-contrast mode, and sliders are easier
-  to hit on a phone.
+  to hit on a phone. Screen readers announce slider values as percentages, a mistyped
+  percentage shows an error, and milestone markers are easier to click.
 - The browser version asks before a reload or a closed tab throws away changes you have not
   exported.
 - `just mutation-diff` no longer fails a pull request whose changed functions have no
