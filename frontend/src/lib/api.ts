@@ -196,14 +196,15 @@ async function apiDelete(path: string): Promise<void> {
 
 /** POST/PUT/DELETE hooks for one `_register_crud` table (`api/crud.py`). Any entity
  * mutation invalidates every query: accounts feed projections feed charts —
- * a scoped invalidation list would silently drift. */
+ * a scoped invalidation list would silently drift. Every write hook invalidates on
+ * settle, not success: the server can commit before the client sees an error. */
 function makeCrudHooks<TIn, TOut>(path: string) {
   // biome-ignore lint/correctness/noComponentHookFactories: Created once at module scope, never during render.
   function useCreate() {
     const queryClient = useQueryClient();
     return useMutation({
       mutationFn: (body: TIn) => apiPost<TOut>(path, body),
-      onSuccess: () => queryClient.invalidateQueries(),
+      onSettled: () => queryClient.invalidateQueries(),
     });
   }
   // biome-ignore lint/correctness/noComponentHookFactories: Created once at module scope, never during render.
@@ -211,7 +212,7 @@ function makeCrudHooks<TIn, TOut>(path: string) {
     const queryClient = useQueryClient();
     return useMutation({
       mutationFn: ({ id, body }: { id: number; body: TIn }) => apiPut<TOut>(`${path}/${id}`, body),
-      onSuccess: () => queryClient.invalidateQueries(),
+      onSettled: () => queryClient.invalidateQueries(),
     });
   }
   // biome-ignore lint/correctness/noComponentHookFactories: Created once at module scope, never during render.
@@ -219,7 +220,7 @@ function makeCrudHooks<TIn, TOut>(path: string) {
     const queryClient = useQueryClient();
     return useMutation({
       mutationFn: (id: number) => apiDelete(`${path}/${id}`),
-      onSuccess: () => queryClient.invalidateQueries(),
+      onSettled: () => queryClient.invalidateQueries(),
     });
   }
   return { useCreate, useUpdate, useDelete };
@@ -313,7 +314,7 @@ export function useRefreshPrices() {
       apiPost<RefreshOutcome[]>(`refresh-prices?household_id=${householdId}`),
     // New prices move every account's latest value, so the projections too, not only
     // the price history.
-    onSuccess: () => queryClient.invalidateQueries(),
+    onSettled: () => queryClient.invalidateQueries(),
   });
 }
 
@@ -324,7 +325,7 @@ export function useImportHousehold() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (doc: unknown) => apiPost<{ household_id: number }>("import", doc),
-    onSuccess: () => queryClient.invalidateQueries(),
+    onSettled: () => queryClient.invalidateQueries(),
   });
 }
 
@@ -335,7 +336,7 @@ export function useDeleteHouseholdAll() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (householdId: number) => apiDelete(`households/${householdId}/all`),
-    onSuccess: () => queryClient.invalidateQueries(),
+    onSettled: () => queryClient.invalidateQueries(),
   });
 }
 
@@ -346,7 +347,7 @@ export function useRecordManualPrice() {
   return useMutation({
     mutationFn: (body: { account_id: number; date: string; price?: string; value?: string }) =>
       apiPost<PricePoint>("price-points/manual", body),
-    onSuccess: () => queryClient.invalidateQueries(),
+    onSettled: () => queryClient.invalidateQueries(),
   });
 }
 
@@ -597,7 +598,7 @@ export function useCreateScenario() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: ScenarioCreate) => apiPost<Scenario>("scenarios", body),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["scenarios"] }),
+    onSettled: () => queryClient.invalidateQueries(),
   });
 }
 
