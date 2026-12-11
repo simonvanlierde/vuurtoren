@@ -5,8 +5,9 @@ Seven bands rather than the Netherlands' three, so the schedule is expressed as 
 means the shape survives Austria's annual `kalte Progression` indexation, which moves
 every threshold but the top one each year.
 
-Not reachable through `TaxRegime`: no protocol method taxes wage income, in either
-country. This is a helper on the same footing as its Dutch counterpart.
+The wage functions are not reachable through `TaxRegime`: no protocol method taxes wage
+income, in either country. The tariff is: `pension_tax_array` taxes a pension payout with it
+for `ATTaxRegime.withdrawal_tax`.
 
 Social insurance is deducted before the tariff, because contributions are compulsory and
 reduce the income tax base (§ 16 EStG). That ordering is the whole reason a naive
@@ -19,6 +20,8 @@ rather than at the marginal rate.
 
 from decimal import ROUND_HALF_UP, Decimal
 from typing import TYPE_CHECKING
+
+import numpy as np
 
 if TYPE_CHECKING:
     from vuurtoren.tax.at.config import ATTaxConfig
@@ -123,3 +126,51 @@ def gross_to_net(
     tax = max(_ZERO, income_tax(regular - sv_regular, cfg=cfg) - cfg.employee_credit)
     tax += sonderzahlung_tax(sonstige - sv_sonstige, cfg=cfg)
     return _round(gross_annual - sv - tax)
+
+
+def income_tax_array(taxable: np.ndarray, *, cfg: ATTaxConfig) -> np.ndarray:
+    """`income_tax` per run, in float64 like the engine's arrays."""
+    tax = np.zeros_like(taxable, dtype=float)
+    lower = 0.0
+    for upper, rate in _bands(cfg):
+        tax += np.clip(taxable - lower, 0.0, float(upper) - lower) * float(rate)
+        lower = float(upper)
+    return tax
+
+
+def gross_from_net_array(net: np.ndarray, *, cfg: ATTaxConfig) -> np.ndarray:
+    """The taxable income whose net after the tariff alone is `net`.
+
+    Net is piecewise linear in gross with knots at the band bounds, so interpolating
+    between them is exact. No social insurance and no Absetzbetraege: this is the base the
+    tariff sees, not a payslip.
+    """
+    knots = np.array([0.0, *(float(upper) for upper, _ in _bands(cfg))])
+    return np.interp(net, knots - income_tax_array(knots, cfg=cfg), knots)
+
+
+def pension_tax_array(
+    taxable: np.ndarray, *, other_net: np.ndarray, sechstel: bool, cfg: ATTaxConfig
+) -> np.ndarray:
+    """Einkommensteuer a pension payout adds, stacked on the owner's other income.
+
+    `other_net` is take-home income, grossed up through the tariff first. With `sechstel`
+    the payout is taken as 14 payments a year: the 13th and 14th (`sonderzahlung_share`)
+    are taxed under § 67 Abs 1 EStG and the rest at the tariff. Rounded to the cent; a
+    negative amount is a deposit and is never taxed.
+    """
+    other = gross_from_net_array(other_net, cfg=cfg)
+    taxable = np.maximum(taxable, 0.0)
+    extra = np.zeros_like(taxable)
+    if sechstel:
+        sonstige = taxable * float(cfg.sonderzahlung_share)
+        taxable = taxable - sonstige
+        # sonderzahlung_tax, per run.
+        extra = np.where(
+            sonstige <= float(cfg.sonderzahlung_exempt_below),
+            0.0,
+            np.maximum(0.0, sonstige - float(cfg.sonderzahlung_allowance))
+            * float(cfg.sonderzahlung_rate),
+        )
+    added = income_tax_array(other + taxable, cfg=cfg) - income_tax_array(other, cfg=cfg)
+    return np.round(added + extra, 2)

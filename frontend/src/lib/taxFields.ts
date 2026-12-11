@@ -177,19 +177,13 @@ const GROUPS: { id: string; fields: string[] }[] = [
   },
 ];
 
-// NOTE: the AT wage-tax figures (the income ladder and its social insurance and
-// Sonderzahlung fields) are hidden because no projection reads them yet; they return
-// here when wage tax enters the projection.
+// NOTE: the AT wage-only figures are hidden because no projection reads them; they
+// return here when wage tax enters the projection. The income ladder and the
+// Sonderzahlung fields show: a pension payout is taxed with them.
 const WAGE_TAX_FIELDS = new Set([
-  ...[1, 2, 3, 4, 5, 6].map((n) => `income_bracket_${n}_to`),
-  ...[1, 2, 3, 4, 5, 6, 7].map((n) => `income_rate_${n}`),
   "employee_credit",
   "social_insurance_employee_rate",
   "social_insurance_ceiling",
-  "sonderzahlung_rate",
-  "sonderzahlung_allowance",
-  "sonderzahlung_exempt_below",
-  "sonderzahlung_share",
 ]);
 
 /** Groups resolved fields by subsection, in panel order. The subsections are Dutch, so

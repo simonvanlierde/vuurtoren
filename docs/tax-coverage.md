@@ -90,6 +90,24 @@ kortingen phase out on Box 1 income only, not on Box 3 income, and the
 alleenstaande-ouderenkorting is not included. A lijfrente premium is not deducted on the
 way in, so a plan that pays into a lijfrente and draws it later overstates the tax.
 
+## Tax on an Austrian pension withdrawal
+
+In Austria a pension payout is Einkommensteuer income at the [§ 33 EStG](https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10004570&Paragraf=33)
+tariff, on top of the owner's other income, grossed up from take-home pay through the
+same tariff. Pick the treatment that matches the money:
+
+- **at.pension**, a Pensionskasse pension, or one whose contributions lowered your taxable
+  income, such as a Dutch lijfrente: taxed in full under [§ 25 EStG](https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10004570&Paragraf=25).
+  It is taken to be paid 14 times a year, so the 13th and 14th payments are taxed at 6%
+  under [§ 67 EStG](https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10004570&Paragraf=67).
+- **at.pension_own**, the part of a Pensionskasse balance bought with your own
+  contributions: 25% of it is taxed through 2027, and none from 2028
+  ([§ 124b Z 501 EStG](https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10004570&Paragraf=124b)).
+- **at.annuity**, a private annuity such as a Rentenversicherung: taxed only once the
+  payouts exceed the premiums paid, under [§ 29 Z 1 EStG](https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10004570&Paragraf=29).
+  Enter the premiums as the account's cost basis; without one, the plan takes today's
+  value as the premiums.
+
 ## Amounts carried from an earlier year
 
 The Wet Hillen deduction falls by 4.8 percentage points each year from 71.867% in 2026.

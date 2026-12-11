@@ -588,13 +588,16 @@ def _apply_basis_move(
     balances: dict[int, np.ndarray],
     account_id: int,
     delta: np.ndarray,
+    *,
+    capital_first: bool = False,
 ) -> np.ndarray:
     """Fold one sweep move into an account's cost basis; return the gain it realized.
 
     `delta` is signed as the sweep applied it, and `balances` already includes it, so the
     pre-move balance is `balance - delta`. A buy adds its full amount to the basis and
     realizes nothing. A sale of `w` from a position worth `v` consumes `basis * w / v` —
-    the moving-average method — and realizes `w` minus that.
+    the moving-average method — and realizes `w` minus that. With `capital_first` it
+    consumes `min(basis, w)` instead (`TaxRegime.capital_first_treatments`).
 
     Returns an `(n_runs,)` array, zero in runs that bought or did nothing. A position at
     or below zero has no basis left to apportion, so its sale is treated as pure gain
@@ -611,7 +614,9 @@ def _apply_basis_move(
     sellable = before > 0.0
     fraction = np.where(sellable, sold / np.where(sellable, before, 1.0), 0.0)
     # Selling the whole position must consume the whole basis, never more.
-    consumed = np.minimum(basis[account_id] * fraction, basis[account_id])
+    consumed = np.minimum(
+        sold if capital_first else basis[account_id] * fraction, basis[account_id]
+    )
     consumed = np.where(sold > 0.0, consumed, 0.0)
 
     basis[account_id] = basis[account_id] + bought - consumed
@@ -2084,7 +2089,14 @@ def _book_moves(run: _Run, when: date, moved: dict[int, np.ndarray]) -> None:
             continue
         if run.accounts_by_id[account_id].tax_treatment in regime.actual_return_treatments():
             run.tax_year.add_inflow(delta)
-        realized_gains[account_id] = _apply_basis_move(run.basis, run.balances, account_id, delta)
+        realized_gains[account_id] = _apply_basis_move(
+            run.basis,
+            run.balances,
+            account_id,
+            delta,
+            capital_first=run.accounts_by_id[account_id].tax_treatment
+            in regime.capital_first_treatments(),
+        )
         run.tax_year.record_sale(account_id, realized_gains[account_id])
     if regime.withdrawal_taxed_treatments():
         _charge_withdrawal_tax(run, when, moved, realized_gains)

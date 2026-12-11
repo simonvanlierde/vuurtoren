@@ -79,10 +79,18 @@ def test_the_dutch_list_opens_with_aow_and_names_each_gap(client: TestClient) ->
     assert not any("AOW counts only" in lim["en"] for lim in limits)
 
 
-def test_the_austrian_list_names_the_untaxed_pension(client: TestClient) -> None:
-    """No Austrian line may claim a wage tariff the projection never applies."""
+def test_the_austrian_list_names_what_the_pension_tax_leaves_out(client: TestClient) -> None:
+    """Pension payouts are taxed now; the list names each gap left in that tax.
+
+    No Austrian line may claim a wage tariff the projection never applies, nor say a
+    pension goes untaxed.
+    """
     limits = _limits(client, country="AT")
-    assert _direction(limits, "at.pension") == "understates"
+    assert _direction(limits, "Pensionistenabsetzbetrag") == "either"
+    assert _direction(limits, "before 2021") == "either"
+    assert _direction(limits, "two kinds of pension") == "understates"
+    assert _direction(limits, "12 instalments") == "understates"
+    assert not any("not taxed" in lim["en"] and "ension" in lim["en"] for lim in limits)
     assert _direction(limits, "take-home pay") == "either"
     assert _direction(limits, "§ 27 Abs 8") == "understates"
     assert not any("tariff is modelled" in lim["en"] for lim in limits)

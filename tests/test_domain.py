@@ -17,6 +17,7 @@ from vuurtoren.domain import (
     Person,
     ScenarioOverrides,
 )
+from vuurtoren.tax.at.regime import ATTaxRegime
 from vuurtoren.tax.nl.regime import NLTaxRegime
 
 
@@ -176,9 +177,12 @@ def test_an_account_carries_residence_and_overlay_treatments_independently() -> 
     assert account.overlay_treatment == "us.non_pfic"
 
 
-def test_the_owner_taxed_treatments_are_ones_the_dutch_regime_taxes_on_withdrawal() -> None:
-    """The domain cannot ask the regime, so its copy of the pension treatment is checked here.
+def test_the_owner_taxed_treatments_are_ones_a_regime_taxes_on_withdrawal() -> None:
+    """The domain cannot ask the regimes, so its copy of the pension treatments is checked here.
 
-    A treatment renamed in the regime and not here would let an ownerless pension save.
+    A treatment renamed in a regime and not here would let an ownerless pension save.
     """
-    assert NLTaxRegime().withdrawal_taxed_treatments() >= OWNER_TAXED_TREATMENTS
+    taxed = (
+        NLTaxRegime().withdrawal_taxed_treatments() | ATTaxRegime().withdrawal_taxed_treatments()
+    )
+    assert taxed >= OWNER_TAXED_TREATMENTS

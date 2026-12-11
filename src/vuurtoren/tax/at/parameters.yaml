@@ -160,6 +160,17 @@ nonreporting_minimum_share:
   values:
     2026-01-01: {value: 0.10, status: final, verified_on: 2026-10-21}
 
+pension_own_contribution_taxable_share:
+  description: Share of a Pensionskasse pension bought with the employee's own contributions that is taxed (§ 25 Abs 1 Z 2 lit a EStG). Tax-free from 2028 for contributions paid from 2021.
+  unit: /1
+  reference:
+    - https://www.ris.bka.gv.at/eli/bgbl/1988/400/P25/NOR40218827
+    - https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10004570&Paragraf=25
+    - https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10004570&Paragraf=124b
+  values:
+    2026-01-01: {value: 0.25, status: final, verified_on: 2026-12-11}
+    2028-01-01: {value: 0.0, status: final, verified_on: 2026-12-11}
+
 social_insurance_ceiling:
   description: Hoechstbeitragsgrundlage, the annual social insurance ceiling.
   unit: currency-EUR

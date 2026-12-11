@@ -40,6 +40,12 @@ msgstr "eigen woning"
 msgid "treatment.pension"
 msgstr "pensioen"
 
+msgid "treatment.pensionOwn"
+msgstr "pensioen, eigen bijdragen"
+
+msgid "treatment.annuity"
+msgstr "particuliere lijfrente"
+
 msgid "treatment.none"
 msgstr "onbelast"
 
@@ -1167,6 +1173,60 @@ msgstr "Grundbuch-Eintragungsgebühr (inschrijving in het kadaster)"
 
 msgid "plan.tax.label.mortgage_registration_fee_rate"
 msgstr "Pfandrechtseintragungsgebühr (inschrijving van de hypotheek)"
+
+msgid "plan.tax.label.income_bracket_1_to"
+msgstr "Einkommensteuer schijf 1, bovengrens"
+
+msgid "plan.tax.label.income_bracket_2_to"
+msgstr "Einkommensteuer schijf 2, bovengrens"
+
+msgid "plan.tax.label.income_bracket_3_to"
+msgstr "Einkommensteuer schijf 3, bovengrens"
+
+msgid "plan.tax.label.income_bracket_4_to"
+msgstr "Einkommensteuer schijf 4, bovengrens"
+
+msgid "plan.tax.label.income_bracket_5_to"
+msgstr "Einkommensteuer schijf 5, bovengrens"
+
+msgid "plan.tax.label.income_bracket_6_to"
+msgstr "Einkommensteuer schijf 6, bovengrens"
+
+msgid "plan.tax.label.income_rate_1"
+msgstr "Einkommensteuer schijf 1, tarief"
+
+msgid "plan.tax.label.income_rate_2"
+msgstr "Einkommensteuer schijf 2, tarief"
+
+msgid "plan.tax.label.income_rate_3"
+msgstr "Einkommensteuer schijf 3, tarief"
+
+msgid "plan.tax.label.income_rate_4"
+msgstr "Einkommensteuer schijf 4, tarief"
+
+msgid "plan.tax.label.income_rate_5"
+msgstr "Einkommensteuer schijf 5, tarief"
+
+msgid "plan.tax.label.income_rate_6"
+msgstr "Einkommensteuer schijf 6, tarief"
+
+msgid "plan.tax.label.income_rate_7"
+msgstr "Einkommensteuer schijf 7, tarief"
+
+msgid "plan.tax.label.sonderzahlung_rate"
+msgstr "Jahressechstel-tarief (13e en 14e betaling)"
+
+msgid "plan.tax.label.sonderzahlung_allowance"
+msgstr "Jahressechstel Freibetrag (belastingvrij eerste deel)"
+
+msgid "plan.tax.label.sonderzahlung_exempt_below"
+msgstr "Jahressechstel Freigrenze (geen belasting tot en met)"
+
+msgid "plan.tax.label.sonderzahlung_share"
+msgstr "Deel uitbetaald als 13e en 14e betaling"
+
+msgid "plan.tax.label.pension_own_contribution_taxable_share"
+msgstr "Pensionskasse, belast deel uit eigen bijdragen"
 
 msgid "plan.onzekerheid.idle"
 msgstr "Stel het aantal simulaties en de seed in, druk daarna op Uitvoeren om te simuleren."

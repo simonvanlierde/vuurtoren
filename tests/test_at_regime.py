@@ -29,13 +29,22 @@ from vuurtoren.domain import (
 from vuurtoren.engine import (
     Assumptions,
     PlanInput,
+    _apply_basis_move,
     _open_run,
     _step_up_basis,
     _with_pension_unlocks,
     project,
 )
 from vuurtoren.tax.at.config import ATTaxConfig
-from vuurtoren.tax.at.regime import BANK, INVESTMENT, NONREPORTING, PENSION, ATTaxRegime
+from vuurtoren.tax.at.regime import (
+    ANNUITY,
+    BANK,
+    INVESTMENT,
+    NONREPORTING,
+    PENSION,
+    PENSION_OWN,
+    ATTaxRegime,
+)
 from vuurtoren.tax.config import defaults_for
 from vuurtoren.tax.household import HouseholdTax
 from vuurtoren.tax.nl.regime import NLTaxRegime
@@ -115,19 +124,150 @@ def test_a_sale_at_or_below_cost_is_not_taxed() -> None:
     np.testing.assert_array_equal(charge, np.zeros(2))
 
 
-def test_only_investments_are_taxed_on_the_way_out() -> None:
-    """A pension withdrawal is not a KESt event."""
-    charge = ATTaxRegime().withdrawal_tax(
-        np.array([40_000.0]),
-        treatment=PENSION,
-        realized_gain=np.array([10_000.0]),
-        owner_person_id=None,
-        owner_income=np.zeros(1),
-        owner_state_pension_date=None,
-        year=2026,
-        cfg=CFG,
+def _payout_tax(
+    amount: float,
+    treatment: str,
+    *,
+    gain: float = 0.0,
+    income: float = 0.0,
+    cfg: ATTaxConfig = CFG,
+) -> float:
+    """One owner's payout tax for the year, as `withdrawal_tax` charges it."""
+    return float(
+        ATTaxRegime().withdrawal_tax(
+            np.array([amount]),
+            treatment=treatment,
+            realized_gain=np.array([gain]),
+            owner_person_id=1,
+            owner_income=np.array([income]),
+            owner_state_pension_date=None,
+            year=cfg.year,
+            cfg=cfg,
+        )[0]
     )
-    assert charge[0] == 0.0
+
+
+# Take-home 20,000 grosses up inside the 20 % band (§ 33 Abs 1, 2026):
+# 0.8 g + 0.2 x 13,539 = 20,000, so g = 21,615.25, taxed 0.2 x 8,076.25 = 1,615.25.
+_OTHER_NET = 20_000.0
+_OTHER_TAX = 1_615.25
+
+
+def test_a_pensionskasse_payout_is_taxed_at_the_tariff_and_the_sechstel_at_six_percent() -> None:
+    """§ 25 Abs 1 Z 2 lit a EStG, paid 14 times: 12/14 at the tariff, 2/14 under § 67 Abs 1.
+
+    28,000 a year: 24,000 stacked on 21,615.25 reaches 45,615.25, taxed
+    0.2 x 8,453 + 0.3 x 14,466 + 0.4 x 9,157.25 = 9,693.30, so the pension adds 8,078.05.
+    The 13th and 14th payments, 4,000, clear the 2,615 Freigrenze: (4,000 - 620) x 6 % = 202.80.
+    """
+    assert _payout_tax(28_000.0, PENSION, income=_OTHER_NET) == pytest.approx(8_280.85, abs=0.01)
+
+
+def test_own_contributions_are_a_quarter_taxable_until_2027_and_free_from_2028() -> None:
+    """§ 25 Abs 1 Z 2 lit a: 25 % until 2027; from 2028 tax-free (§ 124b Z 501 EStG).
+
+    25 % of 28,000 is 7,000: 6,000 on top of 21,615.25 is 27,615.25, taxed
+    1,690.60 + 0.3 x 5,623.25 = 3,377.575, so 1,762.325 more. The 1,000 Sechstel part is under
+    the Freigrenze.
+    """
+    assert _payout_tax(28_000.0, PENSION_OWN, income=_OTHER_NET) == pytest.approx(
+        1_762.33, abs=0.01
+    )
+    cfg_2028 = defaults_for("AT", 2028, expect=ATTaxConfig)
+    assert _payout_tax(28_000.0, PENSION_OWN, income=_OTHER_NET, cfg=cfg_2028) == 0.0
+
+
+def test_an_annuity_is_taxed_on_what_exceeds_the_capital_at_the_tariff_alone() -> None:
+    """§ 29 Z 1 EStG: only the excess over the capital paid in, assessed with no Sechstel.
+
+    A 20,000 excess with no other income: 0.2 x (20,000 - 13,539) = 1,292.20.
+    """
+    assert _payout_tax(30_000.0, ANNUITY, gain=20_000.0) == pytest.approx(1_292.20, abs=0.01)
+    assert _payout_tax(30_000.0, ANNUITY, gain=0.0) == 0.0
+    # A loss is no income, so it never refunds tax.
+    assert _payout_tax(30_000.0, ANNUITY, gain=-20_000.0, income=_OTHER_NET) == 0.0
+
+
+def test_pension_payouts_are_taxed_on_the_way_out_and_never_swept_into() -> None:
+    """Every pension treatment is charged on withdrawal and none receives surplus cash."""
+    r = ATTaxRegime()
+    for treatment in (PENSION, PENSION_OWN, ANNUITY):
+        assert treatment in r.withdrawal_taxed_treatments()
+        assert treatment in r.sweep_excluded_treatments()
+    assert r.capital_first_treatments() == {ANNUITY}
+
+
+def test_an_annuity_returns_the_capital_paid_in_before_any_gain() -> None:
+    """§ 29 Z 1: nothing is taxable until the payouts add up to the capital paid in.
+
+    Premiums 200,000, value 300,000, 120,000 a year paid out: the first year returns
+    capital only; the second crosses 200,000 and realizes 40,000. The moving average
+    would realize a third of every payout from the first month.
+    """
+    basis = {1: np.array([200_000.0])}
+    balances = {1: np.array([180_000.0])}
+    gain = _apply_basis_move(basis, balances, 1, np.array([-120_000.0]), capital_first=True)
+    assert float(gain[0]) == 0.0
+    assert float(basis[1][0]) == pytest.approx(80_000.0)
+    balances[1] = np.array([60_000.0])
+    gain = _apply_basis_move(basis, balances, 1, np.array([-120_000.0]), capital_first=True)
+    assert float(gain[0]) == pytest.approx(40_000.0)
+    assert float(basis[1][0]) == 0.0
+
+
+def _annuitant_plan(treatment: str) -> PlanInput:
+    """An Austrian retiree living off a 300,000 annuity bought for 200,000."""
+    return PlanInput(
+        household=Household(id=1, name="T", tax_country="AT"),
+        people=[Person(id=1, household_id=1, name="A", birth_date=date(1960, 1, 1))],
+        accounts=[
+            Account(
+                id=1,
+                household_id=1,
+                name="Cash",
+                kind=AccountKind.CASH,
+                tax_treatment="at.none",
+                manual_value=Decimal(1_000),
+            ),
+            Account(
+                id=2,
+                household_id=1,
+                owner_person_id=1,
+                name="Annuity",
+                kind=AccountKind.PENSION,
+                tax_treatment=treatment,
+                manual_value=Decimal(300_000),
+                cost_basis=Decimal(200_000),
+                liquid_from=TODAY,
+            ),
+        ],
+        cash_flows=[
+            CashFlow(
+                id=1,
+                household_id=1,
+                label="spending",
+                amount_monthly=Decimal(10_000),
+                kind=CashFlowKind.EXPENSE,
+                inflation_linked=False,
+            )
+        ],
+        milestones=[],
+        start=TODAY,
+        assumptions=Assumptions(inflation=0.0),
+    )
+
+
+def test_an_annuity_drawdown_is_untaxed_until_the_premiums_are_paid_back() -> None:
+    """The engine end to end: no tax in the first year, the tariff once 200,000 is out."""
+    tax = project(_annuitant_plan(ANNUITY)).tax_paid["withdrawal_tax"][0]
+    assert float(tax[0]) == 0.0
+    assert float(tax[1]) > 0.0
+
+
+def test_a_pensionskasse_drawdown_is_taxed_from_the_first_payout() -> None:
+    """The same pot as an employer pension: the whole payout is income from the start."""
+    tax = project(_annuitant_plan(PENSION)).tax_paid["withdrawal_tax"][0]
+    assert float(tax[0]) > 0.0
 
 
 def test_a_taxed_investment_wrapper_is_still_a_sweep_destination() -> None:

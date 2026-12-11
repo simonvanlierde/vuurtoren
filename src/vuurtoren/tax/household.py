@@ -261,6 +261,10 @@ class HouseholdTax:
         """Delegated: whether a wrapper is a bad destination is a residence fact."""
         return self.residence.sweep_excluded_treatments()
 
+    def capital_first_treatments(self) -> frozenset[str]:
+        """Delegated: how a sale realizes its gain is the residence regime's rule."""
+        return self.residence.capital_first_treatments()
+
     def valid_treatments(self) -> frozenset[str]:
         """The residence set, unwidened.
 

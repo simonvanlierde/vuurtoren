@@ -272,6 +272,10 @@ class ZeroRegime:
         """Nothing is taxed on the way out."""
         return frozenset()
 
+    def capital_first_treatments(self) -> frozenset[str]:
+        """No gain is ever taxed, so the order the basis is consumed in is moot."""
+        return frozenset()
+
     def valid_treatments(self) -> frozenset[str]:
         """The Dutch keys: it stands in for NL on a Dutch plan, taxing nothing."""
         from vuurtoren.tax.regime import regime_for  # noqa: PLC0415  # test-local stub

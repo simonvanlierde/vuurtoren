@@ -40,6 +40,12 @@ msgstr "own home"
 msgid "treatment.pension"
 msgstr "pension"
 
+msgid "treatment.pensionOwn"
+msgstr "pension, own contributions"
+
+msgid "treatment.annuity"
+msgstr "private annuity"
+
 msgid "treatment.none"
 msgstr "not taxed"
 
@@ -1167,6 +1173,60 @@ msgstr "Grundbuch-Eintragungsgebühr (land register fee)"
 
 msgid "plan.tax.label.mortgage_registration_fee_rate"
 msgstr "Pfandrechtseintragungsgebühr (mortgage registration fee)"
+
+msgid "plan.tax.label.income_bracket_1_to"
+msgstr "Einkommensteuer band 1, upper bound"
+
+msgid "plan.tax.label.income_bracket_2_to"
+msgstr "Einkommensteuer band 2, upper bound"
+
+msgid "plan.tax.label.income_bracket_3_to"
+msgstr "Einkommensteuer band 3, upper bound"
+
+msgid "plan.tax.label.income_bracket_4_to"
+msgstr "Einkommensteuer band 4, upper bound"
+
+msgid "plan.tax.label.income_bracket_5_to"
+msgstr "Einkommensteuer band 5, upper bound"
+
+msgid "plan.tax.label.income_bracket_6_to"
+msgstr "Einkommensteuer band 6, upper bound"
+
+msgid "plan.tax.label.income_rate_1"
+msgstr "Einkommensteuer band 1, rate"
+
+msgid "plan.tax.label.income_rate_2"
+msgstr "Einkommensteuer band 2, rate"
+
+msgid "plan.tax.label.income_rate_3"
+msgstr "Einkommensteuer band 3, rate"
+
+msgid "plan.tax.label.income_rate_4"
+msgstr "Einkommensteuer band 4, rate"
+
+msgid "plan.tax.label.income_rate_5"
+msgstr "Einkommensteuer band 5, rate"
+
+msgid "plan.tax.label.income_rate_6"
+msgstr "Einkommensteuer band 6, rate"
+
+msgid "plan.tax.label.income_rate_7"
+msgstr "Einkommensteuer band 7, rate"
+
+msgid "plan.tax.label.sonderzahlung_rate"
+msgstr "Jahressechstel rate (13th and 14th payment)"
+
+msgid "plan.tax.label.sonderzahlung_allowance"
+msgstr "Jahressechstel Freibetrag (tax-free first part)"
+
+msgid "plan.tax.label.sonderzahlung_exempt_below"
+msgstr "Jahressechstel Freigrenze (no tax at or below)"
+
+msgid "plan.tax.label.sonderzahlung_share"
+msgstr "Share paid as 13th and 14th payment"
+
+msgid "plan.tax.label.pension_own_contribution_taxable_share"
+msgstr "Pensionskasse, taxed share of the part from own contributions"
 
 msgid "plan.onzekerheid.idle"
 msgstr "Set the run count and seed, then press Run to simulate."
