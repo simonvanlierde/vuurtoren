@@ -1881,8 +1881,9 @@ export interface components {
          *
          *     From the month after it fires, the person's own INCOME flows that first paid before its
          *     month stop for good; joint flows keep flowing, and so do owned flows whose first
-         *     payment falls in or after it (their own AOW; a mid-month start first pays the next month). A flow carries no job-or-pension flag, so retiring after an
-         *     owned pension has started stops that pension too.
+         *     payment falls in or after it (their own AOW; a mid-month start first pays the next
+         *     month). A flow carries no job-or-pension flag, so retiring after an owned pension has
+         *     started stops that pension too.
          */
         "Retire-Input": {
             /**
@@ -1899,8 +1900,9 @@ export interface components {
          *
          *     From the month after it fires, the person's own INCOME flows that first paid before its
          *     month stop for good; joint flows keep flowing, and so do owned flows whose first
-         *     payment falls in or after it (their own AOW; a mid-month start first pays the next month). A flow carries no job-or-pension flag, so retiring after an
-         *     owned pension has started stops that pension too.
+         *     payment falls in or after it (their own AOW; a mid-month start first pays the next
+         *     month). A flow carries no job-or-pension flag, so retiring after an owned pension has
+         *     started stops that pension too.
          */
         "Retire-Output": {
             /**
