@@ -17,6 +17,7 @@ import {
 } from "../../lib/api";
 import { type Locale, type MsgKey, useLocale, useT } from "../../lib/i18n";
 import { amountInputText, parseAmountInput } from "../../lib/money";
+import { PYODIDE } from "../../pyodide/flag";
 import { EditorDrawer } from "./EditorDrawer";
 import { Field, SelectField } from "./fields";
 import { useRecordEditor } from "./useRecordEditor";
@@ -55,6 +56,16 @@ export function treatmentLabel(key: string, t: (k: MsgKey) => string): string {
 
 export function treatmentOptions(current: string, valid: readonly string[]): string[] {
   return current !== "" && !valid.includes(current) ? [current, ...valid] : [...valid];
+}
+
+/** The browser build cannot fetch quotes, so it offers "fetched" only to an account stored
+ * with it (an import); reading the stored value, not the draft, keeps the option after a
+ * switch to manual. */
+export function priceSourceOptions(
+  browser: boolean,
+  stored: PriceSource | undefined,
+): PriceSource[] {
+  return !browser || stored === "stooq" ? ["manual", "stooq"] : ["manual"];
 }
 
 interface Draft {
@@ -164,6 +175,7 @@ export function AccountDrawer({
   }
 
   const fetched = draft.price_source === "stooq"; // stored "fetched quote" marker; UI says Yahoo
+  const priceSources = priceSourceOptions(PYODIDE, account?.price_source);
 
   return (
     <EditorDrawer
@@ -227,16 +239,20 @@ export function AccountDrawer({
         emptyLabel={t("editor.account.household")}
         error={errors.fields.owner_person_id}
       />
-      <SelectField
-        label={t("editor.account.priceSource")}
-        value={draft.price_source}
-        onChange={(v) => set("price_source", v as PriceSource)}
-        options={[
-          { value: "manual", label: t("editor.account.priceManual") },
-          { value: "stooq", label: t("editor.account.priceFetched") },
-        ]}
-        error={errors.fields.price_source}
-      />
+      {priceSources.length > 1 && (
+        <SelectField
+          label={t("editor.account.priceSource")}
+          value={draft.price_source}
+          onChange={(v) => set("price_source", v as PriceSource)}
+          options={priceSources.map((source) => ({
+            value: source,
+            label: t(
+              source === "stooq" ? "editor.account.priceFetched" : "editor.account.priceManual",
+            ),
+          }))}
+          error={errors.fields.price_source}
+        />
+      )}
       {fetched ? (
         <>
           <Field

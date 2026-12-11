@@ -97,6 +97,9 @@ msgstr "Nog geen ECB-koers opgeslagen — vernieuw eerst de koersen om USD te ac
 msgid "settings.currency.usdFallback"
 msgstr "USD is gekozen maar er is geen ECB-koers opgeslagen — bedragen staan in EUR. Vernieuw de koersen om USD te herstellen."
 
+msgid "settings.currency.noRateBrowser"
+msgstr "Voor USD is een ECB-wisselkoers nodig, en die haalt alleen de zelf gehoste versie op."
+
 msgid "settings.backup.title"
 msgstr "Back-up & herstel"
 
@@ -314,7 +317,7 @@ msgid "plan.deck.milestones"
 msgstr "Mijlpalen"
 
 msgid "plan.deck.usReporting"
-msgstr "US reporting"
+msgstr "Amerikaanse rapportage"
 
 msgid "plan.usReport.year"
 msgstr "Rapportagejaar"
@@ -413,7 +416,7 @@ msgid "plan.assumptions.bequestFloor"
 msgstr "Nalatenschapsdrempel (€)"
 
 msgid "plan.assumptions.bequestFloorHint"
-msgstr "Een Monte Carlo-run slaagt alleen als er minstens dit overblijft. Leeg = solvabel blijven."
+msgstr "Een Monte Carlo-pad slaagt alleen als er minstens dit overblijft. Leeg = solvabel blijven."
 
 msgid "plan.tax.heading"
 msgstr "Belastingpaneel"
@@ -446,13 +449,13 @@ msgid "plan.tax.source"
 msgstr "Bron"
 
 msgid "plan.tax.reset"
-msgstr "reset"
+msgstr "herstellen"
 
 msgid "plan.tax.edited"
 msgstr "aangepast"
 
 msgid "plan.tax.resetAria"
-msgstr "Reset '{'field'}' naar de standaardwaarde"
+msgstr "Herstel '{'field'}' naar de standaardwaarde"
 
 msgid "plan.tax.override"
 msgstr "aanpassen"
@@ -512,7 +515,7 @@ msgid "common.no"
 msgstr "Nee"
 
 msgid "plan.csv.download"
-msgstr "Download CSV"
+msgstr "CSV downloaden"
 
 msgid "plan.cumtax.tab"
 msgstr "Belastingdruk"
@@ -707,7 +710,7 @@ msgid "plan.retire.noOwnedIncome"
 msgstr "Geen van de gekozen personen bezit een inkomenskasstroom, dus er is niets om te stoppen. Stel bij Kasstromen een eigenaar in op het salaris — de solver moet weten wiens inkomen stopt."
 
 msgid "plan.retire.result"
-msgstr "Stoppen in '{'date'}' haalt '{'pct'}' van de runs."
+msgstr "Stoppen in '{'date'}' haalt '{'pct'}' van de paden."
 
 msgid "plan.retire.compare"
 msgstr "Je FI-datum volgens de 4%-regel is '{'fi'}'. Dit zijn verschillende vragen — die is het moment dat je vermogen je FIRE-getal passeert, deze is de gesimuleerde datum met AOW-leeftijd, pensioendatum en Box 3 meegerekend — dus een verschil is informatie, geen fout."
@@ -752,13 +755,13 @@ msgid "plan.onzekerheid.histogram.heading"
 msgstr "Wanneer ben je FI?"
 
 msgid "plan.onzekerheid.histogram.runs"
-msgstr "runs"
+msgstr "paden"
 
 msgid "plan.onzekerheid.histogram.sentence"
-msgstr "In '{'pct'}' van de runs ben je FI in '{'year'}'."
+msgstr "In '{'pct'}' van de paden ben je FI in '{'year'}'."
 
 msgid "plan.onzekerheid.histogram.mostNever"
-msgstr "Slechts '{'pct'}' van de runs bereikt ooit FI."
+msgstr "Slechts '{'pct'}' van de paden bereikt ooit FI."
 
 msgid "plan.cumtax.netSwr"
 msgstr "Netto veilige onttrekking ≈ '{'net'}' na Box 3 — de belasting kost ~'{'drag'}'/jaar (bruto '{'gross'}')."
@@ -914,13 +917,13 @@ msgid "plan.onzekerheid.runs"
 msgstr "Paden"
 
 msgid "plan.onzekerheid.seed"
-msgstr "Seed"
+msgstr "Startgetal"
 
 msgid "plan.onzekerheid.seedPlaceholder"
-msgstr "auto"
+msgstr "automatisch"
 
 msgid "plan.onzekerheid.newSeed"
-msgstr "Nieuwe seed"
+msgstr "Nieuw startgetal"
 
 msgid "plan.onzekerheid.model"
 msgstr "Rendementsmodel"
@@ -938,7 +941,7 @@ msgid "plan.onzekerheid.model.explainer"
 msgstr "Gaussisch trekt rendementen uit de aannames per rekening; Historisch bootstrapt blokken van echte wereldwijde aandelenjaren, met behoud van volgordelijk risico; Sequentieel draait elk echt startjaar sinds 1970 als een eigen pad."
 
 msgid "plan.onzekerheid.sequential.fixedRuns"
-msgstr "De dataset bepaalt het aantal paden: één per startjaar, 1970–2024. Seed en aantal paden zijn niet van toepassing."
+msgstr "De dataset bepaalt het aantal paden: één per startjaar, 1970–2024. Startgetal en aantal paden zijn niet van toepassing."
 
 msgid "plan.onzekerheid.sequential.caveat"
 msgstr "Deze '{'n'}' startjaren overlappen elkaar, dus het zijn geen '{'n'}' onafhankelijke steekproeven — lees ze als geschiedenis, niet als kans. Paden die langer duren dan de reeks lopen van 2024 terug naar 1970."
@@ -956,13 +959,13 @@ msgid "plan.onzekerheid.guardrail.heading"
 msgstr "Uitgavenvangrail"
 
 msgid "plan.onzekerheid.guardrail.sentence"
-msgstr "'{'share'}' van de runs verlaagt de uitgaven, mediaan '{'months'}' per run."
+msgstr "'{'share'}' van de paden verlaagt de uitgaven, mediaan '{'months'}' per pad."
 
 msgid "plan.onzekerheid.guardrail.months"
 msgstr "'{'n'}' maanden"
 
 msgid "plan.onzekerheid.guardrail.never"
-msgstr "Geen enkele run verlaagde de uitgaven."
+msgstr "Geen enkel pad verlaagde de uitgaven."
 
 msgid "plan.onzekerheid.run"
 msgstr "Uitvoeren"
@@ -1229,10 +1232,10 @@ msgid "plan.tax.label.pension_own_contribution_taxable_share"
 msgstr "Pensionskasse, belast deel uit eigen bijdragen"
 
 msgid "plan.onzekerheid.idle"
-msgstr "Stel het aantal simulaties en de seed in, druk daarna op Uitvoeren om te simuleren."
+msgstr "Stel het aantal simulaties en het startgetal in, druk daarna op Uitvoeren om te simuleren."
 
 msgid "plan.onzekerheid.preview"
-msgstr "Dit is de preview van '{'runs'}' simulaties die dit plan al berekend heeft. Voer opnieuw uit voor meer simulaties, een eigen seed of een historisch model."
+msgstr "Dit is de preview van '{'runs'}' paden die dit plan al berekend heeft. Voer opnieuw uit voor meer simulaties, een eigen startgetal of een historisch model."
 
 msgid "plan.onzekerheid.fan.heading"
 msgstr "Vermogensbereik (p10–p90) en mediaan"
@@ -1286,7 +1289,7 @@ msgid "plan.scenarios.table.successRate"
 msgstr "Slaagkans"
 
 msgid "plan.scenarios.metrics.footnote"
-msgstr "Slaagkans is een Monte Carlo-run ('{'paths'}' paden, seed '{'seed'}') per scenario — draait alleen op de knop."
+msgstr "Slaagkans is een Monte Carlo-simulatie ('{'paths'}' paden, startgetal '{'seed'}') per scenario — draait alleen op de knop."
 
 msgid "plan.scenarios.rentVsBuy.heading"
 msgstr "Huur vs koop"
@@ -1528,6 +1531,9 @@ msgstr "Datum"
 msgid "editor.price.fxNote"
 msgstr "Wordt door de server omgerekend naar EUR tegen de dagelijkse ECB-referentiekoers."
 
+msgid "editor.price.fxNoteBrowser"
+msgstr "Voor het omrekenen van deze prijs naar EUR is de dagelijkse ECB-koers nodig, en die haalt alleen de zelf gehoste versie op."
+
 msgid "today.accounts"
 msgstr "Rekeningen"
 
@@ -1556,7 +1562,7 @@ msgid "today.byKind"
 msgstr "Per soort"
 
 msgid "today.kind.cash"
-msgstr "Cash"
+msgstr "Contanten"
 
 msgid "today.kind.equity"
 msgstr "Aandelen"
@@ -1889,7 +1895,7 @@ msgid "editor.milestone.termMonths"
 msgstr "Looptijd (maanden)"
 
 msgid "editor.milestone.vveMonthly"
-msgstr "VvE / maand"
+msgstr "VvE per maand"
 
 msgid "editor.milestone.buyer"
 msgstr "Koper"

@@ -136,8 +136,8 @@ export function CumulativeTaxPanel({
             />
             <Area
               dataKey="cumulative"
-              stroke={SERIES.focus}
-              fill={SERIES.focus}
+              stroke={SERIES.neutral}
+              fill={SERIES.neutral}
               fillOpacity={0.18}
               strokeWidth={2}
               isAnimationActive={false}

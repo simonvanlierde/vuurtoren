@@ -225,7 +225,7 @@ form[data-incomplete] :is(input, select, textarea):invalid:not(:focus-visible) {
  *
  * Every value clears 3:1 against its own background (WCAG 1.4.11, graphical objects).
  * Measured, not eyeballed: the light ramp runs 4.99 / 3.98 / 3.50 / 3.11 and the dark
- * one 7.1 to 13.8. Legend *text* is never drawn in a series colour — it is ink or
+ * one 7.1 to 13.8. Slate is 6.4:1 on paper and 7.7:1 on ink-navy. Legend *text* is never drawn in a series colour — it is ink or
  * paper — so 3:1 is the bar these have to clear, not 4.5:1.
  */
 :root {

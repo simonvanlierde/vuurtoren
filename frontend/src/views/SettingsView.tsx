@@ -29,6 +29,7 @@ import {
 import { useLocale, useT } from "../lib/i18n";
 import { getThemePref, setThemePref, type ThemePref } from "../lib/theme";
 import { useRawHash } from "../lib/useHash";
+import { PYODIDE } from "../pyodide/flag";
 import { markSaved, writeCount } from "../pyodide/unsaved";
 
 function HouseholdSection({ household }: { household: Household }) {
@@ -492,7 +493,7 @@ export function SettingsView() {
         ) : (
           !usdRate && (
             <p className="text-xs text-ink-navy/70 dark:text-paper/60">
-              {t("settings.currency.noRate")}
+              {t(PYODIDE ? "settings.currency.noRateBrowser" : "settings.currency.noRate")}
             </p>
           )
         )}

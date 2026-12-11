@@ -6,6 +6,7 @@ import { todayLocal } from "../../lib/dates";
 import { NO_ERRORS, parseApiError } from "../../lib/fieldErrors";
 import { useLocale, useT } from "../../lib/i18n";
 import { parseAmountInput } from "../../lib/money";
+import { PYODIDE } from "../../pyodide/flag";
 import { EditorDrawer } from "./EditorDrawer";
 import { Field } from "./fields";
 
@@ -60,7 +61,11 @@ export function PriceDrawer({
         required
         autoFocus
         error={errors.fields.price ?? errors.fields.value}
-        hint={perUnit && account.currency !== "EUR" ? t("editor.price.fxNote") : undefined}
+        hint={
+          perUnit && account.currency !== "EUR"
+            ? t(PYODIDE ? "editor.price.fxNoteBrowser" : "editor.price.fxNote")
+            : undefined
+        }
       />
       <Field
         kind="date"

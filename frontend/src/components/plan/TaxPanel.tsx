@@ -42,10 +42,10 @@ export function StatusChip({ status }: { status: TaxStatus }) {
   }
   return (
     <span
-      className={`rounded border px-1.5 py-0.5 text-xs font-medium text-ink-navy dark:text-paper ${
-        status === "proposed"
-          ? "border-dashed border-beacon-amber bg-beacon-amber/15"
-          : "border-beacon-amber bg-beacon-amber/15"
+      // Input-stroke strength, not amber: provenance is not "look here" (DESIGN.md, the One
+      // Light Rule), and the dashed border for proposed must clear 3:1.
+      className={`rounded border border-ink-navy/50 px-1.5 py-0.5 text-xs font-medium text-ink-navy dark:border-paper/40 dark:text-paper ${
+        status === "proposed" ? "border-dashed" : ""
       }`}
     >
       {t(`plan.tax.${status}`)}
