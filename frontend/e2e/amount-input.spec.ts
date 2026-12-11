@@ -44,7 +44,9 @@ test.describe("nl", () => {
       await expect(drawer).not.toBeVisible();
       expect(await cashBuffer(page)).toBe("10000.00");
     } finally {
-      await page.request.put(`/api/accounts/${seeded.id}`, { data: seeded });
+      // Soft: a failed restore is reported without hiding why the test itself failed.
+      const restored = await page.request.put(`/api/accounts/${seeded.id}`, { data: seeded });
+      expect.soft(restored.ok()).toBeTruthy();
     }
   });
 });

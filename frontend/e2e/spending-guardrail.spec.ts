@@ -46,6 +46,8 @@ test("the spending guardrail cuts spending in a household that draws down", asyn
     await expectNoViolations(page);
   } finally {
     // The other specs share this database; leave it as the seed made it.
-    if (milestoneId !== undefined) await request.delete(`/api/milestones/${milestoneId}`);
+    // Soft: a failed cleanup is reported without hiding why the test itself failed.
+    if (milestoneId !== undefined)
+      expect.soft((await request.delete(`/api/milestones/${milestoneId}`)).ok()).toBeTruthy();
   }
 });

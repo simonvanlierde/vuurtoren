@@ -116,8 +116,13 @@ test("all surfaces render non-zero headlines and no console errors", async ({ pa
 
     expect(errors).toEqual([]);
   } finally {
-    if (milestoneId !== undefined) await request.delete(`/api/milestones/${milestoneId}`);
+    // Soft: a failed cleanup is reported without hiding why the test itself failed.
+    if (milestoneId !== undefined)
+      expect.soft((await request.delete(`/api/milestones/${milestoneId}`)).ok()).toBeTruthy();
     const original = seeded.find((account) => account.id === renamedId);
-    if (original) await request.put(`/api/accounts/${original.id}`, { data: original });
+    if (original)
+      expect
+        .soft((await request.put(`/api/accounts/${original.id}`, { data: original })).ok())
+        .toBeTruthy();
   }
 });

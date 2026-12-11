@@ -45,6 +45,8 @@ test("a move abroad retags the accounts and the plan still projects", async ({ p
     await expect(page.locator("dd.text-2xl").first()).toHaveText(/[1-9]/, { timeout: 20_000 });
   } finally {
     // The other specs share this database; leave it as the seed made it.
-    if (milestoneId !== undefined) await request.delete(`/api/milestones/${milestoneId}`);
+    // Soft: a failed cleanup is reported without hiding why the test itself failed.
+    if (milestoneId !== undefined)
+      expect.soft((await request.delete(`/api/milestones/${milestoneId}`)).ok()).toBeTruthy();
   }
 });
