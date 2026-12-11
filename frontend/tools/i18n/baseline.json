@@ -630,7 +630,7 @@
     "plan.headline.fire.def": "A year of your current expenses divided by your safe withdrawal rate ({swr}).",
     "plan.headline.savings.def": "The share of your current income you don't spend.",
     "start.retire": "Say when you stop working",
-    "start.aow": "AOW isn't added for you: add it as income from your AOW date, with no owner, or stopping work stops it too.",
+    "start.aow": "AOW isn't added for you: add it as income from your AOW date.",
     "demo.gate.proof": "It works out Box 3, Box 1 pension payouts, AOW and hypotheekrenteaftrek, and every tax figure shows its source and the date it was checked.",
     "demo.gate.network": "Your browser's Network tab shows it: requests go only to this site and cdn.jsdelivr.net, and none carries your numbers."
   },
@@ -1265,7 +1265,7 @@
     "plan.headline.fire.def": "Een jaar aan huidige uitgaven gedeeld door je veilige opnamepercentage ({swr}).",
     "plan.headline.savings.def": "Het deel van je huidige inkomen dat je niet uitgeeft.",
     "start.retire": "Geef aan wanneer je stopt met werken",
-    "start.aow": "AOW wordt niet vanzelf meegeteld: voeg het toe als inkomen vanaf je AOW-datum, zonder eigenaar, anders stopt het ook als je stopt met werken.",
+    "start.aow": "AOW wordt niet vanzelf meegeteld: voeg het toe als inkomen vanaf je AOW-datum.",
     "demo.gate.proof": "Het rekent Box 3, Box 1-pensioenuitkeringen, AOW en hypotheekrenteaftrek door, en bij elk belastingcijfer staan de bron en de datum waarop het is gecontroleerd.",
     "demo.gate.network": "De Netwerk-tab van je browser laat het zien: verzoeken gaan alleen naar deze site en cdn.jsdelivr.net, en geen ervan bevat je cijfers."
   }

@@ -1823,7 +1823,7 @@ msgid "start.retire"
 msgstr "Say when you stop working"
 
 msgid "start.aow"
-msgstr "AOW isn''t added for you: add it as income from your AOW date, with no owner, or stopping work stops it too."
+msgstr "AOW isn''t added for you: add it as income from your AOW date."
 
 msgid "start.done"
 msgstr "done"

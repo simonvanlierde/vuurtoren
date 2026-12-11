@@ -1823,7 +1823,7 @@ msgid "start.retire"
 msgstr "Geef aan wanneer je stopt met werken"
 
 msgid "start.aow"
-msgstr "AOW wordt niet vanzelf meegeteld: voeg het toe als inkomen vanaf je AOW-datum, zonder eigenaar, anders stopt het ook als je stopt met werken."
+msgstr "AOW wordt niet vanzelf meegeteld: voeg het toe als inkomen vanaf je AOW-datum."
 
 msgid "start.done"
 msgstr "klaar"
