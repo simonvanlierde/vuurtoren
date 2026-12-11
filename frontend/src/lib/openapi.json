@@ -2213,7 +2213,7 @@
           "manual_value"
         ],
         "title": "AccountValueIn",
-        "description": "A new `manual_value` for an account that already exists."
+        "description": "A new `manual_value` for an existing MANUAL account with no price points."
       },
       "ActualAccount": {
         "properties": {
@@ -2382,12 +2382,16 @@
             "type": "string",
             "title": "Uncategorized Inflow Monthly Average"
           },
-          "warnings": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Warnings"
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
           }
         },
         "type": "object",

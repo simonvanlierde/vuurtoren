@@ -2081,7 +2081,7 @@ msgid "import.actual.mode.groups"
 msgstr "One expense flow per category group"
 
 msgid "import.actual.mode.total"
-msgstr "One expense flow for the total"
+msgstr "One expense flow for the total ({amount} per month)"
 
 msgid "import.actual.perMonth"
 msgstr "per month"
@@ -2102,4 +2102,10 @@ msgid "import.actual.chooseTreatment"
 msgstr "Choose a tax treatment for each new account first."
 
 msgid "import.actual.done"
-msgstr "Imported: '{'created'}' new accounts, '{'updated'}' updated, '{'flows'}' expense flows."
+msgstr "Imported: {created, plural, one {# new account} other {# new accounts}}, {updated} updated, {flows, plural, one {# expense flow} other {# expense flows}}."
+
+msgid "import.actual.currency"
+msgstr "The budget''s currency is {code}, not EUR. Amounts are not converted."
+
+msgid "import.actual.existingFlows"
+msgstr "You already have {count, plural, one {# expense flow} other {# expense flows}}; these are added alongside."

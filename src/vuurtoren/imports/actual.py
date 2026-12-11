@@ -20,7 +20,7 @@ import json
 import sqlite3
 import time
 import zipfile
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from io import BytesIO
@@ -90,7 +90,8 @@ class ActualPreview:
     income_monthly_average: Decimal
     uncategorized_inflow_monthly_average: Decimal
     """Inflows with no category: neither income nor a refund, so the user decides."""
-    warnings: list[str] = field(default_factory=list)
+    currency: str | None = None
+    """The budget's currency code when it is set and not EUR: amounts are not converted."""
 
 
 def _members(data: bytes) -> dict[str, bytearray]:
@@ -231,19 +232,17 @@ def _month_start(d: date, shift: int = 0) -> date:
     return date(index // 12, index % 12 + 1, 1)
 
 
-def _currency_warning(db: sqlite3.Connection) -> list[str]:
+def _foreign_currency(db: sqlite3.Connection) -> str | None:
     exists = db.execute(
         "SELECT 1 FROM sqlite_schema WHERE name = 'preferences' AND type = 'table'"
     ).fetchone()
     if not exists:
-        return []
+        return None
     row = db.execute(
         "SELECT CAST(value AS TEXT) FROM preferences WHERE id = 'defaultCurrencyCode'"
     ).fetchone()
-    code = (row[0] or "").strip() if row else ""
-    if code and code.upper() != "EUR":
-        return [f"The budget's currency is {code}, not EUR; amounts are not converted."]
-    return []
+    code = (row[0] or "").strip().upper() if row else ""
+    return code if code and code != "EUR" else None
 
 
 def _read(db: sqlite3.Connection, budget_name: str | None, today: date) -> ActualPreview:
@@ -276,7 +275,7 @@ def _read(db: sqlite3.Connection, budget_name: str | None, today: date) -> Actua
                 WHERE t.transferred_id IS NULL AND IFNULL(t.starting_balance_flag, 0) = 0"""  # noqa: S608 -- _ALIVE is a constant
         )
     ]
-    warnings = _currency_warning(db)
+    currency = _foreign_currency(db)
     months = 0
     if rows:
         first = min(r[0] for r in rows)
@@ -291,7 +290,7 @@ def _read(db: sqlite3.Connection, budget_name: str | None, today: date) -> Actua
         )
     if months < 1:
         return ActualPreview(
-            budget_name, None, None, 0, accounts, [], Decimal(0), Decimal(0), warnings
+            budget_name, None, None, 0, accounts, [], Decimal(0), Decimal(0), currency
         )
     end = _month_start(last_month, 1)
     spent: dict[str | None, int] = {}
@@ -314,5 +313,5 @@ def _read(db: sqlite3.Connection, budget_name: str | None, today: date) -> Actua
         spending=[GroupSpending(g, _from_cents(total, months)) for g, total in spent.items()],
         income_monthly_average=_from_cents(earned, months),
         uncategorized_inflow_monthly_average=_from_cents(inflow, months),
-        warnings=warnings,
+        currency=currency,
     )

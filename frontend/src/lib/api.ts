@@ -334,6 +334,10 @@ export function useImportHousehold() {
 export type ActualPreview = Schemas["ActualPreview"];
 export type ActualApplyIn = Schemas["ActualApplyIn"];
 
+/** `domain.OWNER_TAXED_TREATMENTS`: an account on one needs an owner, because its payout
+ * is taxed on the owner's income. A test keeps this list equal to the Python one. */
+export const OWNER_TAXED_TREATMENTS: readonly string[] = ["nl.box1_pension"];
+
 /** POST /api/import/actual/preview: reads the file (base64) and writes nothing. A
  * mutation, not a query: the user starts it by picking a file. */
 export function useActualPreview() {

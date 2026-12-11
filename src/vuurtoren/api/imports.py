@@ -20,7 +20,7 @@ from vuurtoren.imports.actual import (
     ActualPreview,
     read_actual_export,
 )
-from vuurtoren.tables import AccountRow, CashFlowRow
+from vuurtoren.tables import AccountRow, CashFlowRow, PricePointRow
 
 router = APIRouter()
 
@@ -46,7 +46,7 @@ def preview_actual(body: ActualFileIn) -> ActualPreview:
 
 
 class AccountValueIn(BaseModel):
-    """A new `manual_value` for an account that already exists."""
+    """A new `manual_value` for an existing MANUAL account with no price points."""
 
     account_id: int
     manual_value: domain.Amount
@@ -78,8 +78,24 @@ def apply_actual(body: ActualApplyIn, session: SessionDep) -> ActualApplied:
     for account in body.new_accounts:
         validate_account(account, session)
         session.add(AccountRow(**account.model_dump()))
+    seen: set[int] = set()
     for update in body.updates:
         row = get_or_404(session, AccountRow, update.account_id)
+        if update.account_id in seen:
+            raise HTTPException(
+                status_code=422, detail=f"account {row.name!r} is mapped from two accounts"
+            )
+        seen.add(update.account_id)
+        # The projection opens on an account's latest price point, so a new manual_value
+        # would be saved and then ignored.
+        if (
+            row.price_source is not domain.PriceSource.MANUAL
+            or session.query(PricePointRow).filter_by(account_id=row.id).first()
+        ):
+            raise HTTPException(
+                status_code=422,
+                detail=f"account {row.name!r} takes its value from price points, not a balance",
+            )
         try:
             checked = AccountIn.model_validate(
                 {**row.to_domain().model_dump(), "manual_value": update.manual_value}

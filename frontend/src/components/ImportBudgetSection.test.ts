@@ -19,7 +19,7 @@ const preview: ActualPreview = {
   ],
   income_monthly_average: "3123.45",
   uncategorized_inflow_monthly_average: "0.00",
-  warnings: [],
+  currency: null,
 };
 
 test("a closed account is skipped and an off-budget one defaults to equity", () => {
@@ -60,9 +60,9 @@ test("new, update and skip each map to their own list", () => {
   ]);
 });
 
-test("the total is the net of every group, as one flow", () => {
+test("the total sums the same groups the per-group mode writes", () => {
   const body = applyBody(preview, defaultChoices(preview), "total", 1, "Total", "Uncategorized");
   expect(body.cash_flows).toEqual([
-    { household_id: 1, label: "Total", kind: "expense", amount_monthly: "1685.61" },
+    { household_id: 1, label: "Total", kind: "expense", amount_monthly: "1690.61" },
   ]);
 });

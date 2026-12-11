@@ -34,14 +34,21 @@ test("an Actual export is previewed, mapped and imported in wasm", async ({ page
     .getByRole("combobox", { name: "Tax treatment: Tidewater Index Fund" })
     .selectOption("nl.box3_investment");
   await action("Gull Savings").selectOption("skip");
-  await page.getByRole("radio", { name: "One expense flow for the total" }).check();
+  // The update target is gone from the other rows' pickers.
+  const target = await action("Harbour Current").inputValue();
+  await expect(action("Gull Savings").locator(`option[value="${target}"]`)).toHaveCount(0);
+  await page
+    .getByRole("radio", { name: /One expense flow for the total \(€\s?[\d.]+,\d\d per month\)/ })
+    .check();
+  // The demo household has its own expense flows; the import adds to them.
+  await expect(
+    page.getByText(/You already have \d+ expense flows; these are added alongside/),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Import", exact: true }).click();
 
-  await expect(page.getByText("Imported: 1 new accounts, 1 updated, 1 expense flows.")).toBeVisible(
-    {
-      timeout: 30_000,
-    },
-  );
+  await expect(page.getByText("Imported: 1 new account, 1 updated, 1 expense flow.")).toBeVisible({
+    timeout: 30_000,
+  });
   // An import is a write the visitor has not exported yet.
   await expect(page.getByText(/Unsaved changes: export them/)).toBeVisible();
   expect([...hosts].filter((h) => h !== new URL(baseURL ?? "").host)).toEqual([]);

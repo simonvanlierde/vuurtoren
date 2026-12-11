@@ -7,18 +7,20 @@ database as it was.
 
 from __future__ import annotations
 
+import re
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import sessionmaker
 
+from vuurtoren import domain
 from vuurtoren.api import app, get_session
 from vuurtoren.db import create_all, make_engine
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
-    from pathlib import Path
 
 APPLY = "/api/import/actual/apply"
 
@@ -50,6 +52,10 @@ def _account(client: TestClient, hh: int, **kw: Any) -> int:  # noqa: ANN401 -- 
     r = client.post("/api/accounts", json=body)
     assert r.status_code == 201, r.text
     return r.json()["id"]
+
+
+def _name(client: TestClient, account_id: int) -> str:
+    return next(a["name"] for a in client.get("/api/accounts").json() if a["id"] == account_id)
 
 
 def _state(client: TestClient) -> tuple[list[Any], list[Any]]:
@@ -111,6 +117,11 @@ BAD_ROWS = {
     ),
     "unknown account": ("updates", {"account_id": 999, "manual_value": "1.00"}),
     "debt made positive": ("updates", {"account_id": "debt", "manual_value": "1.00"}),
+    # The projection opens on the latest price point, so a new manual_value would be ignored.
+    "account with a price point": ("updates", {"account_id": "priced", "manual_value": "9000.00"}),
+    "fetched-price account": ("updates", {"account_id": "fetched", "manual_value": "9000.00"}),
+    # Two Actual accounts onto one: the second would silently overwrite the first.
+    "account updated twice": ("updates", {"account_id": "existing", "manual_value": "300.00"}),
 }
 
 
@@ -122,6 +133,21 @@ def test_one_bad_row_writes_nothing(client: TestClient, bad: tuple[str, dict[str
     debt = _account(
         client, hh, name="Loan", kind="debt", tax_treatment="nl.box3_debt", manual_value="-50.00"
     )
+    priced = _account(client, hh, name="Priced", manual_value="100.00")
+    point = {"account_id": priced, "date": "2026-11-30", "price_native": "100.00"}
+    point |= {"currency": "EUR", "fx_rate_to_eur": "1", "value_eur": "100.00", "source": "manual"}
+    assert client.post("/api/price-points", json=point).status_code == 201
+    fetched = _account(
+        client,
+        hh,
+        name="Fund",
+        kind="equity",
+        tax_treatment="nl.box3_investment",
+        isin="VWCE.DE",
+        price_source="stooq",
+        units="10",
+    )
+    ids = {"debt": debt, "priced": priced, "fetched": fetched, "existing": existing}
     body: dict[str, list[dict[str, Any]]] = {
         "new_accounts": [{"household_id": hh, "name": "Good", "tax_treatment": "nl.box3_bank"}],
         "updates": [{"account_id": existing, "manual_value": "200.00"}],
@@ -129,11 +155,22 @@ def test_one_bad_row_writes_nothing(client: TestClient, bad: tuple[str, dict[str
     }
     section, row = bad
     row = {"household_id": hh, **row} if section != "updates" else dict(row)
-    if row.get("account_id") == "debt":
-        row["account_id"] = debt
+    row["account_id"] = ids.get(row.get("account_id"), row.get("account_id"))
+    if section != "updates":
+        del row["account_id"]
     body[section].append(row)
     before = _state(client)
     r = client.post(APPLY, json=body)
     assert r.status_code in {404, 422}, r.text
     assert r.json()["detail"] != "Not Found", "the route is missing"
+    if section == "updates" and row["account_id"] in ids.values():
+        assert repr(_name(client, row["account_id"])) in str(r.json()["detail"])
     assert _state(client) == before
+
+
+def test_the_client_knows_every_owner_taxed_treatment() -> None:
+    """The import's picker leaves these out: an Actual account names no owner to give them."""
+    source = (Path(__file__).parents[1] / "frontend/src/lib/api.ts").read_text()
+    block = re.search(r"OWNER_TAXED_TREATMENTS[^=]*= \[(.*?)\]", source, re.DOTALL)
+    assert block, "OWNER_TAXED_TREATMENTS not found in api.ts"
+    assert set(re.findall(r'"([^"]+)"', block.group(1))) == domain.OWNER_TAXED_TREATMENTS

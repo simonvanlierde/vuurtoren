@@ -839,7 +839,7 @@ export interface components {
         AccountKind: "cash" | "equity" | "bond" | "real_estate" | "pension" | "debt";
         /**
          * AccountValueIn
-         * @description A new `manual_value` for an account that already exists.
+         * @description A new `manual_value` for an existing MANUAL account with no price points.
          */
         AccountValueIn: {
             /** Account Id */
@@ -925,8 +925,8 @@ export interface components {
             income_monthly_average: string;
             /** Uncategorized Inflow Monthly Average */
             uncategorized_inflow_monthly_average: string;
-            /** Warnings */
-            warnings?: string[];
+            /** Currency */
+            currency?: string | null;
         };
         /**
          * AssumptionsIn

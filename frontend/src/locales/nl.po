@@ -2081,7 +2081,7 @@ msgid "import.actual.mode.groups"
 msgstr "Eén uitgavenstroom per categoriegroep"
 
 msgid "import.actual.mode.total"
-msgstr "Eén uitgavenstroom voor het totaal"
+msgstr "Eén uitgavenstroom voor het totaal ({amount} per maand)"
 
 msgid "import.actual.perMonth"
 msgstr "per maand"
@@ -2102,4 +2102,10 @@ msgid "import.actual.chooseTreatment"
 msgstr "Kies eerst voor elke nieuwe rekening een fiscale behandeling."
 
 msgid "import.actual.done"
-msgstr "Geïmporteerd: '{'created'}' nieuwe rekeningen, '{'updated'}' bijgewerkt, '{'flows'}' uitgavenstromen."
+msgstr "Geïmporteerd: {created, plural, one {# nieuwe rekening} other {# nieuwe rekeningen}}, {updated} bijgewerkt, {flows, plural, one {# uitgavenstroom} other {# uitgavenstromen}}."
+
+msgid "import.actual.currency"
+msgstr "De valuta van het budget is {code}, niet EUR. Bedragen worden niet omgerekend."
+
+msgid "import.actual.existingFlows"
+msgstr "Je hebt al {count, plural, one {# uitgavenstroom} other {# uitgavenstromen}}; deze komen erbij."

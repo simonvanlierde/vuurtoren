@@ -693,14 +693,16 @@
     "import.actual.window": "Average over {months} complete months, {from} to {to}.",
     "import.actual.noWindow": "The export has no complete month of spending yet.",
     "import.actual.mode.groups": "One expense flow per category group",
-    "import.actual.mode.total": "One expense flow for the total",
+    "import.actual.mode.total": "One expense flow for the total ( per month)",
     "import.actual.perMonth": "per month",
     "import.actual.spendingTotal": "Spending (Actual Budget)",
     "import.actual.uncategorized": "Uncategorized",
     "import.actual.notImported": "Not imported: single transactions, budgets, transfers to off-budget accounts, and inflows with no category ({inflow} per month). Income is left out too: add it per person under Flows, so it stops when they retire.",
     "import.actual.apply": "Import",
     "import.actual.chooseTreatment": "Choose a tax treatment for each new account first.",
-    "import.actual.done": "Imported: {created} new accounts, {updated} updated, {flows} expense flows."
+    "import.actual.done": "Imported: NaN new accounts,  updated, NaN expense flows.",
+    "import.actual.currency": "The budget's currency is , not EUR. Amounts are not converted.",
+    "import.actual.existingFlows": "You already have NaN expense flows; these are added alongside."
   },
   "nl": {
     "app.loading": "Laden…",
@@ -1396,13 +1398,15 @@
     "import.actual.window": "Gemiddelde over {months} volledige maanden, {from} tot en met {to}.",
     "import.actual.noWindow": "De export heeft nog geen volledige maand aan uitgaven.",
     "import.actual.mode.groups": "Eén uitgavenstroom per categoriegroep",
-    "import.actual.mode.total": "Eén uitgavenstroom voor het totaal",
+    "import.actual.mode.total": "Eén uitgavenstroom voor het totaal ( per maand)",
     "import.actual.perMonth": "per maand",
     "import.actual.spendingTotal": "Uitgaven (Actual Budget)",
     "import.actual.uncategorized": "Zonder categorie",
     "import.actual.notImported": "Niet geïmporteerd: losse transacties, budgetten, overboekingen naar rekeningen buiten het budget, en ontvangsten zonder categorie ({inflow} per maand). Inkomen ook niet: voeg dat per persoon toe onder Kasstromen, zodat het stopt als die persoon met pensioen gaat.",
     "import.actual.apply": "Importeren",
     "import.actual.chooseTreatment": "Kies eerst voor elke nieuwe rekening een fiscale behandeling.",
-    "import.actual.done": "Geïmporteerd: {created} nieuwe rekeningen, {updated} bijgewerkt, {flows} uitgavenstromen."
+    "import.actual.done": "Geïmporteerd: NaN nieuwe rekeningen,  bijgewerkt, NaN uitgavenstromen.",
+    "import.actual.currency": "De valuta van het budget is , niet EUR. Bedragen worden niet omgerekend.",
+    "import.actual.existingFlows": "Je hebt al NaN uitgavenstromen; deze komen erbij."
   }
 }

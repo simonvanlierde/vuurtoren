@@ -9,14 +9,17 @@ import {
   type ActualApplyIn,
   type ActualPreview,
   type Household,
+  OWNER_TAXED_TREATMENTS,
   useAccounts,
   useActualPreview,
   useApplyActual,
+  useCashFlows,
+  usePricePoints,
   useTaxConfig,
 } from "../lib/api";
 import { apiErrorText } from "../lib/fieldErrors";
 import { type Locale, useLocale, useT } from "../lib/i18n";
-import { formatMoney, toCents } from "../lib/money";
+import { formatCents, formatMoney, toCents } from "../lib/money";
 import { treatmentLabel } from "./editor/AccountDrawer";
 import { NativeSelect } from "./editor/fields";
 import { DataTable } from "./ui/DataTable";
@@ -40,9 +43,23 @@ export function defaultChoices(preview: ActualPreview): Record<string, Choice> {
 
 const fromCents = (cents: number) => (cents / 100).toFixed(2);
 
-/** The apply request: one new account or one new value per mapped account, and spending
- * as one EXPENSE flow per group, or their net total. A group that refunded more than it
- * spent, or a total that is not positive, adds no flow. */
+/** The expense flows an import writes, in cents. Only groups that spent more than they got
+ * back count, in both modes, so the total is the sum of the groups listed. */
+export function spendingFlows(
+  preview: ActualPreview,
+  mode: SpendingMode,
+  totalLabel: string,
+  uncategorizedLabel: string,
+): { label: string; cents: number }[] {
+  const groups = preview.spending
+    .map((g) => ({ label: g.group ?? uncategorizedLabel, cents: toCents(g.monthly_average) }))
+    .filter((g) => g.cents > 0);
+  if (mode === "groups" || groups.length === 0) return groups;
+  return [{ label: totalLabel, cents: groups.reduce((sum, g) => sum + g.cents, 0) }];
+}
+
+/** The apply request: one new account or one new value per mapped account, and the
+ * expense flows of `spendingFlows`. */
 export function applyBody(
   preview: ActualPreview,
   choices: Record<string, Choice>,
@@ -66,22 +83,13 @@ export function applyBody(
       body.updates.push({ account_id: Number(c.action.slice(7)), manual_value: a.balance });
     }
   }
-  const flow = (label: string, cents: number) =>
-    cents > 0 &&
+  for (const f of spendingFlows(preview, mode, totalLabel, uncategorizedLabel)) {
     body.cash_flows.push({
       household_id: householdId,
-      label,
+      label: f.label,
       kind: "expense",
-      amount_monthly: fromCents(cents),
+      amount_monthly: fromCents(f.cents),
     });
-  if (mode === "total") {
-    flow(
-      totalLabel,
-      preview.spending.reduce((sum, g) => sum + toCents(g.monthly_average), 0),
-    );
-  } else {
-    for (const g of preview.spending)
-      flow(g.group ?? uncategorizedLabel, toCents(g.monthly_average));
   }
   return body;
 }
@@ -111,6 +119,8 @@ export function ImportBudgetSection({ household }: { household: Household }) {
   const preview = useActualPreview();
   const apply = useApplyActual();
   const accounts = useAccounts();
+  const pricePoints = usePricePoints();
+  const cashFlows = useCashFlows();
   const taxConfig = useTaxConfig(household.tax_country, new Date().getFullYear());
   const [choices, setChoices] = useState<Record<string, Choice>>({});
   const [mode, setMode] = useState<SpendingMode>("groups");
@@ -118,11 +128,20 @@ export function ImportBudgetSection({ household }: { household: Household }) {
   const modeName = useId();
 
   const data = preview.data;
-  const treatments = taxConfig.data?.valid_treatments ?? [];
-  // A fetched-price account's value comes from its quote, so only manual ones take a balance.
-  const targets = (accounts.data ?? []).filter(
-    (a: Account) => a.household_id === household.id && a.price_source === "manual",
+  // An Actual account names no owner, and these treatments need one.
+  const treatments = (taxConfig.data?.valid_treatments ?? []).filter(
+    (v) => !OWNER_TAXED_TREATMENTS.includes(v),
   );
+  // The projection opens on an account's latest price point, so only a manual account
+  // without any takes a balance (the server refuses the rest).
+  const priced = new Set((pricePoints.data ?? []).map((p) => p.account_id));
+  const targets = (accounts.data ?? []).filter(
+    (a: Account) =>
+      a.household_id === household.id && a.price_source === "manual" && !priced.has(a.id),
+  );
+  const expenses = (cashFlows.data ?? []).filter(
+    (f) => f.household_id === household.id && f.kind === "expense",
+  ).length;
   const unmapped = Object.values(choices).some((c) => c.action === "new" && !c.treatment);
 
   function onFile(e: ChangeEvent<HTMLInputElement>) {
@@ -154,7 +173,24 @@ export function ImportBudgetSection({ household }: { household: Household }) {
   }
 
   const done = apply.data;
-  const spending = data?.spending.filter((g) => toCents(g.monthly_average) > 0) ?? [];
+  const flowsFor = (m: SpendingMode) =>
+    data
+      ? spendingFlows(data, m, t("import.actual.spendingTotal"), t("import.actual.uncategorized"))
+      : [];
+  const groups = flowsFor("groups");
+  const total = flowsFor("total")[0]?.cents ?? 0;
+  const picked = (id: string) =>
+    new Set(
+      Object.entries(choices)
+        .filter(([other]) => other !== id)
+        .map(([, c]) => c.action),
+    );
+  const alerts = [
+    readError ? t("import.actual.readError") : null,
+    preview.isError ? apiErrorText(preview.error) : null,
+    data?.currency ? t("import.actual.currency", { code: data.currency }) : null,
+    apply.isError ? apiErrorText(apply.error) : null,
+  ].filter((a) => a !== null);
 
   return (
     <section className="space-y-3">
@@ -167,28 +203,25 @@ export function ImportBudgetSection({ household }: { household: Household }) {
         {preview.isPending ? t("import.actual.reading") : t("import.actual.pick")}
         <input type="file" accept=".zip,application/zip" onChange={onFile} className="sr-only" />
       </label>
-      {(readError || preview.isError) && (
-        <p role="alert" className="text-sm text-brick">
-          {readError ? t("import.actual.readError") : apiErrorText(preview.error)}
-        </p>
-      )}
-      {done && (
-        <p role="status" className="text-sm text-ink-navy/70 dark:text-paper/70">
-          {t("import.actual.done")
-            .replace("{created}", String(done.accounts_created))
-            .replace("{updated}", String(done.accounts_updated))
-            .replace("{flows}", String(done.cash_flows_created))}
-        </p>
-      )}
+      {/* Both live regions stay mounted, so a screen reader hears the text that fills them. */}
+      <div role="alert" className="space-y-1 text-sm text-brick">
+        {alerts.map((a) => (
+          <p key={a}>{a}</p>
+        ))}
+      </div>
+      <p role="status" className="text-sm text-ink-navy/70 dark:text-paper/70">
+        {done
+          ? t("import.actual.done", {
+              created: done.accounts_created,
+              updated: done.accounts_updated,
+              flows: done.cash_flows_created,
+            })
+          : ""}
+      </p>
 
       {data && (
         <div className="space-y-4">
           {data.budget_name && <p className="text-sm font-medium">{data.budget_name}</p>}
-          {data.warnings?.map((w) => (
-            <p key={w} role="alert" className="text-sm text-brick">
-              {w}
-            </p>
-          ))}
           <DataTable
             caption={t("import.actual.accounts")}
             rows={data.accounts}
@@ -211,11 +244,13 @@ export function ImportBudgetSection({ household }: { household: Household }) {
                   >
                     <option value="skip">{t("import.actual.skip")}</option>
                     <option value="new">{t("import.actual.new")}</option>
-                    {targets.map((acc) => (
-                      <option key={acc.id} value={`update:${acc.id}`}>
-                        {t("import.actual.update").replace("{name}", acc.name)}
-                      </option>
-                    ))}
+                    {targets
+                      .filter((acc) => !picked(a.id).has(`update:${acc.id}`))
+                      .map((acc) => (
+                        <option key={acc.id} value={`update:${acc.id}`}>
+                          {t("import.actual.update").replace("{name}", acc.name)}
+                        </option>
+                      ))}
                   </NativeSelect>
                 ),
               },
@@ -281,15 +316,17 @@ export function ImportBudgetSection({ household }: { household: Household }) {
                   onChange={() => setMode(m)}
                   className="size-5 accent-ink-navy dark:accent-paper"
                 />
-                {t(`import.actual.mode.${m}`)}
+                {m === "total"
+                  ? t("import.actual.mode.total", { amount: formatCents(total) })
+                  : t("import.actual.mode.groups")}
               </label>
             ))}
             <ul className="space-y-1 text-sm">
-              {spending.map((g) => (
-                <li key={g.group ?? ""} className="flex justify-between gap-4">
-                  <span>{g.group ?? t("import.actual.uncategorized")}</span>
+              {groups.map((g) => (
+                <li key={g.label} className="flex justify-between gap-4">
+                  <span>{g.label}</span>
                   <span className="tabular-nums">
-                    {formatMoney(g.monthly_average)} {t("import.actual.perMonth")}
+                    {formatCents(g.cents)} {t("import.actual.perMonth")}
                   </span>
                 </li>
               ))}
@@ -302,9 +339,9 @@ export function ImportBudgetSection({ household }: { household: Household }) {
               formatMoney(data.uncategorized_inflow_monthly_average),
             )}
           </p>
-          {apply.isError && (
-            <p role="alert" className="text-sm text-brick">
-              {apiErrorText(apply.error)}
+          {expenses > 0 && groups.length > 0 && (
+            <p className="max-w-prose text-sm text-ink-navy/70 dark:text-paper/70">
+              {t("import.actual.existingFlows", { count: expenses })}
             </p>
           )}
           <Button
