@@ -16,7 +16,8 @@ from sqlalchemy.orm import sessionmaker
 from vuurtoren.api import app
 from vuurtoren.api.deps import get_session
 from vuurtoren.db import create_all, make_engine
-from vuurtoren.demo import DEMO_YEAR, demo_document
+from vuurtoren.demo import AOW_FLOWS, DEMO_YEAR, demo_document
+from vuurtoren.tax.nl.aow import aow_date
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -51,7 +52,21 @@ def test_the_fixture_today_is_in_the_demo_year() -> None:
     assert TODAY.year == DEMO_YEAR
 
 
-@pytest.mark.parametrize("years", [0, 1, 3, 6, 10])
+def test_aow_and_pension_start_on_the_aow_date_in_any_year() -> None:
+    """The AOW age grows with the year it is reached, so a whole-year shift alone drifts."""
+    for years in range(41):
+        doc = demo_document(TODAY.replace(year=TODAY.year + years))
+        born = {p["id"]: date.fromisoformat(p["birth_date"]) for p in doc["people"]}
+        starts = {f["id"]: f["start_date"] for f in doc["cash_flows"]}
+        for flow_id, person_id in AOW_FLOWS.items():
+            assert starts[flow_id] == aow_date(born[person_id]).isoformat(), (years, flow_id)
+
+
+# The shift the e2e suite runs at today is in the list, so it is pinned natively too.
+@pytest.mark.parametrize(
+    "years",
+    sorted({0, 1, 3, 6, 10, date.today().year - DEMO_YEAR}),  # noqa: DTZ011
+)
 def test_the_demo_retires_and_draws_down_in_any_year(client: TestClient, years: int) -> None:
     """Shifted and projected `years` later, the demo tells the same story a year on."""
     today = TODAY.replace(year=TODAY.year + years)

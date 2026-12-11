@@ -14,6 +14,8 @@ test("the demo household retires, draws down and shows the natively pinned FI mo
   test.setTimeout(240_000);
   // The worker shifts the demo by the real year, and Playwright's clock does not reach
   // workers, so pin only the page (the projection start) to the fixture's day, this year.
+  // NOTE: the page clock is pinned and the worker reads real time, so a run that straddles
+  // New Year shifts the two by different years and can fail.
   const fixture = new Date(`${expected.today}T12:00:00`);
   const year = new Date().getFullYear();
   await page.clock.setFixedTime(new Date(year, fixture.getMonth(), fixture.getDate(), 12));

@@ -60,10 +60,11 @@ shared links are a privacy concern, not a growth feature.
   built for more countries. A US citizenship overlay adds US tax for a US person on top.
 - Locales `nl` and `en`. The chrome is translated. Dutch tax terms stay Dutch in both,
   because they are names: "Box 3", "hypotheekrenteaftrek", "lijfrente", "tegenbewijs".
-- Runs offline: fonts are self-hosted, with no CDN. The only third-party calls are the
-  ones a user asks for: Refresh prices (Yahoo Finance, ECB) and the FBAR exchange rates
-  (US Treasury). The browser build also fetches Python's compiled packages from
-  cdn.jsdelivr.net.
+- Runs offline: fonts are self-hosted, with no CDN. The self-hosted app calls a third
+  party only when a user asks: Refresh prices fetches quotes from Yahoo Finance and rates
+  from the ECB, and the FBAR worksheet fetches exchange rates from the US Treasury. The
+  browser build cannot make these calls (Python has no sockets in wasm), but its boot
+  fetches Python's compiled packages from cdn.jsdelivr.net without asking.
 - Charts must stay readable at 320px. Wide content scrolls in its own container, and the
   page body never scrolls horizontally.
 - Some modelling simplifications are deliberate and documented. The product's rule is to
