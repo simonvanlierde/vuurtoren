@@ -168,6 +168,13 @@ function plainDecimal(value: string): string {
   return `${sign}${whole}${rest ? `.${rest}` : ""}`;
 }
 
+/** A Decimal string with its point moved `places` to the right (left when negative),
+ * digit for digit: `shiftDecimal("0.0144", 2)` is "1.44". No float, so a ratio and its
+ * percentage convert without rounding (invariant #4). */
+export function shiftDecimal(value: string, places: number): string {
+  return plainDecimal(`${plainDecimal(value)}e${places}`);
+}
+
 /** An API Decimal string ("140000.00") as an editor draft: Dutch decimal comma, no
  * grouping, so a user who deletes the cents is left with "140000", not "140.000". */
 export function amountInputText(value: string): string {

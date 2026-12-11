@@ -4,13 +4,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useTaxConfig } from "../../lib/api";
 import { type MsgKey, useLocale, useT } from "../../lib/i18n";
-import { amountInputText } from "../../lib/money";
 import {
   formatTaxValue,
   groupTaxFields,
   readTaxInput,
   type TaxFieldRow,
   type TaxStatus,
+  taxInputText,
 } from "../../lib/taxFields";
 import { BELOW_SM, useMediaQuery } from "../../lib/useMediaQuery";
 import { DataTable } from "../ui/DataTable";
@@ -79,7 +79,7 @@ function ValueCell({
   // What is typed, which is not what is committed: an override only reaches the request
   // once it passes the field's range, so a half-typed "0." or an out-of-range rate shows
   // its error here instead of coming back as a failed projection with no field named.
-  const [typed, setTyped] = useState(amountInputText(override ?? row.field.value));
+  const [typed, setTyped] = useState(taxInputText(override ?? row.field.value, row.field.unit));
   const open = editing || override !== undefined;
   const errorKey = open ? readTaxInput(typed, row.field.unit, locale).error : null;
 
@@ -123,7 +123,7 @@ function ValueCell({
           type="button"
           onClick={() => {
             onReset();
-            setTyped(amountInputText(row.field.value));
+            setTyped(taxInputText(row.field.value, row.field.unit));
             setEditing(false);
           }}
           aria-label={t("plan.tax.resetAria").replace("{field}", row.label)}

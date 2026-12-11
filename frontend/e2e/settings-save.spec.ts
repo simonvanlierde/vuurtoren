@@ -91,12 +91,12 @@ test("tax editor explains the selected year and keeps edits in that year", async
   await page.getByLabel("Year", { exact: true }).fill("2030");
   await expect(page.getByText("Edits apply only to 2030.", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "Override Rate,", exact: false }).first().click();
-  await page.getByRole("textbox", { name: "Rate", exact: true }).fill("0.40");
+  await page.getByRole("textbox", { name: "Rate", exact: true }).fill("40");
   await page.getByLabel("Year", { exact: true }).fill("2031");
   await expect(page.getByText("Edits apply only to 2031.", { exact: false })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Rate", exact: true })).not.toBeVisible();
   await page.getByLabel("Year", { exact: true }).fill("2030");
-  await expect(page.getByRole("textbox", { name: "Rate", exact: true })).toHaveValue("0,40");
+  await expect(page.getByRole("textbox", { name: "Rate", exact: true })).toHaveValue("40");
   const editedRate = page.getByRole("row").filter({
     has: page.getByRole("textbox", { name: "Rate", exact: true }),
   });
@@ -144,9 +144,9 @@ test("Dutch tax overrides accept a decimal comma without rounding", async ({
       .first()
       .click();
     const input = box3.getByRole("textbox").first();
-    await input.fill("0,410123");
+    await input.fill("41,0123");
     await expect(input).toHaveAttribute("aria-invalid", "false", { timeout: 2_000 });
-    await expect(input).toHaveValue("0,410123");
+    await expect(input).toHaveValue("41,0123");
 
     const projection = page.waitForRequest((req) => {
       const years = req.url().endsWith("/api/project") && req.postDataJSON()?.overrides?.tax?.NL;
@@ -157,7 +157,7 @@ test("Dutch tax overrides accept a decimal comma without rounding", async ({
         )
       );
     });
-    await input.fill("0,420123");
+    await input.fill("42,0123");
     await projection;
   } finally {
     await page.close();

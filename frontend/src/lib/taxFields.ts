@@ -7,7 +7,7 @@
 
 import type { TaxField } from "./api";
 import { type Locale, translators } from "./i18n";
-import { parseAmountInput } from "./money";
+import { amountInputText, parseAmountInput, shiftDecimal } from "./money";
 
 export type { TaxField };
 
@@ -45,27 +45,40 @@ export function formatTaxValue(value: string, unit: TaxUnit, currency: string): 
   return value;
 }
 
+/** What an override box shows for a stored figure: a rate in percentage points, as
+ * the cell beside it reads ("36", "1,44"), and every figure with the decimal comma. */
+export function taxInputText(value: string, unit: TaxUnit): string {
+  return amountInputText(unit === "/1" ? shiftDecimal(value, 2) : value);
+}
+
 /** What an override box sends, from what was typed: `value` is the Decimal string
  * `parseAmountInput` reads (null when it reads none), `error` the message key to show
- * (null when `value` may be sent). A rate is typed as the ratio the engine holds ("0,36"),
- * so every unit reads the same Dutch-first way the editor drawers do. */
+ * (null when `value` may be sent). A rate is typed in percentage points ("36" or "36%")
+ * and sent as the ratio the engine holds ("0.36"). */
 export function readTaxInput(
   typed: string,
   unit: TaxUnit,
   locale: Locale,
 ): { value: string | null; error: string | null } {
   if (typed.trim() === "") return { value: null, error: "plan.tax.error.empty" };
-  const value = parseAmountInput(typed, locale);
-  if (value !== null) return { value, error: taxValueError(value, unit) };
+  const text = unit === "/1" ? typed.replace(/%\s*$/, "") : typed;
+  const read = parseAmountInput(text, locale);
+  if (read !== null) {
+    const value = unit === "/1" ? shiftDecimal(read, -2) : read;
+    return { value, error: taxValueError(value, unit) };
+  }
   // Text the Dutch reading accepts was refused only because it reads two ways.
-  const ambiguous = parseAmountInput(typed, "nl") !== null;
-  return { value, error: ambiguous ? "editor.amountAmbiguous" : "plan.tax.error.notANumber" };
+  const ambiguous = parseAmountInput(text, "nl") !== null;
+  return {
+    value: null,
+    error: ambiguous ? "editor.amountAmbiguous" : "plan.tax.error.notANumber",
+  };
 }
 
 /** The server's own bounds (`TaxConfigBase._check_ranges`), applied at entry instead of
  * at projection time. Returns a message key, or null when the value is acceptable.
  *
- * NOTE: no range on `year`. That annotation covers calendar years *and* ages —
+ * NOTE: no upper bound on `year`. That annotation covers calendar years *and* ages —
  * `starter_exemption_max_age` is 35 — and the server range-checks neither, only the
  * config's own `year`. A [1900, 2200] check here would reject a valid age.
  */
@@ -76,7 +89,7 @@ export function taxValueError(value: string, unit: TaxUnit): string | null {
   if (!Number.isFinite(n)) return "plan.tax.error.notANumber";
   if (unit === "/1") return n < 0 || n > 1 ? "plan.tax.error.rateRange" : null;
   if (unit === "currency") return n < 0 ? "plan.tax.error.negativeMoney" : null;
-  if (unit === "year" && !Number.isInteger(n)) return "plan.tax.error.wholeYear";
+  if (unit === "year" && (n < 0 || !Number.isInteger(n))) return "plan.tax.error.wholeYear";
   return null;
 }
 
