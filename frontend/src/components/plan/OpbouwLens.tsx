@@ -330,6 +330,7 @@ export function OpbouwLens({
   // and the p10–p90 cone by the same inflation factor, so no series on the beam is
   // nominal while another is real. Nominal is each series untouched.
   const real = plan.realTerms;
+  const basis = real ? "real" : "nominal";
   const factor = projection.data.inflation_factor;
   const netWorth = real
     ? toReal(projection.data.net_worth[0], factor)
@@ -362,9 +363,9 @@ export function OpbouwLens({
 
   const csvColumns = [
     { header: "month", values: months },
-    { header: "net_worth_eur", values: netWorth.map((v) => Math.round(v)) },
+    { header: `net_worth_eur_${basis}`, values: netWorth.map((v) => Math.round(v)) },
     ...Object.entries(components).map(([k, v]) => ({
-      header: `${k}_eur`,
+      header: `${k}_eur_${basis}`,
       values: v.map((n) => Math.round(n)),
     })),
   ];
@@ -385,7 +386,7 @@ export function OpbouwLens({
           {t("plan.opbouw.bandsError")} {apiErrorText(bands.error)}
         </p>
       )}
-      <ChartBasis basis={real ? "real" : "nominal"} />
+      <ChartBasis basis={basis} />
       <TimelineChart
         months={months}
         netWorth={netWorth}

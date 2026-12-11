@@ -31,7 +31,7 @@ import {
   standardTaxScenarios,
 } from "../../lib/scenarioCompare";
 import type { usePlanState } from "../../lib/usePlanState";
-import { ChartFigure } from "../ChartFigure";
+import { ChartBasis, ChartFigure } from "../ChartFigure";
 import { ChartLegend } from "../ChartLegend";
 import { DataTable } from "../ui/DataTable";
 import { EditedBadge } from "../ui/EditedBadge";
@@ -342,6 +342,7 @@ export function ScenariosLens({
                       : t("plan.scenarios.computeSuccess")}
                   </Button>
                 </div>
+                <ChartBasis basis={plan.realTerms ? "real" : "nominal"} />
                 <DataTable
                   className="mt-2"
                   caption={t("plan.scenarios.table.scenario")}

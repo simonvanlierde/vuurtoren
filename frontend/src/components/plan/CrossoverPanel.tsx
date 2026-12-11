@@ -27,6 +27,7 @@ export function CrossoverPanel({ data, real }: { data: ProjectionResponse; real:
   const t = useT();
   const [locale] = useLocale();
   const rows = crossoverRows(data, real);
+  const basis = real ? "real" : "nominal";
   // The month comes from the nominal rows the headline reads, so rounding can't split them.
   const crossover = crossoverMonth(real ? crossoverRows(data) : rows);
   const sentence =
@@ -47,14 +48,14 @@ export function CrossoverPanel({ data, real }: { data: ProjectionResponse; real:
           filename="kruispunt.csv"
           columns={[
             { header: "month", values: rows.map((r) => r.month) },
-            { header: "passive_income_eur", values: rows.map((r) => r.passive) },
-            { header: "expenses_eur", values: rows.map((r) => r.expense) },
+            { header: `passive_income_eur_${basis}`, values: rows.map((r) => r.passive) },
+            { header: `expenses_eur_${basis}`, values: rows.map((r) => r.expense) },
           ]}
         />
       </div>
       <ChartFigure
         label={t("plan.crossover.heading")}
-        basis={real ? "real" : "nominal"}
+        basis={basis}
         summary={[
           `${t("plan.crossover.passive")}: ${t("chart.start")} ${formatEuros(rows[0]?.passive ?? 0)}, ${t("chart.end")} ${formatEuros(rows.at(-1)?.passive ?? 0)}`,
           `${t("plan.crossover.expenses")}: ${t("chart.start")} ${formatEuros(rows[0]?.expense ?? 0)}, ${t("chart.end")} ${formatEuros(rows.at(-1)?.expense ?? 0)}`,

@@ -287,10 +287,10 @@ msgid "plan.headline.coast.def"
 msgstr "The first month what you already have would grow to the FIRE number by the time the youngest person in the household turns 67, even if you stopped saving."
 
 msgid "plan.crossover.def"
-msgstr "The first month the expected returns on your investments cover your monthly expenses. It comes before the FI date because it counts the full expected return, not the safer '{'swr'}'."
+msgstr "The first month the expected returns on your investments, before tax, cover your monthly expenses. It usually comes before the FI date because it counts the full expected return, not the safer '{'swr'}'."
 
 msgid "plan.headline.fire.def"
-msgstr "A year of your current expenses divided by your safe withdrawal rate ('{'swr'}')."
+msgstr "A year of your current expenses divided by your safe withdrawal rate ('{'swr'}'), in today''s euros."
 
 msgid "plan.headline.savings.def"
 msgstr "The share of your current income you don''t spend."
@@ -386,7 +386,7 @@ msgid "plan.assumptions.realTerms"
 msgstr "Show in today''s euros"
 
 msgid "plan.assumptions.realTermsHint"
-msgstr "Deflate every chart by inflation, so amounts read in start-date purchasing power."
+msgstr "Deflate the Plan charts by inflation, so amounts read in start-date purchasing power."
 
 msgid "plan.assumptions.guardrail"
 msgstr "Spending guardrail"
@@ -485,7 +485,7 @@ msgid "chart.basis.real"
 msgstr "In today''s euros"
 
 msgid "chart.basis.nominal"
-msgstr "In euros of each year"
+msgstr "In euros of the year shown"
 
 msgid "chart.low"
 msgstr "lowest"

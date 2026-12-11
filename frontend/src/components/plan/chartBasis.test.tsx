@@ -1,12 +1,14 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import type { ProjectionResponse } from "../../lib/api";
+import type { ProjectionResponse, SensitivityResult } from "../../lib/api";
 import { I18nProvider } from "../../lib/i18n";
 import { formatEuros } from "../../lib/money";
 import { CrossoverPanel } from "./CrossoverPanel";
 import { CumulativeTaxPanel } from "./CumulativeTaxPanel";
+import { SensitivityPanel } from "./SensitivityPanel";
 
 beforeAll(() => {
+  vi.stubGlobal("window", { matchMedia: () => ({ matches: false }) });
   vi.stubGlobal("localStorage", { getItem: () => "en", setItem: () => {} });
   vi.stubGlobal("navigator", { language: "en" });
 });
@@ -26,13 +28,15 @@ describe("the crossover chart", () => {
     const html = en(<CrossoverPanel data={crossover} real />);
     expect(html).toContain("Passive income vs expenses, per month");
     expect(html).toMatch(/In today(&#x27;|')s euros/);
-    expect(html).toContain(`end ${formatEuros(2000)}`);
+    // Passive income ends at 4000 nominal, expenses at 1000 once deflated.
+    expect(html).toContain(`end ${formatEuros(1000)}`);
+    expect(html).not.toContain(formatEuros(4000));
     expect(html).toContain("Crossover: February 2040");
   });
 
   it("says when it draws euros of each year", () => {
     const html = en(<CrossoverPanel data={crossover} real={false} />);
-    expect(html).toContain("In euros of each year");
+    expect(html).toContain("In euros of the year shown");
     expect(html).toContain(`end ${formatEuros(4000)}`);
   });
 });
@@ -65,7 +69,27 @@ describe("the cumulative tax chart", () => {
 
   it("adds the euros of each year when asked", () => {
     const html = render(false);
-    expect(html).toContain("In euros of each year");
+    expect(html).toContain("In euros of the year shown");
     expect(html).toContain(`costs you ${formatEuros(500)}`);
+  });
+});
+
+describe("the sensitivity tornado", () => {
+  const result = (metric: "fi_year" | "end_net_worth") =>
+    ({
+      metric,
+      baseline: 100,
+      rows: [{ knob: "inflation", low: 90, high: 110 }],
+    }) as unknown as SensitivityResult;
+
+  // The server deflates end net worth whatever the display toggle says.
+  it("says end net worth is in today's euros", () => {
+    expect(en(<SensitivityPanel data={result("end_net_worth")} />)).toMatch(
+      /In today(&#x27;|')s euros/,
+    );
+  });
+
+  it("names no euro basis for a ranking in years", () => {
+    expect(en(<SensitivityPanel data={result("fi_year")} />)).not.toContain("euros");
   });
 });

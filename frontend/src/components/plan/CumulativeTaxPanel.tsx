@@ -102,7 +102,10 @@ export function CumulativeTaxPanel({
           filename="belasting-cumulatief.csv"
           columns={[
             { header: "year", values: rows.map((r) => r.year) },
-            { header: "cumulative_tax_eur", values: rows.map((r) => Math.round(r.cumulative)) },
+            {
+              header: `cumulative_tax_eur_${real ? "real" : "nominal"}`,
+              values: rows.map((r) => Math.round(r.cumulative)),
+            },
           ]}
         />
       </div>

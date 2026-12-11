@@ -18,7 +18,7 @@ test("a link that says real=0 opens in euros of each year, and shares it on", as
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/#real=0");
   await expect(page.getByRole("checkbox", { name: realTerms })).not.toBeChecked();
-  await expect(page.getByText("In euros of each year", { exact: true }).first()).toBeVisible({
+  await expect(page.getByText("In euros of the year shown", { exact: true }).first()).toBeVisible({
     timeout: 30_000,
   });
   await page.getByRole("button", { name: "Share this view" }).click();
@@ -29,6 +29,10 @@ test("a link that says real=0 opens in euros of each year, and shares it on", as
 test("a copied Plan link restores the spending guardrail", async ({ context, page }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/#real=1");
+  // Wait for the plan: the rail re-renders while it loads and detached the summary once.
+  await expect(page.getByText("In today's euros", { exact: true }).first()).toBeVisible({
+    timeout: 30_000,
+  });
   // Today's euros is the default, so the display-and-sharing fold starts closed.
   await page.getByText("Display and sharing").click();
   await page.getByRole("checkbox", { name: "Spending guardrail" }).check();

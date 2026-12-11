@@ -284,13 +284,13 @@ msgid "plan.headline.fi.def"
 msgstr "De eerste maand waarin je beleggingen, spaargeld en het pensioen dat je al kunt opnemen samen het FIRE-getal halen, in euro''s van nu."
 
 msgid "plan.headline.coast.def"
-msgstr "De eerste maand waarin wat je al hebt tot het FIRE-getal kan groeien voordat de jongste in het huishouden 67 wordt, ook als je stopt met sparen."
+msgstr "De eerste maand waarin wat je al hebt tot het FIRE-getal kan groeien tegen de tijd dat de jongste in het huishouden 67 wordt, ook als je stopt met sparen."
 
 msgid "plan.crossover.def"
-msgstr "De eerste maand waarin het verwachte rendement op je beleggingen je maandelijkse uitgaven dekt. Dat valt vóór de FI-datum, omdat het met het volle verwachte rendement rekent en niet met de voorzichtigere '{'swr'}'."
+msgstr "De eerste maand waarin het verwachte rendement op je beleggingen, vóór belasting, je maandelijkse uitgaven dekt. Dat valt meestal vóór de FI-datum, omdat het met het volle verwachte rendement rekent en niet met de voorzichtigere '{'swr'}'."
 
 msgid "plan.headline.fire.def"
-msgstr "Een jaar aan huidige uitgaven gedeeld door je veilige opnamepercentage ('{'swr'}')."
+msgstr "Een jaar aan huidige uitgaven gedeeld door je veilige opnamepercentage ('{'swr'}'), in euro''s van nu."
 
 msgid "plan.headline.savings.def"
 msgstr "Het deel van je huidige inkomen dat je niet uitgeeft."
@@ -386,7 +386,7 @@ msgid "plan.assumptions.realTerms"
 msgstr "In euro''s van nu"
 
 msgid "plan.assumptions.realTermsHint"
-msgstr "Corrigeer elke grafiek voor inflatie, zodat bedragen in koopkracht van de startdatum staan."
+msgstr "Corrigeer de grafieken in Plan voor inflatie, zodat bedragen in koopkracht van de startdatum staan."
 
 msgid "plan.assumptions.guardrail"
 msgstr "Uitgavenvangrail"

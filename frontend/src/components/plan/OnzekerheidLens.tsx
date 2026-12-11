@@ -163,9 +163,9 @@ export function OnzekerheidLens({
               filename="onzekerheid-banden.csv"
               columns={[
                 { header: "month", values: result.months },
-                { header: "p10_eur", values: result.bands.p10.map((v) => Math.round(v)) },
-                { header: "p50_eur", values: result.bands.p50.map((v) => Math.round(v)) },
-                { header: "p90_eur", values: result.bands.p90.map((v) => Math.round(v)) },
+                { header: "p10_eur_nominal", values: result.bands.p10.map((v) => Math.round(v)) },
+                { header: "p50_eur_nominal", values: result.bands.p50.map((v) => Math.round(v)) },
+                { header: "p90_eur_nominal", values: result.bands.p90.map((v) => Math.round(v)) },
               ]}
             />
           </div>

@@ -119,7 +119,8 @@ export function SensitivityPanel({ data }: { data: SensitivityResult | undefined
               .replace("{weak}", weakest.map(label).join(" and "))}
       </p>
 
-      {!isYears && <ChartBasis basis="nominal" />}
+      {/* `solve.tornado_metric` always deflates end net worth, whatever the toggle says. */}
+      {!isYears && <ChartBasis basis="real" />}
       <svg
         viewBox={`0 0 ${W} ${H}`}
         className="w-full"

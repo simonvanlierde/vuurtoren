@@ -21,7 +21,7 @@ import { useT } from "../../lib/i18n";
 import { formatEuros, formatEuroTick, formatPercent } from "../../lib/money";
 import type { usePlanState } from "../../lib/usePlanState";
 import { PYODIDE } from "../../pyodide/flag";
-import { ChartFigure } from "../ChartFigure";
+import { ChartBasis, ChartFigure } from "../ChartFigure";
 
 type GoalKind = "fire_by" | "die_with_zero" | "success";
 
@@ -181,6 +181,8 @@ export function SolvePanel({ plan }: { plan: ReturnType<typeof usePlanState> }) 
             {t("plan.solve.result.none")}
           </p>
         ))}
+      {/* A cash-flow amount, as entered: start-date euros. */}
+      {result?.converged && result.solved_monthly != null && <ChartBasis basis="real" />}
 
       <div className="border-t border-ink-navy/10 pt-4 dark:border-paper/10">
         <div className="flex flex-wrap items-center gap-3">

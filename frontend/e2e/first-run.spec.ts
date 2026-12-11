@@ -74,6 +74,7 @@ test("first run: create household, person, account and flow through the UI", asy
   );
   await page.keyboard.press("Escape");
   await expect(milestoneDrawer).not.toBeVisible();
+  expect(new URL(page.url()).hash).toBe("#plan");
 
   // the plan canvas now has a non-zero FIRE number headline
   await expect(page.locator("dd.text-2xl").first()).toHaveText(/[1-9]/, { timeout: 20_000 });
