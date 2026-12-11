@@ -44,6 +44,8 @@ jobs:
           working-directory: frontend
           runtime: node@26
           install: false
+      - name: Install just
+        run: apt-get update && apt-get install -y --no-install-recommends just
 
       - name: Run the README's Quick start commands
         shell: bash

@@ -43,15 +43,16 @@ Requires [uv](https://docs.astral.sh/uv/), Python 3.14, Node 26 or newer, [pnpm]
 and [just](https://just.systems/).
 
 ```bash
-just install   # Python and frontend dependencies
-just dev       # the API plus a live-reloading UI at http://localhost:5173
+just install       # Python and frontend dependencies
+just build         # build the UI into the app's static mount
+uv run vuurtoren   # serves the app at http://127.0.0.1:8000
 ```
 
-Without just, run `uv sync --extra mcp` and `pnpm -C frontend install`, then
-`uv run vuurtoren` and `pnpm -C frontend dev` side by side. To serve the built UI from the
-API alone, run `just build` and then `just api` (http://127.0.0.1:8000). The browser build is
-`just build-browser`, with static output in `src/vuurtoren/static`. `just --list` shows the
-other commands.
+For a live-reloading UI, `just dev` runs the API and the Vite dev server together at
+http://localhost:5173. Without just, `just install` is `uv sync --extra mcp` and
+`pnpm -C frontend install`, and `just build` is `pnpm -C frontend build`. The browser build
+is `just build-browser`, with static output in `src/vuurtoren/static`. `just --list` shows
+the other commands.
 
 Start empty and create your household in the UI, or seed it from a TOML file:
 
