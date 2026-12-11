@@ -78,6 +78,7 @@ const PARAM_LABEL: Record<ParamKey, MsgKey> = {
   new_amount_monthly: "editor.milestone.newAmount",
   country: "editor.milestone.country",
   retag: "editor.milestone.retag",
+  equity_share: "editor.milestone.equityShare",
 };
 
 const ID_KEYS = {

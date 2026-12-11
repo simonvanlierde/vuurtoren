@@ -179,6 +179,7 @@ describe("milestone draft", () => {
       expense_change: ["cash_flow_id", "new_amount_monthly"],
       contribution_change: ["cash_flow_id", "new_amount_monthly"],
       change_tax_residence: ["country"],
+      rebalance: ["equity_share"],
     };
     for (const type of MILESTONE_TYPES) {
       expect(Object.keys(defaultParams(type))).toEqual(expectedKeys[type]);

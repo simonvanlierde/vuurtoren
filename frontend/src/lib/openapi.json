@@ -3574,6 +3574,9 @@
               },
               {
                 "$ref": "#/components/schemas/ChangeTaxResidence-Input"
+              },
+              {
+                "$ref": "#/components/schemas/Rebalance-Input"
               }
             ],
             "title": "Params",
@@ -3588,6 +3591,7 @@
                 "income_change": "#/components/schemas/IncomeChange-Input",
                 "lump_sum_in": "#/components/schemas/LumpSumIn-Input",
                 "lump_sum_out": "#/components/schemas/LumpSumOut-Input",
+                "rebalance": "#/components/schemas/Rebalance-Input",
                 "retire": "#/components/schemas/Retire-Input",
                 "sell_property": "#/components/schemas/SellProperty-Input"
               }
@@ -3683,6 +3687,9 @@
               },
               {
                 "$ref": "#/components/schemas/ChangeTaxResidence-Output"
+              },
+              {
+                "$ref": "#/components/schemas/Rebalance-Output"
               }
             ],
             "title": "Params",
@@ -3697,6 +3704,7 @@
                 "income_change": "#/components/schemas/IncomeChange-Output",
                 "lump_sum_in": "#/components/schemas/LumpSumIn-Output",
                 "lump_sum_out": "#/components/schemas/LumpSumOut-Output",
+                "rebalance": "#/components/schemas/Rebalance-Output",
                 "retire": "#/components/schemas/Retire-Output",
                 "sell_property": "#/components/schemas/SellProperty-Output"
               }
@@ -3826,6 +3834,9 @@
               },
               {
                 "$ref": "#/components/schemas/ChangeTaxResidence-Input"
+              },
+              {
+                "$ref": "#/components/schemas/Rebalance-Input"
               }
             ],
             "title": "Params",
@@ -3840,6 +3851,7 @@
                 "income_change": "#/components/schemas/IncomeChange-Input",
                 "lump_sum_in": "#/components/schemas/LumpSumIn-Input",
                 "lump_sum_out": "#/components/schemas/LumpSumOut-Input",
+                "rebalance": "#/components/schemas/Rebalance-Input",
                 "retire": "#/components/schemas/Retire-Input",
                 "sell_property": "#/components/schemas/SellProperty-Input"
               }
@@ -4684,6 +4696,56 @@
         ],
         "title": "ProjectionOut",
         "description": "/api/project at n_runs=1.\n\n`net_worth`, `components` and `investment_income` are (n_runs, n_months) matrices even\nat n_runs=1, so every reader slices run 0 itself."
+      },
+      "Rebalance-Input": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "rebalance",
+            "title": "Type",
+            "default": "rebalance"
+          },
+          "equity_share": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Equity Share"
+          }
+        },
+        "type": "object",
+        "required": [
+          "equity_share"
+        ],
+        "title": "Rebalance",
+        "description": "Milestone params: move money so equity is `equity_share` of the liquid investments.\n\nOver the liquid EQUITY and BOND accounts only: a pension, a locked account and a\nwrapper the regime keeps surplus cash out of stay as they are. Within each kind the\naccounts keep their relative weights. A sale is taxed as any other sale, so under a\nrealization tax it costs the tax on the gain. A glidepath is several of these."
+      },
+      "Rebalance-Output": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "rebalance",
+            "title": "Type",
+            "default": "rebalance"
+          },
+          "equity_share": {
+            "type": "string",
+            "title": "Equity Share"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "equity_share"
+        ],
+        "title": "Rebalance",
+        "description": "Milestone params: move money so equity is `equity_share` of the liquid investments.\n\nOver the liquid EQUITY and BOND accounts only: a pension, a locked account and a\nwrapper the regime keeps surplus cash out of stay as they are. Within each kind the\naccounts keep their relative weights. A sale is taxed as any other sale, so under a\nrealization tax it costs the tax on the gain. A glidepath is several of these."
       },
       "Retire-Input": {
         "properties": {

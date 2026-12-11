@@ -2771,6 +2771,36 @@ def test_milestone_with_an_unknown_person_is_422(client: TestClient) -> None:
     assert client.post("/api/milestones", json=aged).status_code == 422
 
 
+def test_the_api_refuses_a_rebalance_without_a_bond_account(client: TestClient) -> None:
+    """Refused on save (422) and, for a scenario's added milestone, on projection (400)."""
+    hh_id = client.post("/api/households", json={"name": "T"}).json()["id"]
+    client.post(
+        "/api/people", json={"household_id": hh_id, "name": "A", "birth_date": "1990-01-01"}
+    )
+    for kind, treatment in (("cash", "nl.box3_bank"), ("equity", "nl.box3_investment")):
+        account = {
+            "household_id": hh_id,
+            "name": kind,
+            "kind": kind,
+            "tax_treatment": treatment,
+            "manual_value": "10000",
+        }
+        assert client.post("/api/accounts", json=account).status_code == 201
+    milestone = {
+        "household_id": hh_id,
+        "on_date": "2030-01-01",
+        "params": {"type": "rebalance", "equity_share": "0.6"},
+    }
+    saved = client.post("/api/milestones", json=milestone)
+    assert saved.status_code == 422
+    assert "bond" in saved.json()["detail"]
+
+    added = {"added_milestones": [{"id": 0, "label": "glide", **milestone}]}
+    resp = client.post("/api/project", json={"start": "2026-01-01", "overrides": added})
+    assert resp.status_code == 400
+    assert "bond" in resp.json()["detail"]
+
+
 def test_retirement_refuses_unknown_people_and_bad_probability(client: TestClient) -> None:
     """Nonsense input is a 422, not a plausible answer."""
     _, person_id = _seed_retirable_household(client)

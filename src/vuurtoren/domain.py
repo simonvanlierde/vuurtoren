@@ -230,6 +230,19 @@ class ChangeTaxResidence(_Frozen):
     """
 
 
+class Rebalance(_Frozen):
+    """Milestone params: move money so equity is `equity_share` of the liquid investments.
+
+    Over the liquid EQUITY and BOND accounts only: a pension, a locked account and a
+    wrapper the regime keeps surplus cash out of stay as they are. Within each kind the
+    accounts keep their relative weights. A sale is taxed as any other sale, so under a
+    realization tax it costs the tax on the gain. A glidepath is several of these.
+    """
+
+    type: Literal["rebalance"] = "rebalance"
+    equity_share: Annotated[Decimal, Field(ge=0, le=1)]
+
+
 MilestoneParams = Annotated[
     BuyProperty
     | ExtraRepayment
@@ -240,7 +253,8 @@ MilestoneParams = Annotated[
     | LumpSumOut
     | Retire
     | ContributionChange
-    | ChangeTaxResidence,
+    | ChangeTaxResidence
+    | Rebalance,
     Field(discriminator="type"),
 ]
 

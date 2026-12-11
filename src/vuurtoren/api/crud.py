@@ -143,6 +143,34 @@ def _validate_milestone(body: MilestoneIn, session: Session) -> None:
     unknown = sorted({i for i in named if i is not None and i not in ids})
     if unknown:
         raise HTTPException(status_code=422, detail=f"unknown person id(s) {unknown}")
+    if isinstance(body.params, domain.Rebalance):
+        _check_rebalance_accounts(session, body.household_id)
+
+
+def _check_rebalance_accounts(session: Session, household_id: int) -> None:
+    """Refuse a rebalance in a household with no equity or no bond account to move into.
+
+    Only the kinds and treatments are known here; whether an account is liquid yet
+    depends on the month it fires, which the projection checks.
+    """
+    country = household_or_404(session, household_id).tax_country
+    try:
+        excluded = regime_for(country).sweep_excluded_treatments()
+    except KeyError:
+        excluded = frozenset()
+    kinds = {
+        row.kind
+        for row in session.query(AccountRow).filter(AccountRow.household_id == household_id)
+        if row.tax_treatment not in excluded
+    }
+    missing = [
+        k.value for k in (domain.AccountKind.EQUITY, domain.AccountKind.BOND) if k not in kinds
+    ]
+    if missing:
+        raise HTTPException(
+            status_code=422,
+            detail=f"a rebalance needs a {' and a '.join(missing)} account outside a pension",
+        )
 
 
 _register_crud(router, "households", "household", HouseholdRow, HouseholdIn, domain.Household)

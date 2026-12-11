@@ -880,6 +880,15 @@ msgstr "Extra per maand (€)"
 msgid "editor.milestone.extraRepaymentHint"
 msgstr "Rechtstreeks op de hoofdsom, elke maand tot de hypotheek weg is. De maandlast blijft gelijk, dus de looptijd wordt korter."
 
+msgid "plan.milestones.type.rebalance"
+msgstr "Herbalanceren"
+
+msgid "editor.milestone.equityShare"
+msgstr "Aandelendeel (fractie)"
+
+msgid "editor.milestone.equityShareHint"
+msgstr "0,6 = 60% aandelen, 40% obligaties. Verschuift geld tussen je vrij opneembare aandelen- en obligatierekeningen; een pensioen blijft zoals het is. Verkopen kan belasting op de winst kosten."
+
 msgid "plan.milestones.type.income_change"
 msgstr "Inkomen wijzigt"
 

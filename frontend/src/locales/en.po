@@ -880,6 +880,15 @@ msgstr "Extra per month (€)"
 msgid "editor.milestone.extraRepaymentHint"
 msgstr "Straight onto the principal, every month until the mortgage is gone. The monthly payment stays the same, so the term shortens."
 
+msgid "plan.milestones.type.rebalance"
+msgstr "Rebalance"
+
+msgid "editor.milestone.equityShare"
+msgstr "Equity share (fraction)"
+
+msgid "editor.milestone.equityShareHint"
+msgstr "0,6 = 60% equity, 40% bonds. Moves money between your liquid equity and bond accounts; a pension stays as it is. Selling can cost tax on the gain."
+
 msgid "plan.milestones.type.income_change"
 msgstr "Income change"
 

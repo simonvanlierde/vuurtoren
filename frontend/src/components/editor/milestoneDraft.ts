@@ -18,6 +18,7 @@ export const MILESTONE_TYPES = [
   "expense_change",
   "contribution_change",
   "change_tax_residence",
+  "rebalance",
 ] as const;
 export type MilestoneType = (typeof MILESTONE_TYPES)[number];
 
@@ -76,6 +77,8 @@ const PARAM_FIELDS: Record<
     ["country", "text"],
     ["retag", "retag"],
   ],
+  // A fraction, like the mortgage rate: 0.6 puts 60% of the liquid investments in equity.
+  rebalance: [["equity_share", "decimal"]],
 };
 
 const RETAG_PREFIX = "retag.";

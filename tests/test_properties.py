@@ -7,7 +7,7 @@ the shipped set, over a five-year horizon so a hundred projections stay fast.
 from __future__ import annotations
 
 import pickle
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
 from typing import TYPE_CHECKING
@@ -32,6 +32,7 @@ from vuurtoren.domain import (
     LumpSumOut,
     Milestone,
     Person,
+    Rebalance,
     Retire,
     SellProperty,
 )
@@ -125,7 +126,7 @@ def plans(draw: st.DrawFn, *, zero_rates: bool = False) -> PlanInput:
         people=[Person(id=1, household_id=1, name="A", birth_date=BIRTH)],
         accounts=accounts,
         cash_flows=flows,
-        milestones=draw(_milestones(flows)),
+        milestones=draw(_milestones(flows, accounts)),
         start=START,
         assumptions=Assumptions(
             inflation=0.0 if zero_rates else draw(rate),
@@ -135,10 +136,11 @@ def plans(draw: st.DrawFn, *, zero_rates: bool = False) -> PlanInput:
 
 
 @st.composite
-def _milestones(draw: st.DrawFn, flows: list[CashFlow]) -> list[Milestone]:
+def _milestones(draw: st.DrawFn, flows: list[CashFlow], accounts: list[Account]) -> list[Milestone]:
     """0-3 milestones, in distinct months, that the engine accepts in the order they fire.
 
-    A property is bought at most once, and only an owned property is sold or repaid. Distinct
+    A property is bought at most once, and only an owned property is sold or repaid. A
+    rebalance needs an equity and a bond account to move between. Distinct
     months keep the engine's sale-first ordering within a month out of play: a sale drawn in
     its buy month would fire before the purchase and find nothing to sell.
     """
@@ -152,6 +154,8 @@ def _milestones(draw: st.DrawFn, flows: list[CashFlow]) -> list[Milestone]:
     for i in on:
         options = ["lump_sum_in", "lump_sum_out", "retire"]
         options += ["change"] if flows else []
+        kinds = {a.kind for a in accounts}
+        options += ["rebalance"] * 2 if {AccountKind.EQUITY, AccountKind.BOND} <= kinds else []
         # Doubled so the property paths, rare in a three-milestone plan, come up often.
         options += ["sell", "extra_repayment"] * 2 if owned else ([] if bought else ["buy"] * 2)
         pick = draw(st.sampled_from(options))
@@ -175,6 +179,8 @@ def _milestones(draw: st.DrawFn, flows: list[CashFlow]) -> list[Milestone]:
             params = LumpSumOut(amount=draw(euros))
         elif pick == "retire":
             params = Retire(person_id=1)
+        elif pick == "rebalance":
+            params = Rebalance(equity_share=Decimal(draw(st.integers(0, 100))) / 100)
         else:
             flow = draw(st.sampled_from(flows))
             params = changes[flow.kind](cash_flow_id=flow.id, new_amount_monthly=draw(monthly))
@@ -313,6 +319,29 @@ def _house_plan() -> PlanInput:
     )
 
 
+def _rebalance_plan() -> PlanInput:
+    """An all-equity portfolio taken to 60/40 and back to all equity, with a contribution.
+
+    Random draws hold both an equity and a bond account in only some plans, so this pins
+    the rebalance.
+    """
+    plan = _house_plan()
+    bond = plan.accounts[1].model_copy(
+        update={"id": 3, "name": "Bonds", "kind": AccountKind.BOND, "manual_value": Decimal(0)}
+    )
+    milestones = [
+        Milestone(
+            id=n + 1,
+            household_id=1,
+            label="rebalance",
+            params=Rebalance(equity_share=Decimal(share)),
+            on_date=_month(i),
+        )
+        for n, (i, share) in enumerate(((5, "0.6"), (30, "1")))
+    ]
+    return replace(plan, accounts=[*plan.accounts, bond], milestones=milestones)
+
+
 def _retire_plan(income_start: date, retire_on: date = START) -> PlanInput:
     """A Retire on `retire_on` and an owned income starting on `income_start`.
 
@@ -358,6 +387,7 @@ def _retire_plan(income_start: date, retire_on: date = START) -> PlanInput:
 @FAST
 @given(plan=plans())
 @example(plan=_house_plan())
+@example(plan=_rebalance_plan())
 def test_net_worth_is_the_accounts_plus_the_home_less_its_mortgage(plan: PlanInput) -> None:
     """Net worth equals the per-account balances plus a replayed home value less its mortgage.
 
@@ -383,6 +413,7 @@ def test_a_projection_is_bit_identical_when_repeated(plan: PlanInput) -> None:
 @FAST
 @given(plan=plans(zero_rates=True))
 @example(plan=_house_plan())
+@example(plan=_rebalance_plan())
 @example(plan=_retire_plan(_month(0)))
 @example(plan=_retire_plan(_month(1)))
 @example(plan=_retire_plan(_month(0).replace(day=15), retire_on=_month(1)))
