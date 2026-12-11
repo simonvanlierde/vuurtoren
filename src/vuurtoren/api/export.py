@@ -3,6 +3,7 @@
 from typing import TYPE_CHECKING, Any
 
 from fastapi import APIRouter, HTTPException
+from sqlalchemy import text
 
 from vuurtoren import domain
 from vuurtoren.api.crud import check_treatment
@@ -124,6 +125,11 @@ def import_document(session: Session, doc: ImportDocument) -> dict[str, Any]:
     # document is wrong whatever the target database holds.
     for account in doc.accounts:
         check_treatment(doc.household.tax_country, account.tax_treatment)
+
+    # Take the write lock before reading: the session's BEGIN is deferred, so two imports
+    # could both pass the check below. A no-op DELETE makes the second wait (busy_timeout)
+    # and then see the first's household and 409.
+    session.execute(text("DELETE FROM household WHERE 0"))
 
     # Every other table hangs off a household by foreign key, so no household means
     # no row an imported id could collide with.
