@@ -10,8 +10,9 @@ All notable changes to vuurtoren are listed here. The format follows
 
 ### Upgrading
 
-- **Export before you go back to v0.2.0.** A scenario tax amount saved in 0.3.0 is stored as
-  `{value, source_year}`, which v0.2.0 cannot read, so that scenario breaks there.
+- **Copy `data/vuurtoren.db` before you upgrade if you might go back to v0.2.0.** 0.3.0
+  makes no backup, and v0.2.0 cannot read a scenario tax amount saved in 0.3.0, from the
+  database or from a version 2 export.
 - **Future migrations back up the database first.** The copy sits beside the file as
   `<db>.pre-<rev>.bak`, and the three newest are kept. 0.3.0 adds no migration, so the
   upgrade from 0.2.0 makes no backup. The migrations now ship inside the package, so an
@@ -30,8 +31,11 @@ All notable changes to vuurtoren are listed here. The format follows
   example `net_worth_eur_real` where it was `net_worth_eur`.
 - **A Retire milestone keeps income whose first payment falls in or after its month.** It
   stops only the person's own income that has already paid out, so a person-owned AOW or
-  pension that starts later still pays out. A plan that used Retire to stop a future income now shows it.
+  pension that starts later still pays out. A plan that used Retire to stop a future
+  income now shows it.
 - **Rate overrides in the tax panel are typed as percentages:** "36", not "0,36".
+- **The API refuses out-of-range run and point counts.** Sweep, retirement and solve
+  answer a 422 where they used to cap `n_runs` and `points` silently.
 - The spending guardrail counts a realization tax that rises per withdrawn euro (Austrian
   KESt, as gains build up) in full, because it is money that leaves the portfolio. So a
   growing KESt bill can trigger a cut.
