@@ -427,6 +427,16 @@ def flow_active(flow: CashFlow, when: date) -> bool:
     return not (flow.end_date is not None and when > flow.end_date)
 
 
+def pays_before(flow: CashFlow, month: date) -> bool:
+    """Whether `flow`'s first payment falls before `month` (a 1st).
+
+    `flow_active` first pays on the 1st on or after `start_date`, so a flow starting
+    mid-month first pays the month after: it pays before `month` only if it started by
+    the previous month's 1st.
+    """
+    return flow.start_date is None or flow.start_date <= _month_after(month, -1)
+
+
 def _parse_age_override(text: str) -> int:
     """'67y' / '67y3m' (Person.pension_age_override) -> months."""
     m = re.fullmatch(r"(\d+)y(?:(\d+)m)?", text)
@@ -1655,9 +1665,9 @@ def _fire_milestone(run: _Run, milestone: Milestone, when: date, inflation_facto
             for f in run.plan.cash_flows
             if f.kind is CashFlowKind.INCOME
             and f.owner_person_id == params.person_id
-            # Income starting this month or later (their own AOW) is not a job they leave;
-            # this month's flows already ran, so the stop takes effect from the next.
-            and (f.start_date is None or f.start_date < when)
+            # Income first paying this month or later (their own AOW) is not a job they
+            # leave; this month's flows already ran, so the stop takes effect from the next.
+            and pays_before(f, when)
         )
     elif isinstance(params, SellProperty):
         _sell_property(run, milestone, params, when)

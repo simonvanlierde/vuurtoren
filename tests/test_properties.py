@@ -239,7 +239,8 @@ def _reference(plan: PlanInput) -> _Reference:
                 for f in plan.cash_flows
                 if f.kind is CashFlowKind.INCOME
                 and f.owner_person_id == m.person_id
-                and (f.start_date is None or f.start_date < when)
+                # Paid in an earlier month: started by that month's 1st, as `flow_active` reads it.
+                and (f.start_date is None or f.start_date <= _month(i - 1))
             }
         if payment > 0.0 and owed > 0.0:
             interest = owed * rate / 12
@@ -312,10 +313,11 @@ def _house_plan() -> PlanInput:
     )
 
 
-def _retire_plan(income_start: int) -> PlanInput:
-    """A Retire in the start month and an owned income starting `income_start` months later.
+def _retire_plan(income_start: date, retire_on: date = START) -> PlanInput:
+    """A Retire on `retire_on` and an owned income starting on `income_start`.
 
-    Income starting in or after the Retire month is not stopped by it (`domain.Retire`).
+    Income whose first payment falls in or after the Retire month is not stopped by it
+    (`domain.Retire`).
     """
     return PlanInput(
         household=Household(id=1, name="T", life_expectancy_age=LIFE_EXPECTANCY),
@@ -339,13 +341,13 @@ def _retire_plan(income_start: int) -> PlanInput:
                 label="income",
                 amount_monthly=Decimal(1),
                 kind=CashFlowKind.INCOME,
-                start_date=_month(income_start),
+                start_date=income_start,
                 end_date=_month(HORIZON_MONTHS),
             )
         ],
         milestones=[
             Milestone(
-                id=1, household_id=1, label="retire", params=Retire(person_id=1), on_date=START
+                id=1, household_id=1, label="retire", params=Retire(person_id=1), on_date=retire_on
             )
         ],
         start=START,
@@ -381,8 +383,9 @@ def test_a_projection_is_bit_identical_when_repeated(plan: PlanInput) -> None:
 @FAST
 @given(plan=plans(zero_rates=True))
 @example(plan=_house_plan())
-@example(plan=_retire_plan(0))
-@example(plan=_retire_plan(1))
+@example(plan=_retire_plan(_month(0)))
+@example(plan=_retire_plan(_month(1)))
+@example(plan=_retire_plan(_month(0).replace(day=15), retire_on=_month(1)))
 def test_with_no_tax_and_no_growth_net_worth_moves_by_flows_less_costs(plan: PlanInput) -> None:
     """Under a zero regime and zero growth, net worth moves by flows and housing costs alone.
 
