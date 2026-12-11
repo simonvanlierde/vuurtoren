@@ -109,7 +109,7 @@ export function AssumptionsRail({ plan }: { plan: ReturnType<typeof usePlanState
   // A `<details>` cannot be forced open by CSS, so `lg` is read as a value here rather
   // than as a class. Below it the strip is collapsed and user-toggleable.
   const wide = useMediaQuery(FROM_LG);
-  const [more, setMore] = useState(plan.realTerms || plan.minEndNetWorth !== "");
+  const [more, setMore] = useState(!plan.realTerms || plan.minEndNetWorth !== "");
 
   const rail = (
     <details

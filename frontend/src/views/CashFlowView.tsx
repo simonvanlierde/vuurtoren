@@ -343,6 +343,7 @@ export function CashFlowView() {
           </h2>
           <ChartFigure
             label={t("flows.chartHeading")}
+            basis="nominal"
             summary={[
               `${t("chart.start")} ${chartData[0]?.year ?? ""}`,
               `${t("chart.end")} ${chartData.at(-1)?.year ?? ""}`,

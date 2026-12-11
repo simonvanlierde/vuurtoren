@@ -74,7 +74,7 @@ export function PlanView() {
           level-1 heading: navigating #plan by heading otherwise started at "Milestone". */}
       <h1 className="sr-only">{t("nav.plan")}</h1>
       <div className="flex items-start justify-between px-4 sm:px-8">
-        <HeadlineStrip projection={baseline.data} slot={slot} />
+        <HeadlineStrip projection={baseline.data} slot={slot} swr={plan.swr} />
         <div className="flex items-center gap-3">
           {plan.isCalculating && (
             <span className="text-xs text-ink-navy/70 dark:text-paper/70">

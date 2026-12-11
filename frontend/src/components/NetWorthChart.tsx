@@ -18,7 +18,12 @@ export function NetWorthChart({ series }: { series: readonly NetWorthPoint[] }) 
   ].join(" · ");
 
   return (
-    <ChartFigure label={t("plan.chart.netWorth")} summary={summary} className="mt-2 h-64 w-full">
+    <ChartFigure
+      label={t("plan.chart.netWorth")}
+      summary={summary}
+      basis="nominal"
+      className="mt-2 h-64 w-full"
+    >
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 8 }}>
           <XAxis dataKey="date" tick={{ fontSize: 12 }} stroke="currentColor" />

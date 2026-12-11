@@ -4,6 +4,7 @@ import {
   aflossenVsBeleggenScenarios,
   allocationScenarios,
   buildOverlayRows,
+  changesSomething,
   hasUserTaxOverride,
   incomeShockScenarios,
   rentVsBuyScenarios,
@@ -331,5 +332,21 @@ describe("allocationScenarios", () => {
   it("returns nothing when there is no bond side to shift into", () => {
     const equityOnly = [{ id: 1, kind: "equity" as const, value: 50000 }];
     expect(allocationScenarios({ householdId: 7, accounts: equityOnly, splits: [60] })).toEqual([]);
+  });
+});
+
+describe("changesSomething", () => {
+  it("is false for a saved baseline with nothing in it", () => {
+    expect(changesSomething(overrides({}))).toBe(false);
+    expect(changesSomething(overrides({ tax: {}, added_milestones: [], accounts: {} }))).toBe(
+      false,
+    );
+  });
+
+  it("is true once any group holds an edit", () => {
+    expect(changesSomething(overrides({ assumptions: { swr: "0.035" } }))).toBe(true);
+    expect(changesSomething(overrides({ tax: { NL: { 2026: { box3_rate: "0.40" } } } }))).toBe(
+      true,
+    );
   });
 });

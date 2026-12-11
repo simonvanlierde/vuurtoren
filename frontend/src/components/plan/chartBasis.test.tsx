@@ -1,0 +1,71 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import type { ProjectionResponse } from "../../lib/api";
+import { I18nProvider } from "../../lib/i18n";
+import { formatEuros } from "../../lib/money";
+import { CrossoverPanel } from "./CrossoverPanel";
+import { CumulativeTaxPanel } from "./CumulativeTaxPanel";
+
+beforeAll(() => {
+  vi.stubGlobal("localStorage", { getItem: () => "en", setItem: () => {} });
+  vi.stubGlobal("navigator", { language: "en" });
+});
+
+const en = (node: React.ReactNode) => renderToStaticMarkup(<I18nProvider>{node}</I18nProvider>);
+
+// Prices double in the last month, so a deflated series halves there.
+const crossover = {
+  months: ["2040-01-01", "2040-02-01", "2040-03-01"],
+  inflation_factor: [1, 1, 2],
+  investment_income: [[0, 1000, 4000]],
+  flow_totals: { expenses: [0, 2000, 2000] },
+} as unknown as ProjectionResponse;
+
+describe("the crossover chart", () => {
+  it("says it is per month and in today's euros, and draws today's euros", () => {
+    const html = en(<CrossoverPanel data={crossover} real />);
+    expect(html).toContain("Passive income vs expenses, per month");
+    expect(html).toMatch(/In today(&#x27;|')s euros/);
+    expect(html).toContain(`end ${formatEuros(2000)}`);
+    expect(html).toContain("Crossover: February 2040");
+  });
+
+  it("says when it draws euros of each year", () => {
+    const html = en(<CrossoverPanel data={crossover} real={false} />);
+    expect(html).toContain("In euros of each year");
+    expect(html).toContain(`end ${formatEuros(4000)}`);
+  });
+});
+
+// Two tax years; the second closes after prices doubled.
+const tax = {
+  months: ["2040-01-01", "2041-01-01", "2042-01-01"],
+  inflation_factor: [1, 1, 2],
+  tax_paid: { investment_tax: [[100, 400]] },
+  fire: { net_swr: 0.04 },
+} as unknown as ProjectionResponse;
+
+describe("the cumulative tax chart", () => {
+  const render = (real: boolean) =>
+    en(
+      <CumulativeTaxPanel
+        data={tax}
+        grossSwr={0.04}
+        country="AT"
+        request={{ start: "2040-01-01" }}
+        real={real}
+      />,
+    );
+
+  it("adds each year's tax in today's euros", () => {
+    const html = render(true);
+    expect(html).toMatch(/In today(&#x27;|')s euros/);
+    expect(html).toContain(`costs you ${formatEuros(300)}`);
+  });
+
+  it("adds the euros of each year when asked", () => {
+    const html = render(false);
+    expect(html).toContain("In euros of each year");
+    expect(html).toContain(`costs you ${formatEuros(500)}`);
+  });
+});

@@ -30,6 +30,14 @@ export function hasUserTaxOverride(overrides: InlineOverrides): boolean {
   );
 }
 
+/** False for a saved scenario that overrides nothing, such as the seeded "Baseline": it
+ * projects the same line as the baseline, so there is nothing to compare it with. */
+export function changesSomething(overrides: InlineOverrides): boolean {
+  return Object.values(overrides).some(
+    (group) => group != null && (typeof group !== "object" || Object.keys(group).length > 0),
+  );
+}
+
 export interface OverlayColumn {
   key: string;
   netWorth: readonly number[];

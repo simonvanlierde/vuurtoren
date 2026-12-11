@@ -200,6 +200,7 @@ export function SolvePanel({ plan }: { plan: ReturnType<typeof usePlanState> }) 
         {sweepRows.length > 0 && (
           <ChartFigure
             label={t("plan.headline.success")}
+            basis="real"
             summary={[
               `${t("chart.start")} ${formatEuros(sweepRows[0].monthly)} ${formatPercent(sweepRows[0].success)}`,
               `${t("chart.end")} ${formatEuros(sweepRows[sweepRows.length - 1].monthly)} ${formatPercent(sweepRows[sweepRows.length - 1].success)}`,

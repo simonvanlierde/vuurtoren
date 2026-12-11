@@ -24,6 +24,7 @@ import { formatEuros, formatEuroTick, formatPercent } from "../../lib/money";
 import { toReal } from "../../lib/realTerms";
 import {
   buildOverlayRows,
+  changesSomething,
   hasUserTaxOverride,
   LINE_ENCODINGS,
   type OverlayColumn,
@@ -82,6 +83,9 @@ export function ScenariosLens({
   const [runSuccess, setRunSuccess] = useState(false);
 
   const list = scenarios.data ?? [];
+  // Nothing to compare until a scenario changes something: the lens then offers the
+  // standard set in place, not only in the Templates tab.
+  const nothingToCompare = !list.some((s) => changesSomething(s.overrides));
   const selected = list.filter((s) => selectedIds.includes(s.id));
 
   const baseline = useProjection(plan.deferredRequest);
@@ -185,7 +189,11 @@ export function ScenariosLens({
         >
           {t("plan.scenarios.chart.heading")}
         </h2>
-        <ChartFigure label={t("plan.scenarios.chart.heading")} className="mt-2 h-80 w-full">
+        <ChartFigure
+          label={t("plan.scenarios.chart.heading")}
+          basis={plan.realTerms ? "real" : "nominal"}
+          className="mt-2 h-80 w-full"
+        >
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={rows} margin={{ top: 8, right: 8, left: 0, bottom: 8 }}>
               <CartesianGrid strokeOpacity={0.1} vertical={false} />
@@ -261,10 +269,20 @@ export function ScenariosLens({
 
         {scenarios.isLoading ? (
           <p className="mt-3 text-sm">{t("plan.scenarios.picker.loading")}</p>
-        ) : list.length === 0 ? (
-          <p className="text-ink-navy/70 dark:text-paper/60 mt-3 text-sm">
-            {t("plan.scenarios.picker.empty")}
-          </p>
+        ) : nothingToCompare ? (
+          <div className="mt-3 space-y-3">
+            <p className="text-ink-navy/70 dark:text-paper/60 max-w-prose text-sm">
+              {t("plan.scenarios.picker.empty")}
+            </p>
+            <Button
+              type="button"
+              onClick={addStandardSet}
+              disabled={!household || createScenario.isPending}
+              variant="outline"
+            >
+              {t("plan.scenarios.addStandardSet")}
+            </Button>
+          </div>
         ) : (
           <ul className="mt-3 flex flex-wrap gap-2">
             {list.map((s) => {

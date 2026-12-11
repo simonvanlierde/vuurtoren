@@ -73,8 +73,11 @@ test("all surfaces render non-zero headlines and no console errors", async ({ pa
   await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(page.locator("dd.text-2xl").nth(2)).toHaveText(/%/, { timeout: 60_000 });
 
-  // Plan — Scenarios lens: end-state deck tab shows the baseline row.
+  // Plan — Scenarios lens: the seeded "Baseline" changes nothing, so the lens offers the
+  // standard set in place; the end-state deck tab shows the baseline row.
   await page.getByRole("tab", { name: "Scenarios" }).click();
+  await expect(page.getByText(/^Nothing to compare yet/)).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "Add standard tax scenarios" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "End state" })).toBeVisible();
   await expectNonZeroFigure(page.locator("td.tabular-nums").first());
 

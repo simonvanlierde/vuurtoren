@@ -1,6 +1,7 @@
 /** The Opbouw (composition) lens: THE BEAM chart plus the milestone detail panel. Its
  * headline lives in the strip. */
 import { useEffect, useMemo, useState } from "react";
+import { ChartBasis } from "../../components/ChartFigure";
 import { ChartLegend, type LegendItem } from "../../components/ChartLegend";
 import { TimelineChart, type TimelineMarker } from "../../components/TimelineChart";
 import {
@@ -384,6 +385,7 @@ export function OpbouwLens({
           {t("plan.opbouw.bandsError")} {apiErrorText(bands.error)}
         </p>
       )}
+      <ChartBasis basis={real ? "real" : "nominal"} />
       <TimelineChart
         months={months}
         netWorth={netWorth}
@@ -455,7 +457,7 @@ export function OpbouwLens({
             value: "kruispunt",
             group: "decide",
             label: t("plan.crossover.tab"),
-            content: <CrossoverPanel data={projection.data} />,
+            content: <CrossoverPanel data={projection.data} real={plan.realTerms} />,
           },
           {
             value: "oplossen",
@@ -490,6 +492,7 @@ export function OpbouwLens({
                 grossSwr={plan.swr}
                 country={household.tax_country}
                 request={plan.deferredAnalysisBase}
+                real={plan.realTerms}
               />
             ) : (
               <p className="p-4 text-sm sm:p-8">{t("plan.opbouw.loading")}</p>
