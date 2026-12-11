@@ -91,7 +91,7 @@ test.describe("Browser demo accessibility — Dutch", () => {
       .getByRole("button", { name: /^Aanpassen / })
       .first()
       .tap();
-    await expect(group.getByRole("button", { name: /^Reset / }).first()).toBeVisible();
+    await expect(group.getByRole("button", { name: /^Herstel / }).first()).toBeVisible();
     await expectNoViolations(page);
   });
 });

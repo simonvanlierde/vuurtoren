@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Account } from "../../lib/api";
-import { toDraft, treatmentLabel, treatmentOptions } from "./AccountDrawer";
+import { priceSourceOptions, toDraft, treatmentLabel, treatmentOptions } from "./AccountDrawer";
 
 // The regime's vocabulary as GET /api/tax-config reports it, sorted.
 const NL = [
@@ -56,5 +56,21 @@ describe("treatmentLabel", () => {
   });
   it("falls back to the key for one it does not know", () => {
     expect(treatmentLabel("xx.new", t)).toBe("xx.new");
+  });
+});
+
+describe("price source options", () => {
+  it("offers both sources in the server build", () => {
+    expect(priceSourceOptions(false, undefined)).toEqual(["manual", "stooq"]);
+  });
+
+  it("offers only manual for a new or manual account in the browser build", () => {
+    expect(priceSourceOptions(true, undefined)).toEqual(["manual"]);
+    expect(priceSourceOptions(true, "manual")).toEqual(["manual"]);
+  });
+
+  it("keeps fetched for a stored fetched account, whatever the draft says", () => {
+    // Reads the stored value: switching the draft to manual must not drop the way back.
+    expect(priceSourceOptions(true, "stooq")).toEqual(["manual", "stooq"]);
   });
 });

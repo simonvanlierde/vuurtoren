@@ -455,7 +455,7 @@ msgid "plan.tax.edited"
 msgstr "aangepast"
 
 msgid "plan.tax.resetAria"
-msgstr "Reset '{'field'}' naar de standaardwaarde"
+msgstr "Herstel '{'field'}' naar de standaardwaarde"
 
 msgid "plan.tax.override"
 msgstr "aanpassen"
@@ -941,7 +941,7 @@ msgid "plan.onzekerheid.model.explainer"
 msgstr "Gaussisch trekt rendementen uit de aannames per rekening; Historisch bootstrapt blokken van echte wereldwijde aandelenjaren, met behoud van volgordelijk risico; Sequentieel draait elk echt startjaar sinds 1970 als een eigen pad."
 
 msgid "plan.onzekerheid.sequential.fixedRuns"
-msgstr "De dataset bepaalt het aantal paden: één per startjaar, 1970–2024. Seed en aantal paden zijn niet van toepassing."
+msgstr "De dataset bepaalt het aantal paden: één per startjaar, 1970–2024. Startgetal en aantal paden zijn niet van toepassing."
 
 msgid "plan.onzekerheid.sequential.caveat"
 msgstr "Deze '{'n'}' startjaren overlappen elkaar, dus het zijn geen '{'n'}' onafhankelijke steekproeven — lees ze als geschiedenis, niet als kans. Paden die langer duren dan de reeks lopen van 2024 terug naar 1970."
@@ -1232,10 +1232,10 @@ msgid "plan.tax.label.pension_own_contribution_taxable_share"
 msgstr "Pensionskasse, belast deel uit eigen bijdragen"
 
 msgid "plan.onzekerheid.idle"
-msgstr "Stel het aantal simulaties en de seed in, druk daarna op Uitvoeren om te simuleren."
+msgstr "Stel het aantal simulaties en het startgetal in, druk daarna op Uitvoeren om te simuleren."
 
 msgid "plan.onzekerheid.preview"
-msgstr "Dit is de preview van '{'runs'}' simulaties die dit plan al berekend heeft. Voer opnieuw uit voor meer simulaties, een eigen startgetal of een historisch model."
+msgstr "Dit is de preview van '{'runs'}' paden die dit plan al berekend heeft. Voer opnieuw uit voor meer simulaties, een eigen startgetal of een historisch model."
 
 msgid "plan.onzekerheid.fan.heading"
 msgstr "Vermogensbereik (p10–p90) en mediaan"

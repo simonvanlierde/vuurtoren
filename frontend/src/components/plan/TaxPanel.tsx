@@ -42,8 +42,9 @@ export function StatusChip({ status }: { status: TaxStatus }) {
   }
   return (
     <span
-      // A hairline, not amber: provenance is not "look here" (DESIGN.md, the One Light Rule).
-      className={`rounded border border-ink-navy/20 px-1.5 py-0.5 text-xs font-medium text-ink-navy dark:border-paper/20 dark:text-paper ${
+      // Input-stroke strength, not amber: provenance is not "look here" (DESIGN.md, the One
+      // Light Rule), and the dashed border for proposed must clear 3:1.
+      className={`rounded border border-ink-navy/50 px-1.5 py-0.5 text-xs font-medium text-ink-navy dark:border-paper/40 dark:text-paper ${
         status === "proposed" ? "border-dashed" : ""
       }`}
     >

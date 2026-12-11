@@ -57,4 +57,12 @@ describe("catalogs", () => {
     );
     expect(untranslated).toEqual([]);
   });
+
+  it("allow-lists only ids that still read the same in both catalogs", () => {
+    const stale = [...SAME_IN_BOTH].filter(
+      (id) =>
+        JSON.stringify(nl[id as keyof typeof nl]) !== JSON.stringify(en[id as keyof typeof en]),
+    );
+    expect(stale).toEqual([]);
+  });
 });
