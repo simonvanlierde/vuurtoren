@@ -59,6 +59,6 @@ As of 7 November 2026, the following checks remain unverified:
 
 ## Reporting a problem
 
-[Open an accessibility issue](https://github.com/simonvanlierde/vuurtoren/issues/new?title=Accessibility%3A%20).
+[Open an accessibility issue](https://github.com/simonvanlierde/vuurtoren/issues/new?template=accessibility.yml).
 Include the view, the action, the expected result, and your browser, device, and assistive
 technology. Reproduce it with the example household where possible.

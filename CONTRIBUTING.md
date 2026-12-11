@@ -3,6 +3,13 @@
 How to work on the code: the gates every commit passes, the architectural invariants, and
 the conventions that are easy to get wrong.
 
+## Questions and scope
+
+Each kind of issue has a form: a bug, a feature request, an accessibility problem, or a
+comparison of Box 3 or AOW with an official calculation. There is no discussion board, so
+a question the docs leave open is a bug in the docs. Before proposing a feature, read the
+[decision log](docs/decisions.md): it lists what the project chose not to build, and why.
+
 ## The gates
 
 Both must exit 0 before every commit. CI (`.github/workflows/ci.yml`) runs the same
@@ -41,6 +48,8 @@ is `# ty: ignore[rule]`, not mypy's `# type: ignore[rule]`, which `ty` ignores. 
 exception is an inline `# noqa: RULE  # reason`. Fix a finding rather than suppress it,
 and if you do suppress one, say why on the same line.
 
+Code style is what ruff, ty and biome enforce. There is no separate style guide.
+
 Install the git hooks to run the gates on the files you touch:
 
 ```bash
@@ -58,7 +67,8 @@ branch changed and fails above the baseline; a pull request that touches the tax
 
 ## What to test
 
-For a bug fix, reproduce the failure through the same entry point before changing the code.
+Every change comes with a test that fails without it: a bug fix with its repro, a feature
+with the behaviour it adds. A docs-only change needs none. For a bug fix, reproduce the failure through the same entry point before changing the code.
 Put tax calculations and engine behavior in pytest. Use Vitest for frontend logic and
 Playwright for behavior that depends on the browser, such as navigation, keyboard controls
 or worker startup. Use the fictional example household or a small fixture.
@@ -111,6 +121,7 @@ src/vuurtoren/
     overlay.py    the citizenship seam, for a US person living elsewhere
     household.py  one residence regime plus any citizenship overlays
     config.py     tax-parameter schema and per-scenario resolution
+    explanation.py records one year's tax as rules, figures and sources (NL only)
     parameters.py loads each country's parameters.yaml
     nl/           Dutch rules and figures, behind the protocol
     at/           Austrian rules and figures, behind the protocol
@@ -213,16 +224,48 @@ and dated, not adjusted to fit.
 ## Adding a country
 
 A new country is a new `tax/<cc>/` package plus one registry entry, and nothing in the
-engine changes. Read the Dutch package (`tax/nl/`) first: it is the worked example.
+engine changes. Austria (`tax/at/`) is the smaller worked example; the Dutch package
+(`tax/nl/`) is the complete one.
 
-1. **Parameters.** Put every figure in `tax/<cc>/parameters.yaml`, in the
-   [PolicyEngine](https://policyengine.org/) parameter shape, each with its `status`,
-   source URL, and verification date (invariant 3). These load into a `TaxConfig`.
-2. **Rules.** Implement the `TaxRegime` protocol (`tax/regime.py`), keeping the arithmetic
-   in `(n_runs,)` numpy (invariant 6).
-3. **Register it.** Add one entry to `regime_for` that pairs the country code with its
-   regime and config.
-4. **Test it.** Add a golden case so the country's numbers are locked like the Dutch ones.
+1. **Figures.** Put every figure in `tax/<cc>/parameters.yaml`, in the
+   [PolicyEngine](https://policyengine.org/) parameter shape, each value with its
+   `status`, `verified_on` date and source URL (invariant 3). A new tax year is a new
+   dated value, not an overwrite.
+2. **Schema.** Declare a `TaxConfigBase` subclass in `tax/<cc>/config.py` with one
+   field per figure, annotated `Money`, `Rate` or `Year` and given a `description` (the
+   tax panel shows it). The module ends by registering the figures:
+   `TAX_CONFIG["<CC>"] = load_country_parameters("vuurtoren.tax.<cc>", <CC>TaxConfig)`.
+   `tax/<cc>/__init__.py` imports `config`, so the registration runs on first use.
+3. **Rules.** Implement every method of the `TaxRegime` protocol (`tax/regime.py`) in
+   `tax/<cc>/regime.py`, in `(n_runs,)` numpy (invariant 6). The regime names its own
+   `<cc>.*` treatment keys in `valid_treatments()`, and its `state_pension_date` sets
+   when a pension account unlocks. A set that has no meaning in the country can be
+   empty: Austria returns no `actual_return_treatments`.
+4. **Limits.** List what the regime does not model, and which way each gap bends the
+   answer, in the module docstring and in `limitations` (Dutch and English). The app
+   shows the second list next to the projection. `docs/tax-coverage.md` covers the
+   Netherlands only.
+5. **Register it.** Add the regime to `_registry()` in `tax/regime.py`. That one entry
+   makes the country a valid household tax country and a Move abroad target:
+   `/api/tax-countries` and the frontend read the list from it.
+6. **Account labels.** Add each treatment key to `TREATMENT_LABELS` in
+   `frontend/src/components/editor/AccountDrawer.tsx`, or the account editor shows the raw
+   key. A label the existing `treatment.*` messages do not cover goes into both `en.po`
+   and `nl.po`. An owner-taxed wrapper whose account kind is not `PENSION` also goes in
+   `domain.OWNER_TAXED_TREATMENTS`.
+7. **Test it.** Test the rules against the published examples in
+   `tests/test_<cc>_regime.py` (Austria: `test_at_regime.py`, `test_at_income.py`), and
+   add the country to the tests that list countries by name: the registration and
+   source-year tests in `tests/test_tax_config.py` and the tax-config endpoint test in
+   `tests/test_api.py`. The provenance test reaches every registered country on its own.
+   Austria has no golden baseline yet.
+
+Some things stay Dutch-only until someone builds them for the new country. The tax
+explanation (`explanation_regime_for`) refuses any other residence. US treaty relief needs
+an entry in `tax/us/residence/REGISTRY`; without one a US person there gets none, and the
+overlay lists that as a limitation. A rule that reads a new `Person` field needs the editor
+to ask for it: `PersonDrawer.tsx` asks for `sex` only when a household lives in Austria or
+moves there. The Rust core does not need a port.
 
 ## Copy
 
@@ -277,7 +320,11 @@ The kernels expect validated country config objects and finite arrays of equal l
 Array bindings currently copy inputs and return lists. Measure these conversions before
 selecting them in the projection loop.
 
-With Docker running and frontend dependencies installed, run:
+`just core-check` runs the crate checks `.github/workflows/core.yml` runs (rustfmt,
+clippy with warnings as errors, tests and doctests) on the toolchain `core/rust-toolchain.toml`
+pins. It and `just core-native` need [rustup](https://rustup.rs/), which installs that
+toolchain on first use. `just core-pyodide` also needs Docker and the frontend
+dependencies.
 
 ```bash
 just core-check

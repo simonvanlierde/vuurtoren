@@ -1,6 +1,7 @@
 # Vuurtoren
 
 [![CI](https://github.com/simonvanlierde/vuurtoren/actions/workflows/ci.yml/badge.svg)](https://github.com/simonvanlierde/vuurtoren/actions/workflows/ci.yml)
+[![release](https://img.shields.io/github/v/release/simonvanlierde/vuurtoren)](https://github.com/simonvanlierde/vuurtoren/releases)
 [![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![CodSpeed](https://img.shields.io/endpoint?url=https://codspeed.io/badge.json)](https://app.codspeed.io/simonvanlierde/vuurtoren?utm_source=badge)
 
@@ -38,18 +39,19 @@ made-up example household, and the first start downloads about 20 MB.
 
 ## Quick start
 
-Requires [uv](https://docs.astral.sh/uv/), Python 3.14, Node 26 or newer and [pnpm](https://pnpm.io/).
+Requires [uv](https://docs.astral.sh/uv/), Python 3.14, Node 26 or newer, [pnpm](https://pnpm.io/)
+and [just](https://just.systems/).
 
 ```bash
-uv sync
-pnpm -C frontend install
-pnpm -C frontend build     # build the UI into the app's static mount
-uv run vuurtoren           # serves the app at http://127.0.0.1:8000
+just install   # Python and frontend dependencies
+just dev       # the API plus a live-reloading UI at http://localhost:5173
 ```
 
-For a live-reloading UI, run `uv run vuurtoren` and `pnpm -C frontend dev` side by side.
-The browser build is `pnpm -C frontend build:browser`, with static output in
-`src/vuurtoren/static`. `just --list` shows the wrapped commands.
+Without just, run `uv sync --extra mcp` and `pnpm -C frontend install`, then
+`uv run vuurtoren` and `pnpm -C frontend dev` side by side. To serve the built UI from the
+API alone, run `just build` and then `just api` (http://127.0.0.1:8000). The browser build is
+`just build-browser`, with static output in `src/vuurtoren/static`. `just --list` shows the
+other commands.
 
 Start empty and create your household in the UI, or seed it from a TOML file:
 
