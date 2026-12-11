@@ -492,6 +492,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/import/actual/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply Actual
+         * @description Write the mapped rows in one transaction.
+         *
+         *     Each row passes the checks its CRUD route makes. One refused row is a 404 or 422
+         *     that names it, and nothing is written.
+         */
+        post: operations["apply_actual_api_import_actual_apply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tax-config": {
         parameters: {
             query?: never;
@@ -815,6 +838,16 @@ export interface components {
          */
         AccountKind: "cash" | "equity" | "bond" | "real_estate" | "pension" | "debt";
         /**
+         * AccountValueIn
+         * @description A new `manual_value` for an existing MANUAL account with no price points.
+         */
+        AccountValueIn: {
+            /** Account Id */
+            account_id: number;
+            /** Manual Value */
+            manual_value: number | string;
+        };
+        /**
          * ActualAccount
          * @description One account and its balance, over every live transaction including future ones.
          */
@@ -829,6 +862,39 @@ export interface components {
             offbudget: boolean;
             /** Closed */
             closed: boolean;
+        };
+        /**
+         * ActualApplied
+         * @description How many rows the import wrote.
+         */
+        ActualApplied: {
+            /** Accounts Created */
+            accounts_created: number;
+            /** Accounts Updated */
+            accounts_updated: number;
+            /** Cash Flows Created */
+            cash_flows_created: number;
+        };
+        /**
+         * ActualApplyIn
+         * @description The rows a mapped import writes. An account the user skipped is in no list.
+         */
+        ActualApplyIn: {
+            /**
+             * New Accounts
+             * @default []
+             */
+            new_accounts?: components["schemas"]["AccountIn"][];
+            /**
+             * Updates
+             * @default []
+             */
+            updates?: components["schemas"]["AccountValueIn"][];
+            /**
+             * Cash Flows
+             * @default []
+             */
+            cash_flows?: components["schemas"]["CashFlowIn"][];
         };
         /**
          * ActualFileIn
@@ -859,8 +925,8 @@ export interface components {
             income_monthly_average: string;
             /** Uncategorized Inflow Monthly Average */
             uncategorized_inflow_monthly_average: string;
-            /** Warnings */
-            warnings?: string[];
+            /** Currency */
+            currency?: string | null;
         };
         /**
          * AssumptionsIn
@@ -3931,6 +3997,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActualPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apply_actual_api_import_actual_apply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActualApplyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActualApplied"];
                 };
             };
             /** @description Validation Error */

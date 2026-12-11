@@ -51,7 +51,8 @@ export function useLocale(): [Locale, (l: Locale) => void] {
   return [locale, setLocale];
 }
 
-export function useT(): (key: MsgKey) => string {
+/** `values` fills an ICU placeholder, such as a plural's count. */
+export function useT(): (key: MsgKey, values?: Record<string, unknown>) => string {
   const { locale } = useLocaleContext();
-  return (key) => translators[locale]._(key);
+  return (key, values) => translators[locale]._(key, values);
 }

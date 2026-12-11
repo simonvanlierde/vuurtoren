@@ -88,7 +88,7 @@ def test_twelve_month_averages() -> None:
         date(2026, 12, 1),
         12,
     )
-    assert preview.warnings == []
+    assert preview.currency is None
     assert preview.income_monthly_average == Decimal("3123.45")
     # Usual Expenses: 12 x 412.34 food - 20.50 refund + 100 + 200 split halves = 5227.58.
     assert {s.group: s.monthly_average for s in preview.spending} == {
@@ -265,14 +265,14 @@ def test_uncategorized_inflows_are_reported_apart() -> None:
 
 
 @pytest.mark.parametrize(
-    ("code", "warned"), [("USD", True), ("EUR", False), ("", False)], ids=["usd", "eur", "unset"]
+    ("code", "flagged"), [("USD", "USD"), ("EUR", None), ("", None)], ids=["usd", "eur", "unset"]
 )
-def test_a_budget_in_another_currency_is_flagged(code: str, warned: bool) -> None:  # noqa: FBT001
-    """Amounts are not converted, so a non-euro budget says so."""
+def test_a_budget_in_another_currency_is_flagged(code: str, flagged: str | None) -> None:
+    """Amounts are not converted, so a non-euro budget names its currency for the client."""
     data = _with_sql(
         f"INSERT INTO preferences (id, value) VALUES ('defaultCurrencyCode', '{code}')"
     )
-    assert bool(read_actual_export(data, TODAY).warnings) is warned
+    assert read_actual_export(data, TODAY).currency == flagged
 
 
 _SLOW_VIEW = (

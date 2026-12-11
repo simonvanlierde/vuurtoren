@@ -329,6 +329,40 @@ export function useImportHousehold() {
   });
 }
 
+/** What an Actual Budget export holds: balances, average monthly spending per category
+ * group, and the months averaged. */
+export type ActualPreview = Schemas["ActualPreview"];
+export type ActualApplyIn = Schemas["ActualApplyIn"];
+
+/** `domain.OWNER_TAXED_TREATMENTS`: an account on one needs an owner, because its payout
+ * is taxed on the owner's income. A test keeps this list equal to the Python one. */
+export const OWNER_TAXED_TREATMENTS: readonly string[] = [
+  "nl.box1_pension",
+  "at.pension",
+  "at.pension_own",
+  "at.annuity",
+];
+
+/** POST /api/import/actual/preview: reads the file (base64) and writes nothing. A
+ * mutation, not a query: the user starts it by picking a file. */
+export function useActualPreview() {
+  return useMutation({
+    mutationFn: (fileB64: string) =>
+      apiPost<ActualPreview>("import/actual/preview", { file_b64: fileB64 }),
+  });
+}
+
+/** POST /api/import/actual/apply: writes the mapped rows in one transaction, so a refused
+ * row writes nothing. */
+export function useApplyActual() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: ActualApplyIn) =>
+      apiPost<Schemas["ActualApplied"]>("import/actual/apply", body),
+    onSettled: () => queryClient.invalidateQueries(),
+  });
+}
+
 /** DELETE /api/households/{id}/all — the household and everything in it, so the
  * database is empty again: the way out of the example household, and what lets Import
  * restore a saved export. Invalidates every query on success. */

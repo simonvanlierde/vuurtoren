@@ -2031,3 +2031,81 @@ msgstr "Latest price: '{'date'}'. Live prices need the self-hosted version."
 
 msgid "plan.calculating"
 msgstr "calculating…"
+
+msgid "import.actual.title"
+msgstr "Import from Actual Budget"
+
+msgid "import.actual.intro"
+msgstr "Pick the zip that Actual saves under Settings, Export data. You see what it holds before anything is written, and you choose what each account becomes."
+
+msgid "import.actual.pick"
+msgstr "Choose an Actual export…"
+
+msgid "import.actual.reading"
+msgstr "Reading…"
+
+msgid "import.actual.readError"
+msgstr "The file could not be read."
+
+msgid "import.actual.accounts"
+msgstr "Accounts in the Actual export"
+
+msgid "import.actual.account"
+msgstr "Account"
+
+msgid "import.actual.balance"
+msgstr "Balance"
+
+msgid "import.actual.action"
+msgstr "Import as"
+
+msgid "import.actual.skip"
+msgstr "Skip"
+
+msgid "import.actual.new"
+msgstr "New account"
+
+msgid "import.actual.update"
+msgstr "Update '{'name'}'"
+
+msgid "import.actual.spending"
+msgstr "Spending"
+
+msgid "import.actual.window"
+msgstr "Average over '{'months'}' complete months, '{'from'}' to '{'to'}'."
+
+msgid "import.actual.noWindow"
+msgstr "The export has no complete month of spending yet."
+
+msgid "import.actual.mode.groups"
+msgstr "One expense flow per category group"
+
+msgid "import.actual.mode.total"
+msgstr "One expense flow for the total ({amount} per month)"
+
+msgid "import.actual.perMonth"
+msgstr "per month"
+
+msgid "import.actual.spendingTotal"
+msgstr "Spending (Actual Budget)"
+
+msgid "import.actual.uncategorized"
+msgstr "Uncategorized"
+
+msgid "import.actual.notImported"
+msgstr "Not imported: single transactions, budgets, transfers to off-budget accounts, and inflows with no category ('{'inflow'}' per month). Income is left out too: add it per person under Flows, so it stops when they retire."
+
+msgid "import.actual.apply"
+msgstr "Import"
+
+msgid "import.actual.chooseTreatment"
+msgstr "Choose a tax treatment for each new account first."
+
+msgid "import.actual.done"
+msgstr "Imported: {created, plural, one {# new account} other {# new accounts}}, {updated} updated, {flows, plural, one {# expense flow} other {# expense flows}}."
+
+msgid "import.actual.currency"
+msgstr "The budget''s currency is {code}, not EUR. Amounts are not converted."
+
+msgid "import.actual.existingFlows"
+msgstr "You already have {count, plural, one {# expense flow} other {# expense flows}}; these are added alongside."

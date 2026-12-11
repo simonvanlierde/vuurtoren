@@ -19,6 +19,8 @@ test.each([
   ["POST", "scenarios", true],
   ["DELETE", "flows/2", true],
   ["POST", "refresh-prices", true],
+  ["POST", "import/actual/apply", true],
+  ["POST", "import/actual/preview", false],
   ["POST", "project", false],
   ["POST", "reporting/fbar", false],
   ["GET", "accounts", false],

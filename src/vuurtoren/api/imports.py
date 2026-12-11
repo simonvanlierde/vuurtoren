@@ -1,17 +1,26 @@
-"""Preview what a budgeting app's export would bring in. Reads the file; writes nothing."""
+"""A budgeting app's export: preview what it holds, then write the rows the user mapped.
+
+The preview reads the file and writes nothing. The apply takes the mapping the client
+built from the preview, not the file.
+"""
 
 import base64
 import binascii
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
+from vuurtoren import domain
+from vuurtoren.api.crud import validate_account
+from vuurtoren.api.deps import SessionDep, get_or_404, household_or_404
+from vuurtoren.api.schemas import AccountIn, CashFlowIn
 from vuurtoren.imports.actual import (
     MAX_COMPRESSED,
     ActualImportError,
     ActualPreview,
     read_actual_export,
 )
+from vuurtoren.tables import AccountRow, CashFlowRow, PricePointRow
 
 router = APIRouter()
 
@@ -34,3 +43,74 @@ def preview_actual(body: ActualFileIn) -> ActualPreview:
     except (binascii.Error, ActualImportError) as e:
         detail = "The file is not valid base64." if isinstance(e, binascii.Error) else str(e)
         raise HTTPException(status_code=422, detail=detail) from e
+
+
+class AccountValueIn(BaseModel):
+    """A new `manual_value` for an existing MANUAL account with no price points."""
+
+    account_id: int
+    manual_value: domain.Amount
+
+
+class ActualApplyIn(BaseModel):
+    """The rows a mapped import writes. An account the user skipped is in no list."""
+
+    new_accounts: list[AccountIn] = []
+    updates: list[AccountValueIn] = []
+    cash_flows: list[CashFlowIn] = []
+
+
+class ActualApplied(BaseModel):
+    """How many rows the import wrote."""
+
+    accounts_created: int
+    accounts_updated: int
+    cash_flows_created: int
+
+
+@router.post("/api/import/actual/apply", status_code=201)
+def apply_actual(body: ActualApplyIn, session: SessionDep) -> ActualApplied:
+    """Write the mapped rows in one transaction.
+
+    Each row passes the checks its CRUD route makes. One refused row is a 404 or 422
+    that names it, and nothing is written.
+    """
+    for account in body.new_accounts:
+        validate_account(account, session)
+        session.add(AccountRow(**account.model_dump()))
+    seen: set[int] = set()
+    for update in body.updates:
+        row = get_or_404(session, AccountRow, update.account_id)
+        if update.account_id in seen:
+            raise HTTPException(
+                status_code=422, detail=f"account {row.name!r} is mapped from two accounts"
+            )
+        seen.add(update.account_id)
+        # The projection opens on an account's latest price point, so a new manual_value
+        # would be saved and then ignored.
+        if (
+            row.price_source is not domain.PriceSource.MANUAL
+            or session.query(PricePointRow).filter_by(account_id=row.id).first()
+        ):
+            raise HTTPException(
+                status_code=422,
+                detail=f"account {row.name!r} takes its value from price points, not a balance",
+            )
+        try:
+            checked = AccountIn.model_validate(
+                {**row.to_domain().model_dump(), "manual_value": update.manual_value}
+            )
+        except ValidationError as e:
+            raise HTTPException(status_code=422, detail=str(e.errors()[0]["msg"])) from e
+        validate_account(checked, session)
+        row.manual_value = update.manual_value
+    for flow in body.cash_flows:
+        household_or_404(session, flow.household_id)
+        session.add(CashFlowRow(**flow.model_dump()))
+    # The only commit: a refused row above raises first, and the session rolls back on close.
+    session.commit()
+    return ActualApplied(
+        accounts_created=len(body.new_accounts),
+        accounts_updated=len(body.updates),
+        cash_flows_created=len(body.cash_flows),
+    )

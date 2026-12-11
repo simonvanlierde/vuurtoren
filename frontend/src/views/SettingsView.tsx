@@ -2,6 +2,7 @@ import { type ChangeEvent, useEffect, useId, useMemo, useRef, useState } from "r
 import { Button } from "@/components/ui/button";
 import { CheckboxField, Field, NativeSelect, SelectField } from "../components/editor/fields";
 import { PersonDrawer } from "../components/editor/PersonDrawer";
+import { ImportBudgetSection } from "../components/ImportBudgetSection";
 import { DataTable } from "../components/ui/DataTable";
 import {
   ApiError,
@@ -506,6 +507,7 @@ export function SettingsView() {
       )}
 
       <BackupSection household={household} />
+      {household && <ImportBudgetSection household={household} />}
     </div>
   );
 }
