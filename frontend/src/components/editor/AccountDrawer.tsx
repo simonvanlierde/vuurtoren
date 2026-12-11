@@ -17,6 +17,7 @@ import {
 } from "../../lib/api";
 import { type Locale, type MsgKey, useLocale, useT } from "../../lib/i18n";
 import { amountInputText, parseAmountInput } from "../../lib/money";
+import { PYODIDE } from "../../pyodide/flag";
 import { EditorDrawer } from "./EditorDrawer";
 import { Field, SelectField } from "./fields";
 import { useRecordEditor } from "./useRecordEditor";
@@ -233,7 +234,10 @@ export function AccountDrawer({
         onChange={(v) => set("price_source", v as PriceSource)}
         options={[
           { value: "manual", label: t("editor.account.priceManual") },
-          { value: "stooq", label: t("editor.account.priceFetched") },
+          // The browser build cannot fetch quotes; an imported fetched account keeps its option.
+          ...(!PYODIDE || fetched
+            ? [{ value: "stooq", label: t("editor.account.priceFetched") }]
+            : []),
         ]}
         error={errors.fields.price_source}
       />

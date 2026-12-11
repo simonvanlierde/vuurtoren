@@ -97,6 +97,9 @@ msgstr "No ECB rate stored yet — refresh prices once to enable USD."
 msgid "settings.currency.usdFallback"
 msgstr "USD is selected but no ECB rate is stored — amounts are showing in EUR. Refresh prices to restore USD."
 
+msgid "settings.currency.noRateBrowser"
+msgstr "USD needs an ECB exchange rate, which only the self-hosted version fetches."
+
 msgid "settings.backup.title"
 msgstr "Backup & restore"
 
@@ -914,7 +917,7 @@ msgid "plan.onzekerheid.runs"
 msgstr "Runs"
 
 msgid "plan.onzekerheid.seed"
-msgstr "Seed"
+msgstr "Random seed"
 
 msgid "plan.onzekerheid.seedPlaceholder"
 msgstr "auto"
@@ -1528,6 +1531,9 @@ msgstr "Date"
 msgid "editor.price.fxNote"
 msgstr "Converted to EUR at the ECB daily reference rate by the server."
 
+msgid "editor.price.fxNoteBrowser"
+msgstr "Converting this price to EUR needs the ECB daily rate, which only the self-hosted version fetches."
+
 msgid "today.accounts"
 msgstr "Accounts"
 
@@ -1889,7 +1895,7 @@ msgid "editor.milestone.termMonths"
 msgstr "Term (months)"
 
 msgid "editor.milestone.vveMonthly"
-msgstr "VvE / maand"
+msgstr "VvE per month"
 
 msgid "editor.milestone.buyer"
 msgstr "Buyer"
