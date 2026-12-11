@@ -113,10 +113,15 @@ test("an unreadable percentage is flagged and keeps the slider where it was", as
   const slider = page.getByRole("slider", { name: "Inflation" });
   const before = await slider.inputValue();
   const box = page.getByRole("textbox", { name: "Inflation" });
-  await box.fill("abc");
-  await expect(box).toHaveAttribute("aria-invalid", "true");
   const error = page.getByRole("alert").filter({ hasText: "Not a number" });
+  // Half-typed text is invalid but not yet announced: the alert waits for blur.
+  await box.fill("-");
+  await expect(box).toHaveAttribute("aria-invalid", "true");
+  await expect(error).toHaveCount(0);
+  await box.fill("abc");
+  await box.blur();
   await expect(error).toBeVisible();
+  await expect(box).toHaveValue("abc");
   await expect(box).toHaveAttribute("aria-describedby", (await error.getAttribute("id")) ?? "");
   await expect(slider).toHaveValue(before);
   await box.fill("2,5");

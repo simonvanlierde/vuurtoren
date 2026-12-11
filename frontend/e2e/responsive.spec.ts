@@ -252,8 +252,9 @@ test("the final age label fits the Dutch chart at 320px", async ({ browser, requ
   }
 });
 
-// WCAG 2.5.8: a pointer target at least 24 by 24 CSS px. The wide chart box scales down
-// most at 640px, the narrow one at 375px.
+// WCAG 2.5.8: a pointer target at least 24 by 24 CSS px, so every point 12px from the dot's
+// centre must still select the marker. The wide chart box scales down most at 640px, the
+// narrow one at 375px.
 for (const width of [375, 640, 1280]) {
   test(`${width}px milestone markers and the terms summary are 24px targets`, async ({
     browser,
@@ -275,22 +276,25 @@ for (const width of [375, 640, 1280]) {
       await page.goto("/#plan");
       const marker = page.getByRole("button", { name: "Milestone: Target size check" });
       await expect(marker).toBeVisible();
-      // Every point 11px from the dot's centre must still land on the marker.
       const missed = await marker.evaluate((g) => {
         const dot = g.querySelector("circle.fill-ink-navy")?.getBoundingClientRect();
         if (!dot) return ["no dot"];
         const cx = dot.left + dot.width / 2;
         const cy = dot.top + dot.height / 2;
+        const id = g.getAttribute("data-milestone-id");
         return [
-          [-11, 0],
-          [11, 0],
-          [0, 11],
-          [-11, 11],
-          [11, 11],
+          [-12, 0],
+          [12, 0],
+          [0, 12],
+          [-12, 12],
+          [12, 12],
         ]
           .filter(
             ([dx, dy]) =>
-              document.elementFromPoint(cx + dx, cy + dy)?.closest("[role=button]") !== g,
+              document
+                .elementFromPoint(cx + dx, cy + dy)
+                ?.closest("[data-milestone-id]")
+                ?.getAttribute("data-milestone-id") !== id,
           )
           .map(([dx, dy]) => `${dx},${dy}`);
       });

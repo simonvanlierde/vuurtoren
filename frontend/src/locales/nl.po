@@ -395,7 +395,7 @@ msgid "plan.assumptions.guardrail"
 msgstr "Uitgavenvangrail"
 
 msgid "plan.assumptions.guardrailHint"
-msgstr "Je opnamepercentage is je uitgaven plus de belasting op je beleggingen, gedeeld door spaargeld en alles wat verkocht kan worden, ook het pensioen dat je al kunt opnemen. De vangrail verlaagt je uitgaven als dat percentage meer dan de marge hieronder boven het beginpercentage stijgt, en geeft weer het volle bedrag zodra het terug is. Hij verlaagt ook als je geld op is en je inkomen tekortschiet."
+msgstr "Je opnamepercentage is de uitgaven die je spaargeld betaalt plus de belasting op je beleggingen, gedeeld door spaargeld en alles wat verkocht kan worden, ook het pensioen dat je al kunt opnemen. De vangrail staat uit zolang je inkomen je uitgaven dekt. Hij verlaagt je uitgaven als dat percentage meer dan de hieronder ingestelde marge boven het beginpercentage uitkomt, en geeft weer het volle bedrag uit zodra dat percentage weer op het beginniveau is. Hij verlaagt ook als je geld op is en je inkomen tekortschiet."
 
 msgid "plan.assumptions.guardrailBand"
 msgstr "Verlaag als het opnamepercentage stijgt met"

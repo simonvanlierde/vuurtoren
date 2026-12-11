@@ -379,6 +379,26 @@ export function TimelineChart({
           />
         )}
 
+        {/* Pointer hit areas for the milestone markers, all drawn before any marker so a
+            neighbour's area never covers a dot. 40 units stay at least 24 CSS px square
+            (WCAG 2.5.8) at the scale the wide box reaches at the sm breakpoint. The
+            focusable button is the marker below; this is its pointer alias. */}
+        {markers.map((m) => (
+          // biome-ignore lint/a11y/noAriaHiddenOnFocusable: pointer-only, never focusable; the marker's <g> is the keyboard target
+          <rect
+            key={m.id}
+            data-milestone-id={m.id}
+            x={x(m.monthIndex) - 20}
+            y={PAD.top - 6}
+            width={40}
+            height={40}
+            fill="transparent"
+            aria-hidden="true"
+            onClick={() => onSelect(m.id)}
+            style={{ cursor: "pointer" }}
+          />
+        ))}
+
         {/* milestone markers — keyboard focusable, click/Enter to open details */}
         {markers.map((m) => {
           const mx = x(m.monthIndex);
@@ -386,6 +406,7 @@ export function TimelineChart({
           return (
             <g
               key={m.id}
+              data-milestone-id={m.id}
               role="button"
               tabIndex={0}
               aria-pressed={active}
@@ -394,9 +415,6 @@ export function TimelineChart({
               onKeyDown={activate(m.id)}
               style={{ cursor: "pointer" }}
             >
-              {/* Hit area only, centred on the dot: 36 units stay at least 24 CSS px square
-                  (WCAG 2.5.8) down to the two-thirds scale the wide box reaches at sm. */}
-              <rect x={mx - 18} y={PAD.top - 4} width={36} height={36} fill="transparent" />
               <line
                 x1={mx}
                 x2={mx}

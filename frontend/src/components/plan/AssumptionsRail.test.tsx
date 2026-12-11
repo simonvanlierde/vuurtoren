@@ -9,12 +9,12 @@ describe("Assumption", () => {
     vi.stubGlobal("navigator", { language: "en" });
   });
 
-  it("announces the slider as a percentage, not a raw fraction", () => {
+  it("announces the slider as the percentage the box shows, not a raw fraction", () => {
     const html = renderToStaticMarkup(
       <I18nProvider>
-        <Assumption label="Inflation" value={0.035} min={0} max={0.06} onChange={() => {}} />
+        <Assumption label="Inflation" value={0.0125} min={0} max={0.06} onChange={() => {}} />
       </I18nProvider>,
     );
-    expect(html).toMatch(/<input[^>]*type="range"[^>]*aria-valuetext="3,5%"/);
+    expect(html).toMatch(/<input[^>]*type="range"[^>]*aria-valuetext="1,25%"/);
   });
 });

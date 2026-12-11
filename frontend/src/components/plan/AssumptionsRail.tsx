@@ -36,6 +36,10 @@ export function Assumption({
   const [text, setText] = useState(() => percentInputText(value));
   // Empty counts as unfinished, not wrong: clearing the box to retype is normal.
   const invalid = text.trim() !== "" && parsePercentInput(text) === null;
+  // The alert waits for the first blur, so "-" or ",5" on the way to a number is not
+  // announced as an error. The typed text stays, so the reader sees what was refused.
+  const [touched, setTouched] = useState(false);
+  const showError = invalid && touched;
   // Reformat only when the value has moved somewhere the typed text does not already
   // say: dragging the slider rewrites the box, but typing "3,50" is not snapped to "3,5"
   // under the cursor.
@@ -75,14 +79,15 @@ export function Assumption({
               // like 50% inflation straight into the request.
               if (parsed !== null) onChange(Math.min(max, Math.max(min, parsed)));
             }}
+            onBlur={() => setTouched(true)}
             aria-invalid={invalid}
-            aria-describedby={invalid ? `${id}-msg` : undefined}
+            aria-describedby={showError ? `${id}-msg` : undefined}
             className="w-16 px-1 text-right text-sm"
           />
           %
         </span>
       </div>
-      {invalid && (
+      {showError && (
         <p id={`${id}-msg`} role="alert" className="text-xs text-brick">
           {t("plan.assumptions.notAPercent")}
         </p>
@@ -95,7 +100,7 @@ export function Assumption({
         max={max}
         step={0.001}
         value={value}
-        aria-valuetext={formatPercent(value)}
+        aria-valuetext={`${percentInputText(value)}%`}
         onChange={(e) => onChange(Number(e.target.value))}
         onPointerDown={() => setBefore(value)}
         onPointerUp={release}
