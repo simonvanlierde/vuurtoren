@@ -77,7 +77,7 @@ class PersonSlice:
 
     `owned` and `joint` are kept apart on purpose. What fraction of a jointly held
     account falls inside another country's net depends on filing status, which is that
-    country's tax rule — and invariant #1 forbids `engine.py` knowing it. So the engine
+    country's tax rule — and invariant #1 forbids the engine knowing it. So the engine
     states plain ownership facts and the overlay combines them as
     `owned + share * joint` under its own rule.
 
@@ -165,7 +165,7 @@ def overlays_for(
     """The citizenship overlays that reach these people, paired with them.
 
     The counterpart of `regime_for` and the same shape of thing: one registry, no plugin
-    discovery. It lives here rather than in `engine.py` because the engine may name no
+    discovery. It lives here rather than in `engine/` because the engine may name no
     country (invariant #1) — it asks for whatever reaches its people and is handed a
     tuple it cannot introspect.
 

@@ -201,7 +201,7 @@ _LIMITATIONS = (
 """What this regime does not model. See `NLTaxRegime.limitations`.
 
 The same simplifications the sibling modules document in prose — `box1.py` on the
-payout tax and its kortingen, `engine.py` on gifts — said once for a
+payout tax and its kortingen, `engine/milestones.py` on gifts — said once for a
 reader of the *result*. Adding a simplification to a module means adding a line here.
 """
 

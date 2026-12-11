@@ -12,9 +12,10 @@ from typing import TYPE_CHECKING
 import numpy as np
 import pytest
 
-import vuurtoren.engine
+import vuurtoren
 from golden_plan import US_HOUSEHOLD, build_seeded_plan
-from vuurtoren.engine import PlanInput, project
+from vuurtoren.domain import PlanInput
+from vuurtoren.engine import project
 from vuurtoren.tax.nl.regime import NLTaxRegime
 
 if TYPE_CHECKING:
@@ -116,7 +117,7 @@ def test_the_projection_is_reproducible(tmp_path: Path) -> None:
     assert np.array_equal(a.net_worth, b.net_worth)
 
 
-SRC = Path(vuurtoren.engine.__file__).parent
+SRC = Path(vuurtoren.__file__).parent
 DUTCH_LAW = "vuurtoren.tax.nl"
 MAY_IMPORT_DUTCH_LAW = {
     # The regime registry: it maps "NL" to NLTaxRegime, so naming the class is its job.
@@ -180,8 +181,10 @@ def test_nothing_outside_tax_nl_imports_dutch_tax_law(module: str) -> None:
 def test_the_import_check_covers_the_engine_and_its_allowlist_is_live() -> None:
     """Invariant 1 in CONTRIBUTING.md stays checked, and no allowlist entry is stale."""
     modules = _modules_outside_dutch_law()
-    assert "engine.py" in modules
-    assert "engine.py" not in MAY_IMPORT_DUTCH_LAW
+    engine = sorted(p.relative_to(SRC).as_posix() for p in (SRC / "engine").glob("*.py"))
+    assert "engine/run.py" in engine
+    assert set(engine) <= set(modules)
+    assert not set(engine) & MAY_IMPORT_DUTCH_LAW
     assert set(modules) >= MAY_IMPORT_DUTCH_LAW
 
 

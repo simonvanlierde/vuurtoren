@@ -43,7 +43,8 @@ from .scenarios import apply_scenario
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from .engine import PlanInput, Projection
+    from .domain import PlanInput
+    from .engine import Projection
     from .returns import ReturnsProvider
 
 Knob = Literal["monthly_spending", "monthly_contributions"]

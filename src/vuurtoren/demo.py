@@ -20,7 +20,7 @@ from datetime import date
 from importlib.resources import files
 from typing import Any
 
-from vuurtoren.engine import Assumptions
+from vuurtoren.domain import Assumptions
 from vuurtoren.tax.regime import regime_for
 
 DEMO_YEAR = 2026

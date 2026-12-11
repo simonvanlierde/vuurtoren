@@ -99,7 +99,7 @@ export function usePlanState() {
   const [houseAppreciation, setHouseAppreciation] = useState(
     shared.houseAppreciation ?? DEFAULT_HOUSE_APPRECIATION,
   );
-  // The spending guardrail (`Assumptions.spending_rule` in `engine.py`). Off by default.
+  // The spending guardrail (`Assumptions.spending_rule` in `domain.py`). Off by default.
   const [guardrail, setGuardrail] = useState(shared.guardrail ?? false);
   const [guardrailBand, setGuardrailBand] = useState(
     shared.guardrailBand ?? DEFAULT_GUARDRAIL_BAND,

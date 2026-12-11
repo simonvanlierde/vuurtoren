@@ -21,8 +21,8 @@ from decimal import Decimal
 import pytest
 
 from test_engine import simple_plan
-from vuurtoren.domain import Account, AccountKind, CashFlow, CashFlowKind, Person
-from vuurtoren.engine import Assumptions, project
+from vuurtoren.domain import Account, AccountKind, Assumptions, CashFlow, CashFlowKind, Person
+from vuurtoren.engine import project
 
 ALEX = Person(id=1, household_id=1, name="Alex", birth_date=date(1968, 3, 10))
 START = date(2026, 1, 1)

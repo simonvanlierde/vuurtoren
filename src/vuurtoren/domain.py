@@ -4,6 +4,7 @@ Everything here is frozen: a projection must not be able to mutate its own input
 """
 
 from collections.abc import Mapping
+from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
@@ -438,8 +439,8 @@ class Milestone(_Frozen):
     """A one-off event that changes the plan, fired on a date or at a person's age.
 
     Milestones of one month fire in a fixed order: a `SellProperty` first, so a sale and a
-    purchase in the same month move house whichever was created first; every other type in
-    id order.
+    purchase in the same month move house whichever was created first; a `Rebalance` last;
+    every other type in id order.
     """
 
     id: Id
@@ -458,3 +459,166 @@ class Scenario(_Frozen):
     household_id: Id
     name: str
     overrides: ScenarioOverrides = ScenarioOverrides()
+
+
+SweepOrder = Literal["pro_rata", "safest_first", "riskiest_first"]
+"""How a shortfall is raised. Selling only — buying is always pro-rata.
+
+A withdrawal order is a real, named strategy and it governs roughly thirty years of
+decumulation; a deposit order is not, and pro-rata buying keeps the allocation from
+drifting.
+"""
+
+
+@dataclass(frozen=True)
+class Assumptions:
+    """The projection's economic and behavioural dials, with the defaults the app ships.
+
+    Frozen: `scenarios.apply_scenario` builds a modified copy rather than mutating the
+    baseline, so two scenarios projected back-to-back cannot leak into each other.
+    """
+
+    inflation: float = 0.02
+    swr: float = 0.04
+    coast_return: float = 0.06
+    """Assumed nominal return when projecting whether today's capital coasts to FI."""
+    coast_target_age: int = 67
+    """The age (of the youngest person) by which coasting capital must reach the FIRE
+    number. Coast-FIRE promises "you could stop saving today and still retire on time",
+    so the runway ends at a retirement age, not at life expectancy.
+
+    # NOTE: a stored age, not the AOW-derived pension date. Deriving it via
+    # regime.state_pension_date, as the pension unlock does, would be more faithful.
+    """
+    house_appreciation: float = 0.02
+    state_pension_growth_months_per_decade: int = 3
+    """Months the state pension age drifts later per decade of birth year.
+
+    Named for the seam, not for the Dutch instrument behind it: `TaxRegime.state_pension_date`
+    takes it, and Austria's flat 65 ignores it entirely.
+    """
+    index_tax_allowances: bool = True
+
+    usd_to_eur: Decimal = Decimal("0.851")
+    """Euros per dollar — the assumed **yearly average** rate, which is the one the IRS
+    mandates for the arithmetic that uses it.
+
+    Direction, because getting it backwards is the classic error and this repo has already
+    written it down once for the FBAR feed: this is euros per *one dollar*, the same
+    convention as `prices.py`'s `fx_rate_to_eur`. Inverting it would move every US
+    threshold by ~38 % in the wrong direction.
+
+    **Why an average and not a spot rate.** § 986(a)(1)(A) requires foreign income taxes
+    claimed as a credit to be translated at the average rate for the year they relate to,
+    and Publication 54 lets income received evenly through the year use the yearly average
+    too — which a projection's income is by construction, since it is an annual figure with
+    no dates inside it. So the average is both the mandated rule and the only one a
+    forward projection can honestly apply.
+
+    **Why it is flat, and why that is not laziness.** No structural exchange-rate model
+    beats a random walk out of sample (Meese & Rogoff, 1983, and it has held up), and a
+    random walk's forecast is today's rate carried forward unchanged. Holding it flat is
+    the best available forecast rather than an absence of one. A user who disagrees moves
+    the dial.
+
+    The default is the last rate this repo has a dated source for — the Treasury Reporting
+    Rate of Exchange at 2025-12-31, recorded in `docs/decisions.md`. It is a *dial*, not a
+    tax figure, so it carries no `Provenance`: nothing about 2065 can be sourced.
+    """
+
+    # --- cash buffer (the monthly sweep step) ---
+    cash_buffer_mode: Literal["months", "fixed", "off"] = "months"
+    """"months" sizes the buffer from spending and self-scales with inflation; "fixed"
+    is a flat amount; "off" skips the sweep entirely.
+
+    An explicit mode rather than `cash_buffer_fixed: Decimal | None` where non-None
+    wins: that idiom silently ignores whichever field lost, and a user who sets both
+    gets no signal about which one is live.
+
+    Note that "fixed" with `cash_buffer_fixed = 0` is a hard overdraft floor *and*
+    sweeps every positive euro of cash into investments each month, since the buy
+    threshold is `0 * deadband`. Coherent, but it overrides the household's own
+    CONTRIBUTION flows in practice.
+    """
+    cash_buffer_months: float = 6.0
+    cash_buffer_fixed: Decimal = Decimal(0)
+    cash_buffer_inflation_linked: bool = True
+    """Fixed mode only. A flat nominal buffer decays to roughly half its real value over
+    forty years, and that decay would be invisible in every chart."""
+    cash_buffer_deadband: float = 1.5
+    """Invest only above `target * deadband`, so the engine is not trading every month
+    over rounding. Selling has no deadband: the target is a hard floor."""
+    cash_sweep_order: SweepOrder = "pro_rata"
+
+    # --- withdrawal rule (`_spending_factor`) ---
+    spending_rule: Literal["fixed", "guardrail"] = "fixed"
+    """"fixed" spends every EXPENSE flow as planned. "guardrail" is Guyton-Klinger's
+    capital-preservation rule: it cuts them all by `guardrail_cut` in any run whose
+    withdrawal rate rises above its initial rate times `1 + guardrail_band`, and restores
+    them once the rate is back at or below the initial rate.
+
+    The rule sleeps until drawdown: the first month whose EXPENSE flows plus housing
+    (mortgage payment and VvE) exceed income, so the portfolio funds spending. Flows and
+    housing are the same in every run, so drawdown starts in the same month in all of
+    them; the rates differ. The withdrawal rate uses up to twelve months of funded
+    spending, annualised, plus the tax the portfolio pays (the annual tax and the
+    withdrawal tax of the last calendar year wholly inside the spell; see
+    `_portfolio_tax`), divided by cash plus every account the cash sweep may sell at
+    month-end (an unlocked pension counts; an account before its `liquid_from` does not).
+    Until that first full year closes, the rate leaves tax out; its first bill then joins
+    the starting rate, so only a tax that grows faster than spending moves the rate.
+    A realization tax that rises per withdrawn euro as gains build up (Austrian KESt)
+    counts in full, because it is money leaving the portfolio.
+    Each run starts from its first finite positive rate with a positive balance.
+    A run also cuts when that balance is exhausted and planned expenses plus housing
+    still exceed income. Twelve months in a row of income covering spending end the
+    spell (a career break followed by work), and the next shortfall starts a new one
+    with its own starting rate; a shorter stretch of income inside drawdown changes
+    nothing.
+
+    Read at the close of the month before, so a cut applies the month after, like a
+    flow-change milestone. All EXPENSE flows, because a flow carries no discretionary
+    flag; the mortgage is never cut."""
+    guardrail_band: float = 0.2
+    guardrail_cut: float = 0.1
+
+    def __post_init__(self) -> None:
+        # Validated here because `ScenarioOverrides.assumptions` is `dict[str, object]`,
+        # so a typo'd mode or a nonsense number arrives from the API as an ordinary
+        # value. A deadband below 1 makes the sell and buy thresholds overlap and the
+        # engine churns every month; a negative target makes `surplus` exceed `cash` and
+        # the sweep invests money that does not exist.
+        if self.cash_buffer_mode not in ("months", "fixed", "off"):
+            msg = f"unknown cash_buffer_mode {self.cash_buffer_mode!r}"
+            raise ValueError(msg)
+        if self.cash_sweep_order not in ("pro_rata", "safest_first", "riskiest_first"):
+            msg = f"unknown cash_sweep_order {self.cash_sweep_order!r}"
+            raise ValueError(msg)
+        if self.spending_rule not in ("fixed", "guardrail"):
+            msg = f"unknown spending_rule {self.spending_rule!r}"
+            raise ValueError(msg)
+        if self.cash_buffer_deadband < 1.0:
+            msg = f"cash_buffer_deadband must be >= 1, got {self.cash_buffer_deadband}"
+            raise ValueError(msg)
+        if self.cash_buffer_months < 0 or self.cash_buffer_fixed < 0:
+            msg = "the cash buffer target must not be negative"
+            raise ValueError(msg)
+        # Zero or negative would collapse every dollar threshold to nothing or flip its
+        # sign, and both fail far downstream — inside a tax ladder, as a charge nobody
+        # can explain.
+        if self.usd_to_eur <= 0:
+            msg = f"usd_to_eur must be a positive rate, got {self.usd_to_eur}"
+            raise ValueError(msg)
+
+
+@dataclass(frozen=True)
+class PlanInput:
+    """Everything the engine needs, as plain values. Built by the API layer from the DB."""
+
+    household: Household
+    people: list[Person]
+    accounts: list[Account]
+    cash_flows: list[CashFlow]
+    milestones: list[Milestone]
+    start: date
+    assumptions: Assumptions = field(default_factory=Assumptions)

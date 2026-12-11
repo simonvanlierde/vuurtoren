@@ -11,7 +11,7 @@ import pytest
 from golden_plan import US_HOUSEHOLD, build_seeded_plan
 
 if TYPE_CHECKING:
-    from vuurtoren.engine import PlanInput
+    from vuurtoren.domain import PlanInput
 
 
 @pytest.fixture(scope="session")

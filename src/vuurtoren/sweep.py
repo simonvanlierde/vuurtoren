@@ -5,23 +5,15 @@ no knowledge of what any `tax_treatment` string means. The engine decides how la
 buffer is and which flows are taxable; this module only moves the money.
 """
 
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING
 
 import numpy as np
 
-from vuurtoren.domain import Account, AccountKind
+from vuurtoren.domain import Account, AccountKind, SweepOrder
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
     from datetime import date
-
-SweepOrder = Literal["pro_rata", "safest_first", "riskiest_first"]
-"""How a shortfall is raised. Selling only — buying is always pro-rata.
-
-A withdrawal order is a real, named strategy and it governs roughly thirty years of
-decumulation; a deposit order is not, and pro-rata buying keeps the allocation from
-drifting.
-"""
 
 _SELLABLE_KINDS = (AccountKind.EQUITY, AccountKind.BOND, AccountKind.PENSION)
 """What the sweep may liquidate. PENSION only once past `liquid_from`, and the caller

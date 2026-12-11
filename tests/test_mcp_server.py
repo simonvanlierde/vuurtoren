@@ -27,7 +27,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
     from pathlib import Path
 
-    from vuurtoren.engine import PlanInput
+    from vuurtoren.domain import PlanInput
 
 START = "2026-01-01"
 BASE_FI, NO_GROWTH_FI, NO_GROWTH_DELTA = "2041-06-01", "2053-03-01", 141

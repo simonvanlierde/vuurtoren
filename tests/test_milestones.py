@@ -13,6 +13,7 @@ from test_engine import TODAY, simple_plan
 from vuurtoren.domain import (
     Account,
     AccountKind,
+    Assumptions,
     BuyProperty,
     CashFlow,
     CashFlowKind,
@@ -23,10 +24,11 @@ from vuurtoren.domain import (
     LumpSumIn,
     Milestone,
     Person,
+    PlanInput,
     Retire,
     SellProperty,
 )
-from vuurtoren.engine import Assumptions, PlanInput, Projection, project
+from vuurtoren.engine import Projection, project
 
 FLAT = Assumptions(cash_buffer_mode="off", inflation=0.0)
 

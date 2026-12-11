@@ -7,12 +7,16 @@ import pytest
 
 import vuurtoren.returns
 from test_engine import simple_plan
-from vuurtoren.domain import Account, AccountKind, CashFlow, CashFlowKind, Household
-from vuurtoren.engine import (
+from vuurtoren.domain import (
+    Account,
+    AccountKind,
     Assumptions,
+    CashFlow,
+    CashFlowKind,
+    Household,
     PlanInput,
-    project,
 )
+from vuurtoren.engine import project
 from vuurtoren.returns import (
     BLOCK_YEARS,
     gaussian_returns,

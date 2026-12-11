@@ -13,29 +13,26 @@ from typing import TYPE_CHECKING
 import numpy as np
 import pytest
 
-import vuurtoren.engine
+import vuurtoren.engine.milestones
+import vuurtoren.engine.run
 from test_regime import state as _state
 from vuurtoren.domain import (
     OWNER_TAXED_TREATMENTS,
     Account,
     AccountKind,
+    Assumptions,
     CashFlow,
     CashFlowKind,
     ChangeTaxResidence,
     Household,
     Milestone,
     Person,
+    PlanInput,
     Sex,
 )
-from vuurtoren.engine import (
-    Assumptions,
-    PlanInput,
-    _apply_basis_move,
-    _open_run,
-    _step_up_basis,
-    _with_pension_unlocks,
-    project,
-)
+from vuurtoren.engine import project
+from vuurtoren.engine.run import _open_run, _with_pension_unlocks
+from vuurtoren.engine.tax_year import _apply_basis_move, _step_up_basis
 from vuurtoren.tax.at.config import ATTaxConfig
 from vuurtoren.tax.at.income import (
     income_tax,
@@ -1008,12 +1005,14 @@ def test_a_return_trip_reopens_the_dutch_actual_return_base(
             seen.setdefault(s.year, s)
             return super().annual_investment_tax(s, cfg)
 
-    real_regime_for = vuurtoren.engine.regime_for
-    monkeypatch.setattr(
-        vuurtoren.engine,
-        "regime_for",
-        lambda c: _Watching() if c == "NL" else real_regime_for(c),
-    )
+    real_regime_for = vuurtoren.engine.run.regime_for
+
+    def watching_regime_for(c: str) -> TaxRegime:
+        return _Watching() if c == "NL" else real_regime_for(c)
+
+    # The opening regime and the move's both resolve through `regime_for`.
+    monkeypatch.setattr(vuurtoren.engine.run, "regime_for", watching_regime_for)
+    monkeypatch.setattr(vuurtoren.engine.milestones, "regime_for", watching_regime_for)
     project(replace(plan, milestones=[*plan.milestones, back]))
     first_year_back = seen[2029]
     growth = sum(

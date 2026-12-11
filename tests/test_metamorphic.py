@@ -17,8 +17,8 @@ from hypothesis import HealthCheck, given, settings, strategies as st
 from test_at_regime import _TO_AT, _TO_NL, _vienna_plan
 from test_engine import NO_SWEEP, simple_plan
 from test_solve_retirement import _plan as retirement_plan
-from vuurtoren.domain import CashFlow, CashFlowKind, ChangeTaxResidence, Milestone
-from vuurtoren.engine import PlanInput, project
+from vuurtoren.domain import CashFlow, CashFlowKind, ChangeTaxResidence, Milestone, PlanInput
+from vuurtoren.engine import project
 from vuurtoren.solve import retirement_success, solve_retirement
 from vuurtoren.tax.at.config import ATTaxConfig
 from vuurtoren.tax.at.income import gross_to_net as at_gross_to_net

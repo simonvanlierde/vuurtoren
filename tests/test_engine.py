@@ -10,10 +10,12 @@ from unittest import mock
 import numpy as np
 import pytest
 
-import vuurtoren.engine
+import vuurtoren.engine.milestones
+import vuurtoren.engine.run
 from vuurtoren.domain import (
     Account,
     AccountKind,
+    Assumptions,
     BuyProperty,
     CashFlow,
     CashFlowKind,
@@ -23,15 +25,11 @@ from vuurtoren.domain import (
     LumpSumOut,
     Milestone,
     Person,
+    PlanInput,
     ScenarioOverrides,
 )
-from vuurtoren.engine import (
-    Assumptions,
-    PlanInput,
-    _buffer_target,
-    project,
-    projection_months,
-)
+from vuurtoren.engine import project, projection_months
+from vuurtoren.engine.month import _buffer_target
 from vuurtoren.mortgage import annuity_payment
 from vuurtoren.tax.at.regime import ATTaxRegime
 from vuurtoren.tax.config import TaxConfigBase, defaults_for  # a stub annotates it
@@ -1710,9 +1708,11 @@ def test_a_move_to_nl_taxes_payouts_on_the_dutch_aow_date(
     spy = _PayoutWatchingRegime()
     nl_aow = spy.state_pension_date(birth, sex=None, growth=3)
     assert nl_aow.year > 2056  # the Dutch date is later than the Austrian one
-    real_regime_for = vuurtoren.engine.regime_for
+    real_regime_for = vuurtoren.engine.milestones.regime_for
     monkeypatch.setattr(
-        vuurtoren.engine, "regime_for", lambda c: spy if c == "NL" else real_regime_for(c)
+        vuurtoren.engine.milestones,
+        "regime_for",
+        lambda c: spy if c == "NL" else real_regime_for(c),
     )
     plan = _spender_plan(household=household, people=people, accounts=accounts, milestones=[move])
     project(plan, regime=ATTaxRegime())
@@ -2739,7 +2739,7 @@ def test_year_state_splits_owned_from_joint_holdings() -> None:
 
     A joint account appears whole in every person's `joint` map rather than pre-divided:
     what fraction falls inside a citizenship's net follows from filing status, which is
-    that country's rule and not something engine.py may know (invariant #1).
+    that country's rule and not something the engine may know (invariant #1).
 
     The maps are keyed by `overlay_treatment`, not by the residence treatment, because a
     `CitizenshipOverlay` is their only reader and may never interpret an `nl.*` key. An
@@ -3073,7 +3073,7 @@ def test_an_overlays_year_is_charged_once_and_its_carry_threaded() -> None:
     )
 
     with mock.patch.object(
-        vuurtoren.engine, "overlays_for", return_value=((person, _CountingOverlay()),)
+        vuurtoren.engine.run, "overlays_for", return_value=((person, _CountingOverlay()),)
     ):
         project(plan)
 

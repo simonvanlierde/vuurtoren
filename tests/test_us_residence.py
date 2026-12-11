@@ -6,8 +6,7 @@ from decimal import Decimal
 import numpy as np
 import pytest
 
-from vuurtoren.domain import FilingStatus, Person
-from vuurtoren.engine import Assumptions
+from vuurtoren.domain import Assumptions, FilingStatus, Person
 from vuurtoren.tax.config import defaults_for
 from vuurtoren.tax.overlay import PersonSlice, TreatmentMaps, overlays_for
 from vuurtoren.tax.us.config import USTaxConfig

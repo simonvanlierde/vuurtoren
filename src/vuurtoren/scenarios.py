@@ -17,14 +17,16 @@ from pydantic import BaseModel
 
 from vuurtoren.domain import (
     Account,
+    Assumptions,
     CashFlow,
     Milestone,
+    PlanInput,
     Scenario,
     TaxOverrides,
     needs_owner,
     pension_label,
 )
-from vuurtoren.engine import Assumptions, PlanInput, check_treatments
+from vuurtoren.engine import check_treatments
 from vuurtoren.tax.regime import regime_for
 
 
