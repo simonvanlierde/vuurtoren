@@ -138,6 +138,17 @@ _LIMITATIONS = (
         ),
     ),
     Limitation(
+        direction="understates",
+        nl=(
+            "In het jaar dat je naar Nederland komt, trekt de hypotheekrenteaftrek in "
+            "Box 1 de rente van het hele jaar af, ook die van de maanden vóór je komst."
+        ),
+        en=(
+            "In the year you come to the Netherlands, the Box 1 hypotheekrenteaftrek "
+            "deducts the whole year's interest, including the months before you arrived."
+        ),
+    ),
+    Limitation(
         direction="either",
         nl=(
             "Box 3 rekent met de saldi aan het eind van het jaar, niet met de "

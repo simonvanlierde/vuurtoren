@@ -4703,7 +4703,7 @@
           "person_id"
         ],
         "title": "Retire",
-        "description": "Milestone params: a person stops working.\n\nFrom the month after it fires, the person's own INCOME flows that started before its\nmonth stop for good; joint flows keep flowing, and so do owned flows that start in or\nafter it (their own AOW). A flow carries no job-or-pension flag, so retiring after an\nowned pension has started stops that pension too."
+        "description": "Milestone params: a person stops working.\n\nFrom the month after it fires, the person's own INCOME flows that first paid before its\nmonth stop for good; joint flows keep flowing, and so do owned flows whose first\npayment falls in or after it (their own AOW; a mid-month start first pays the next\nmonth). A flow carries no job-or-pension flag, so retiring after an owned pension has\nstarted stops that pension too."
       },
       "Retire-Output": {
         "properties": {
@@ -4724,7 +4724,7 @@
           "person_id"
         ],
         "title": "Retire",
-        "description": "Milestone params: a person stops working.\n\nFrom the month after it fires, the person's own INCOME flows that started before its\nmonth stop for good; joint flows keep flowing, and so do owned flows that start in or\nafter it (their own AOW). A flow carries no job-or-pension flag, so retiring after an\nowned pension has started stops that pension too."
+        "description": "Milestone params: a person stops working.\n\nFrom the month after it fires, the person's own INCOME flows that first paid before its\nmonth stop for good; joint flows keep flowing, and so do owned flows whose first\npayment falls in or after it (their own AOW; a mid-month start first pays the next\nmonth). A flow carries no job-or-pension flag, so retiring after an owned pension has\nstarted stops that pension too."
       },
       "RetirementOut": {
         "properties": {
