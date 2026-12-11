@@ -4,7 +4,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 const win = new EventTarget();
 vi.stubGlobal("addEventListener", win.addEventListener.bind(win));
 vi.stubGlobal("removeEventListener", win.removeEventListener.bind(win));
-const { isUnsaved, noteSuccess } = await import("./unsaved");
+const { isUnsaved, markSaved, noteResponse, writeCount } = await import("./unsaved");
 
 function reloadAsks() {
   const e = new Event("beforeunload", { cancelable: true });
@@ -12,7 +12,7 @@ function reloadAsks() {
   return e.defaultPrevented;
 }
 
-beforeEach(() => noteSuccess("GET", "export"));
+beforeEach(() => markSaved(writeCount()));
 
 test.each([
   ["PUT", "accounts/3", true],
@@ -22,20 +22,35 @@ test.each([
   ["POST", "project", false],
   ["POST", "reporting/fbar", false],
   ["GET", "accounts", false],
+  ["GET", "export", false],
 ])("%s %s from clean marks unsaved: %s", (method, path, after) => {
-  noteSuccess(method, path);
+  noteResponse(method, path, 200);
   expect(isUnsaved()).toBe(after);
   expect(reloadAsks()).toBe(after);
 });
 
 test.each([
-  ["GET", "export"],
   ["POST", "import"],
   ["DELETE", "households/1/all"],
-])("%s %s clears unsaved edits", (method, path) => {
-  noteSuccess("PUT", "households/1");
+])("a successful %s %s clears unsaved edits, a failed one does not", (method, path) => {
+  noteResponse("PUT", "households/1", 200);
+  noteResponse(method, path, 409);
   expect(reloadAsks()).toBe(true);
-  noteSuccess(method, path);
+  noteResponse(method, path, 200);
+  expect(isUnsaved()).toBe(false);
+  expect(reloadAsks()).toBe(false);
+  noteResponse("PUT", "households/1", 200);
+  noteResponse(method, path, 500);
+  expect(isUnsaved()).toBe(true);
+});
+
+test("an export clears only when no write landed while it ran", () => {
+  noteResponse("PUT", "households/1", 200);
+  const atExport = writeCount();
+  noteResponse("PUT", "accounts/2", 200);
+  markSaved(atExport);
+  expect(isUnsaved()).toBe(true);
+  markSaved(writeCount());
   expect(isUnsaved()).toBe(false);
   expect(reloadAsks()).toBe(false);
 });

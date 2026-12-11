@@ -28,6 +28,7 @@ import {
 import { useLocale, useT } from "../lib/i18n";
 import { getThemePref, setThemePref, type ThemePref } from "../lib/theme";
 import { useRawHash } from "../lib/useHash";
+import { markSaved, writeCount } from "../pyodide/unsaved";
 
 function HouseholdSection({ household }: { household: Household }) {
   const t = useT();
@@ -336,6 +337,7 @@ function BackupSection({ household }: { household: Household | undefined }) {
     setExporting(true);
     try {
       const doc = await fetchExportDoc();
+      const saved = writeCount();
       const url = URL.createObjectURL(
         new Blob([JSON.stringify(doc)], { type: "application/json" }),
       );
@@ -344,6 +346,7 @@ function BackupSection({ household }: { household: Household | undefined }) {
       a.download = "vuurtoren-export.json";
       a.click();
       URL.revokeObjectURL(url);
+      markSaved(saved);
     } finally {
       setExporting(false);
     }

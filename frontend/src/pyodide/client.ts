@@ -4,7 +4,7 @@
 // time. A queued request whose signal aborts (React Query superseding a projection) is
 // dropped before it reaches the worker. The one in flight cannot be interrupted: an abort
 // only rejects its promise, and its late result is ignored.
-import { noteSuccess } from "./unsaved";
+import { noteResponse } from "./unsaved";
 import workerUrl from "./worker.ts?worker&url";
 
 type Pending = { resolve: (r: Response) => void; reject: (e: Error) => void };
@@ -47,13 +47,14 @@ function ensureWorker(): Worker {
       // A 204/304 must be built with a null body: Response throws on any other, even "".
       const body = m.status === 204 || m.status === 304 ? null : m.body;
       const req = pending.get(m.id);
-      if (req && m.status < 300)
-        noteSuccess(req.message.method, req.message.path.slice("/api/".length));
+      if (req) note(req, m.status);
       req?.resolve(new Response(body, { status: m.status, headers: m.headers }));
       settle(m.id);
     } else if (m.type === "error") {
       if (m.id != null) {
-        pending.get(m.id)?.reject(new Error(m.message));
+        const req = pending.get(m.id);
+        if (req) note(req);
+        req?.reject(new Error(m.message));
         settle(m.id);
       } else {
         progressCb("error");
@@ -77,6 +78,9 @@ export function bootWorker(onProgress: (stage: string) => void): Promise<void> {
     w.postMessage({ type: "init", base });
   });
 }
+
+const note = (req: Queued, status?: number) =>
+  noteResponse(req.message.method, req.message.path.slice("/api/".length), status);
 
 const abortError = () => new DOMException("The request was aborted", "AbortError");
 

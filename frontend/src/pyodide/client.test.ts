@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 import { __setWorkerFactory, pyodideFetch } from "./client";
-import { isUnsaved } from "./unsaved";
+import { isUnsaved, markSaved, writeCount } from "./unsaved";
 
 // One fake worker for the whole file: the client keeps its worker for the module's life.
 const listeners: ((e: MessageEvent) => void)[] = [];
@@ -87,15 +87,22 @@ test("resolves a 204 with no body, as every DELETE returns", async () => {
   expect(res.ok).toBe(true);
 });
 
-test("only a write the app accepted marks edits unsaved", async () => {
+// A 4xx is the one answer sure to have written nothing: a 500 or a worker error may
+// come after the commit.
+test.each([
+  ["a 422", { type: "response", status: 422 }, false],
+  ["a 200", { type: "response", status: 200 }, true],
+  ["a 500", { type: "response", status: 500 }, true],
+  ["a worker error", { type: "error", message: "boom" }, true],
+])("a PUT answered by %s marks edits unsaved: %s", async (_name, reply, after) => {
   vi.stubGlobal("addEventListener", vi.fn());
-  const refused = pyodideFetch("PUT", "households/1", { name: "" });
-  respond((posted.at(-1) as { id: number }).id, "{}", 422);
-  await refused;
+  vi.stubGlobal("removeEventListener", vi.fn());
+  const req = pyodideFetch("PUT", "households/1", { name: "Hidde" });
+  const { id } = posted.at(-1) as { id: number };
+  for (const l of listeners) l({ data: { id, headers: [], body: "{}", ...reply } } as MessageEvent);
+  await req.catch(() => {});
+  expect(isUnsaved()).toBe(after);
+  markSaved(writeCount());
   expect(isUnsaved()).toBe(false);
-  const saved = pyodideFetch("PUT", "households/1", { name: "Hidde" });
-  respond((posted.at(-1) as { id: number }).id, "{}");
-  await saved;
-  expect(isUnsaved()).toBe(true);
   vi.unstubAllGlobals();
 });

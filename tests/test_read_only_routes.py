@@ -1,0 +1,30 @@
+"""The browser build's unsaved-edits flag skips the POSTs that only compute.
+
+`frontend/src/pyodide/unsaved.ts` lists them in `READ_ONLY`. These tests pin both halves
+of that premise: the modules serving them never write, and the list names exactly their
+POST routes, so a new compute route that is missing from it fails here.
+"""
+
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+MODULES = [ROOT / "src/vuurtoren/api/compute.py", ROOT / "src/vuurtoren/api/reporting.py"]
+
+
+def test_compute_and_reporting_routes_never_write() -> None:
+    for module in MODULES:
+        writes = re.findall(r"\.(?:commit|add|add_all|delete|merge|flush)\(", module.read_text())
+        assert not writes, f"{module.name} writes to a session: {writes}"
+
+
+def test_unsaved_read_only_list_matches_their_post_routes() -> None:
+    routes = {
+        path
+        for module in MODULES
+        for path in re.findall(r'@router\.post\(\s*"/api/([^"]+)"', module.read_text())
+    }
+    source = (ROOT / "frontend/src/pyodide/unsaved.ts").read_text()
+    block = re.search(r"const READ_ONLY = new Set\(\[(.*?)\]\)", source, re.S)
+    assert block, "READ_ONLY not found in unsaved.ts"
+    assert set(re.findall(r'"([^"]+)"', block.group(1))) == routes

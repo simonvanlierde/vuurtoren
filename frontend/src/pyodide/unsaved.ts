@@ -14,10 +14,14 @@ const READ_ONLY = new Set([
 ]);
 
 let dirty = false;
+// Counts writes, so an export clears the flag only when none landed while it ran.
+let writes = 0;
 const listeners = new Set<() => void>();
 
 function warn(e: BeforeUnloadEvent) {
   e.preventDefault();
+  // Older Chromium and Android WebView ask only when returnValue is set.
+  e.returnValue = true;
 }
 
 function set(next: boolean) {
@@ -29,17 +33,25 @@ function set(next: boolean) {
   for (const l of listeners) l();
 }
 
-/** Records a request the app answered with a 2xx. `path` has no `/api/` prefix or query.
- * Export clears the flag, and so do Import and Start empty: after either one the state is
- * a file the visitor holds or nothing at all. Any other write sets it. */
-export function noteSuccess(method: string, path: string) {
-  if (method === "GET") {
-    if (path === "export") set(false);
-  } else if (path === "import" || /^households\/\d+\/all$/.test(path)) {
-    set(false);
-  } else if (!(method === "POST" && READ_ONLY.has(path))) {
-    set(true);
-  }
+/** Records a finished request. `path` has no `/api/` prefix or query; `status` is
+ * undefined when the worker failed the request outright. Only a 4xx is sure to have
+ * written nothing: a 500 or a worker error may come after the commit, so they count as
+ * writes. A successful Import or Start empty clears the flag, because the state is then
+ * a file the visitor holds or nothing at all. */
+export function noteResponse(method: string, path: string, status?: number) {
+  if (method === "GET" || (method === "POST" && READ_ONLY.has(path))) return;
+  if (status !== undefined && status >= 400 && status < 500) return;
+  writes++;
+  const replaced = path === "import" || /^households\/\d+\/all$/.test(path);
+  set(!(replaced && status !== undefined && status < 300));
+}
+
+/** The write count to pass to `markSaved`, read when the export document arrives. */
+export const writeCount = () => writes;
+
+/** Clears the flag once an export taken at `count` writes is handed to the visitor. */
+export function markSaved(count: number) {
+  if (count === writes) set(false);
 }
 
 export const isUnsaved = () => dirty;

@@ -28,7 +28,8 @@ test("a reload asks first only while edits are unexported", async ({ page }) => 
   expect(await reloadAsks(page)).toBe(false);
 
   await boot(page);
-  const banner = page.getByText("Unsaved changes");
+  // Not "Unsaved changes" alone: the household form says that about an unsaved draft.
+  const banner = page.getByText(/Unsaved changes: export them/);
   await expect(banner).toHaveCount(0);
   const name = page.getByLabel("Name", { exact: true });
   await name.fill("Renamed household");

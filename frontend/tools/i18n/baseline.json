@@ -1237,7 +1237,7 @@
     "demo.gate.retry": "Opnieuw proberen",
     "demo.exampleData": "Voorbeeldhuishouden, niet het jouwe.",
     "demo.exampleData.replace": "Vervang het bij Instellingen.",
-    "demo.banner.unsaved": "Niet-opgeslagen wijzigingen: exporteer ze via Instellingen, anders gooit herladen ze weg.",
+    "demo.banner.unsaved": "Niet-geëxporteerde wijzigingen: exporteer ze via Instellingen, anders gooit herladen ze weg.",
     "demo.banner.reload": "Herladen gooit je wijzigingen weg, dus exporteer ze eerst via Instellingen.",
     "demo.banner": "Je gegevens verlaten deze browser nooit: de Netwerk-tab toont alleen deze site en de gecompileerde Python-pakketten van cdn.jsdelivr.net.",
     "demo.banner.dismiss": "Sluiten",
