@@ -9,7 +9,7 @@ import {
   useHouseholds,
 } from "./api";
 import { monthsAfter, todayLocal } from "./dates";
-import { useLocale } from "./i18n";
+import { type Locale, useLocale } from "./i18n";
 import { parseAmountInput } from "./money";
 import { DEFAULT_REAL_TERMS, decodeShareState, encodeShareState, floorFieldText } from "./urlHash";
 import { useDebouncedValue } from "./useDebouncedValue";
@@ -17,11 +17,72 @@ import { NEW_MILESTONE_HASH } from "./useHash";
 
 // Server defaults (`AssumptionsIn` in `api/schemas.py`) — mirrored here only for the sliders'
 // starting position; omitted fields in the request keep the server's own defaults.
-const DEFAULT_INFLATION = 0.02;
-const DEFAULT_SWR = 0.04;
-const DEFAULT_HOUSE_APPRECIATION = 0.02;
-const DEFAULT_GUARDRAIL_BAND = 0.2;
-const DEFAULT_GUARDRAIL_CUT = 0.1;
+// usePlanState.test.ts checks them against lib/openapi.json.
+export const DEFAULT_INFLATION = 0.02;
+export const DEFAULT_SWR = 0.04;
+export const DEFAULT_HOUSE_APPRECIATION = 0.02;
+export const DEFAULT_GUARDRAIL_BAND = 0.2;
+export const DEFAULT_GUARDRAIL_CUT = 0.1;
+
+export type PlanInputs = {
+  start: string;
+  inflation: number;
+  swr: number;
+  houseAppreciation: number;
+  guardrail: boolean;
+  guardrailBand: number;
+  guardrailCut: number;
+  /** Live tax edits by tax year; a year with no fields sends nothing. */
+  overrides: Record<number, Record<string, string>>;
+  /** The edits are keyed by this country; with no household yet they are not sent. */
+  taxCountry: string | undefined;
+  previewOverrides: InlineOverrides | null;
+};
+
+/** The plan every analysis runs on: Solve, Sweep and Early retirement send it with their
+ * own knobs. The Monte Carlo floor is not part of it; `withFloor` adds that. */
+export function planRequest(p: PlanInputs): PlanRequestBody {
+  const body: PlanRequestBody = {
+    start: p.start,
+    assumptions: {
+      inflation: p.inflation,
+      swr: p.swr,
+      house_appreciation: p.houseAppreciation,
+      // An off guardrail sends nothing, so the request is the one it was before.
+      ...(p.guardrail && {
+        spending_rule: "guardrail",
+        guardrail_band: p.guardrailBand,
+        guardrail_cut: p.guardrailCut,
+      }),
+    },
+  };
+  // A drawer preview and live tax edits travel together as one unsaved scenario.
+  if (p.previewOverrides) body.overrides = p.previewOverrides;
+  const byYear = Object.fromEntries(
+    Object.entries(p.overrides).filter(([, fields]) => Object.keys(fields).length > 0),
+  );
+  if (Object.keys(byYear).length > 0 && p.taxCountry) {
+    body.overrides = { ...body.overrides, tax: { [p.taxCountry]: byYear } };
+  }
+  return body;
+}
+
+/** The bequest floor field as a number, or undefined for none (plain solvency). */
+export function parseFloor(text: string, locale: Locale): number | undefined {
+  const parsed = parseAmountInput(text, locale);
+  return parsed === null ? undefined : Number(parsed);
+}
+
+export function withFloor(body: PlanRequestBody, floor: number | undefined): ProjectRequestBody {
+  return floor === undefined ? body : { ...body, min_end_net_worth: floor };
+}
+
+/** A saved-scenario column: the API rejects `scenario_id` together with `overrides`, and
+ * live edits must not leak into a saved scenario's column anyway. */
+export function scenarioBody(request: ProjectRequestBody): ProjectRequestBody {
+  const { overrides: _overrides, ...rest } = request;
+  return rest;
+}
 
 export function usePlanState() {
   const households = useHouseholds();
@@ -38,8 +99,7 @@ export function usePlanState() {
   const [houseAppreciation, setHouseAppreciation] = useState(
     shared.houseAppreciation ?? DEFAULT_HOUSE_APPRECIATION,
   );
-  // The spending guardrail (`Assumptions.spending_rule` in `engine.py`). Off by default,
-  // and an off guardrail sends nothing, so the request is the one it was before.
+  // The spending guardrail (`Assumptions.spending_rule` in `engine.py`). Off by default.
   const [guardrail, setGuardrail] = useState(shared.guardrail ?? false);
   const [guardrailBand, setGuardrailBand] = useState(
     shared.guardrailBand ?? DEFAULT_GUARDRAIL_BAND,
@@ -83,52 +143,37 @@ export function usePlanState() {
     setGuardrailCut(DEFAULT_GUARDRAIL_CUT);
   }
 
-  // The plan every analysis runs on: Solve, Sweep and Early retirement send it with their
-  // own knobs. The Monte Carlo floor is not part of it; `requestBody` adds that.
-  const analysisBase: PlanRequestBody = useMemo(() => {
-    const body: PlanRequestBody = {
-      start,
-      assumptions: {
+  const taxCountry = household?.tax_country;
+  const analysisBase = useMemo(
+    () =>
+      planRequest({
+        start,
         inflation,
         swr,
-        house_appreciation: houseAppreciation,
-        ...(guardrail && {
-          spending_rule: "guardrail",
-          guardrail_band: guardrailBand,
-          guardrail_cut: guardrailCut,
-        }),
-      },
-    };
-    // A drawer preview and live tax edits travel together as one unsaved scenario.
-    if (previewOverrides) body.overrides = previewOverrides;
-    if (hasEdits && household) {
-      const byYear = Object.fromEntries(
-        Object.entries(overrides).filter(([, fields]) => Object.keys(fields).length > 0),
-      );
-      body.overrides = { ...body.overrides, tax: { [household.tax_country]: byYear } };
-    }
-    return body;
-  }, [
-    start,
-    inflation,
-    swr,
-    houseAppreciation,
-    guardrail,
-    guardrailBand,
-    guardrailCut,
-    overrides,
-    hasEdits,
-    household,
-    previewOverrides,
-  ]);
-
-  // The bequest floor as a number, or undefined for none (plain solvency).
-  const parsedFloor = parseAmountInput(minEndNetWorth, locale);
-  const floor = parsedFloor === null ? undefined : Number(parsedFloor);
-  const requestBody: ProjectRequestBody = useMemo(
-    () => (floor === undefined ? analysisBase : { ...analysisBase, min_end_net_worth: floor }),
-    [analysisBase, floor],
+        houseAppreciation,
+        guardrail,
+        guardrailBand,
+        guardrailCut,
+        overrides,
+        taxCountry,
+        previewOverrides,
+      }),
+    [
+      start,
+      inflation,
+      swr,
+      houseAppreciation,
+      guardrail,
+      guardrailBand,
+      guardrailCut,
+      overrides,
+      taxCountry,
+      previewOverrides,
+    ],
   );
+
+  const floor = parseFloor(minEndNetWorth, locale);
+  const requestBody = useMemo(() => withFloor(analysisBase, floor), [analysisBase, floor]);
 
   // Re-run on slider *commit*, not every drag frame (see `useDebouncedValue`).
   // `isCalculating` is true while a change is settling: it drives the "calculating…" cue.
@@ -139,12 +184,7 @@ export function usePlanState() {
     const { min_end_net_worth: _floor, ...rest } = deferredRequest;
     return rest;
   }, [deferredRequest]);
-  // Saved-scenario columns: the API rejects `scenario_id` together with `overrides`, and
-  // live edits must not leak into a saved scenario's column anyway.
-  const scenarioBase: ProjectRequestBody = useMemo(() => {
-    const { overrides: _overrides, ...rest } = deferredRequest;
-    return rest;
-  }, [deferredRequest]);
+  const scenarioBase = useMemo(() => scenarioBody(deferredRequest), [deferredRequest]);
 
   function shareUrl(): string {
     const hash = encodeShareState({
