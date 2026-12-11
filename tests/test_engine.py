@@ -3519,6 +3519,28 @@ def test_box3_actual_return_deducts_debt_interest(
     assert 2_500 < without_debt[2026] - seen[2026][0] < 2_600
 
 
+def test_box3_actual_return_matches_the_worked_debt_example(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Belastingdienst 2025 rekenvoorbeelden: 2,000 + 12,500 - 1,500 = 13,000 actual return.
+
+    The balances (100,000 bank, 150,000 investments, 50,000 debt) are the example's. Each
+    nominal rate compounds monthly to the example's year: 2%, 1/12 and 3% effective.
+    """
+    seen = _spy_actual_returns(monkeypatch)
+
+    def nominal(effective: float) -> float:
+        return 12.0 * ((1.0 + effective) ** (1.0 / 12.0) - 1.0)
+
+    accounts = [
+        _account(1, AccountKind.CASH, "nl.box3_bank", 100_000, nominal(0.02)),
+        _account(2, AccountKind.EQUITY, "nl.box3_investment", 150_000, nominal(1 / 12)),
+        _account(3, AccountKind.DEBT, "nl.box3_debt", -50_000, nominal(0.03)),
+    ]
+    project(_two_people_plan(country="NL", partners=True, accounts=accounts))
+    assert seen[2026][0] == pytest.approx(13_000.0)
+
+
 def test_net_swr_drag_offsets_the_wwr_loss_carry() -> None:
     """The FI-year drag is the tax the engine charged, loss carry included (issue 86).
 

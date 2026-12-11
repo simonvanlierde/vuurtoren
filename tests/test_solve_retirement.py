@@ -345,6 +345,17 @@ def test_retirement_success_reports_the_month_it_was_asked_about() -> None:
     assert last.retire_date == months[-2]
 
 
+@pytest.mark.parametrize("at_month", [-1, 12, 13])
+def test_retirement_success_refuses_a_month_outside_the_plan(at_month: int) -> None:
+    """The one-year plan places a milestone in months 0 to 11; month 12 is its end balance."""
+    plan = _one_year_plan()
+    assert len(projection_months(plan)) == 13
+    with pytest.raises(ValueError, match=r"^retirement month .* window 0 to 11$"):
+        retirement_success(
+            plan, at_month=at_month, n_runs=1, person_ids=[1], residual_monthly=Decimal(0)
+        )
+
+
 def test_a_single_run_retirement_is_the_deterministic_projection() -> None:
     """With one run there is no Monte Carlo: the fixed returns, and run 0's FI date."""
     plan = _plan()

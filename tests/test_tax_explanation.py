@@ -10,11 +10,15 @@ import pytest
 from test_engine import NO_SWEEP, simple_plan
 from vuurtoren.domain import Account, AccountKind, CashFlow, CashFlowKind, Person, ScenarioOverrides
 from vuurtoren.engine import project
-from vuurtoren.tax.config import resolve_tax_config
+from vuurtoren.tax.config import Unit, resolve_tax_config
+from vuurtoren.tax.explanation import TaxCalculation, TaxParameterUsed
 from vuurtoren.tax.nl.box1 import box1_steps, box1_tax_array, net_housing_tax_effect_array
 from vuurtoren.tax.nl.box3 import box3_tax_array
 from vuurtoren.tax.nl.config import NLTaxConfig, defaults_for
 from vuurtoren.tax.nl.explanation import NLTaxExplanation
+from vuurtoren.tax.nl.regime import BANK, DEBT, INVESTMENT
+from vuurtoren.tax.overlay import TreatmentMaps
+from vuurtoren.tax.regime import YearState
 
 
 @pytest.mark.parametrize("partners", [False, True])
@@ -323,3 +327,419 @@ def test_bracket_sources_include_both_overridden_boundaries(aow_date: date | Non
         for name in expected & {"box1_bracket_1_to", "box1_bracket_2_to"}:
             assert Decimal(step.parameters[name].value) == getattr(cfg, name)
             assert step.parameters[name].status == "user"
+
+
+# What the tax-year panel shows: each step's Dutch rule, its value as displayed, its unit
+# and the parameters it cites. Figures are the 2026 Belastingdienst values in
+# tax/nl/parameters.yaml; every amount below is derived by hand from them.
+CFG_2026 = defaults_for("NL", 2026, expect=NLTaxConfig)
+_BOX1_RATES = {"box1_rate_1", "box1_rate_2", "box1_rate_3"}
+_LABOUR = {
+    "labour_credit_rate_1",
+    "labour_credit_knot_1",
+    "labour_credit_base_2",
+    "labour_credit_rate_2",
+    "labour_credit_knot_2",
+    "labour_credit_base_3",
+    "labour_credit_rate_3",
+    "labour_credit_knot_3",
+    "labour_credit_max",
+    "labour_credit_phaseout_rate",
+}
+
+
+def _shown(calculation: TaxCalculation) -> list[tuple[str, str, str, set[str]]]:
+    return [(s.rule, s.value, s.unit, set(s.parameters)) for s in calculation.steps]
+
+
+def _state(
+    year: int = 2026,
+    *,
+    by_owner: dict[int | None, TreatmentMaps] | None = None,
+    home: float = 0.0,
+    interest: float = 0.0,
+    gain: float | None = None,
+    carry: dict[int | None, np.ndarray] | None = None,
+) -> YearState:
+    return YearState(
+        year=year,
+        home_value=np.array([home]),
+        mortgage_interest_paid=np.array([interest]),
+        fiscal_partners=False,
+        by_owner=by_owner or {},
+        investment_gain=None if gain is None else np.array([gain]),
+        residence_carry=carry,
+    )
+
+
+def _box1_schedule(
+    when: str, share: str, b1: str, general: str, elderly: str, *, aow: bool
+) -> list[tuple[str, str, str, set[str]]]:
+    general_fields = (
+        {
+            "general_credit_max_aow",
+            "general_credit_phaseout_from",
+            "general_credit_phaseout_rate_aow",
+        }
+        if aow
+        else {"general_credit_max", "general_credit_phaseout_from", "general_credit_phaseout_rate"}
+    )
+    return [
+        (f"Aandeel van het jaar {when}", share, "rate", {"aow_premium_rate"}),
+        (
+            f"Schijf 1 {when}",
+            b1,
+            "currency",
+            {"box1_rate_1", "box1_bracket_1_to"} | ({"aow_premium_rate"} if aow else set()),
+        ),
+        (
+            f"Schijf 2 {when}",
+            "0.00",
+            "currency",
+            {"box1_rate_2", "box1_bracket_1_to", "box1_bracket_2_to"},
+        ),
+        (f"Schijf 3 {when}", "0.00", "currency", {"box1_rate_3", "box1_bracket_2_to"}),
+        (f"Algemene heffingskorting {when}", general, "currency", general_fields),
+        (f"Arbeidskorting {when}", "0.00", "currency", _LABOUR),
+        (
+            f"Ouderenkorting {when}",
+            elderly,
+            "currency",
+            {"elderly_credit_max", "elderly_credit_phaseout_from", "elderly_credit_phaseout_rate"},
+        ),
+    ]
+
+
+def _payout_income(income: str, tax: str, b1_below: str, b1_aow: str) -> list:
+    """Half a year below and half at AOW age, no labour income, a 10,000 payout."""
+    return [
+        ("Ingevoerd netto jaarinkomen", "0.00", "currency", _BOX1_RATES),
+        ("Lijfrente-uitkering (bruto)", "10000.00", "currency", {"box1_rate_1"}),
+        ("Belastbaar Box 1-inkomen (bruto terugberekend)", income, "currency", _BOX1_RATES),
+        ("Arbeidsinkomen (bruto terugberekend)", "0.00", "currency", _BOX1_RATES),
+        # General credit 3,115 and 1,556 below the 29,736 phase-out; elderly 2,067.
+        *_box1_schedule("(vóór AOW-leeftijd)", "0.5", b1_below, "3115.00", "0.00", aow=False),
+        *_box1_schedule("(AOW-leeftijd)", "0.5", b1_aow, "1556.00", "2067.00", aow=True),
+        (
+            "Box 1 na kortingen, per AOW-deel begrensd op nul en gewogen",
+            tax,
+            "currency",
+            _BOX1_RATES,
+        ),
+    ]
+
+
+def test_payout_explanation_shows_each_rule_value_and_owner() -> None:
+    """AOW age reached in July 2026: both schedules, each with its own rules and credits.
+
+    10,000 x 35.75% = 3,575 less the 3,115 general credit leaves 460 below AOW age;
+    10,000 x 17.85% = 1,785 is covered by 1,556 + 2,067 at AOW age. Half of each: 230.
+    """
+    recorder = NLTaxExplanation(2026)
+    due = recorder.withdrawal_tax(
+        np.array([10000.0]),
+        treatment="nl.box1_pension",
+        realized_gain=np.zeros(1),
+        owner_person_id=2,
+        owner_income=np.zeros(1),
+        owner_state_pension_date=date(2026, 7, 1),
+        year=2026,
+        cfg=CFG_2026,
+    )
+    np.testing.assert_allclose(due, [230.0], atol=1e-9)
+    before, including, payout = recorder.payouts[2]
+    assert [c.label for c in recorder.payouts[2]] == [
+        "Box 1 — vóór lijfrente-uitkering",
+        "Box 1 — inclusief lijfrente-uitkering",
+        "Box 1 — belasting op lijfrente-uitkering",
+    ]
+    assert {c.person_id for c in recorder.payouts[2]} == {2}
+    assert _shown(before) == _payout_income("0.00", "0.00", "0.00", "0.00")
+    assert _shown(including) == _payout_income("10000.00", "230.00", "3575.00", "1785.00")
+    assert _shown(payout) == [
+        (
+            "Belasting inclusief uitkering - belasting vóór uitkering",
+            "230.00",
+            "currency",
+            _BOX1_RATES,
+        )
+    ]
+    assert recorder.calculations == [before, including, payout]
+
+
+def test_a_zero_payout_adds_nothing_to_the_income() -> None:
+    """With no uitkering the income before and including it are the same 0.00."""
+    recorder = NLTaxExplanation(2026)
+    recorder.withdrawal_tax(
+        np.zeros(1),
+        treatment="nl.box1_pension",
+        realized_gain=np.zeros(1),
+        owner_person_id=1,
+        owner_income=np.zeros(1),
+        owner_state_pension_date=None,
+        year=2026,
+        cfg=CFG_2026,
+    )
+    rule = "Belastbaar Box 1-inkomen (bruto terugberekend)"
+    assert [
+        step.value for c in recorder.payouts[1][:2] for step in c.steps if step.rule == rule
+    ] == ["0.00", "0.00"]
+
+
+@pytest.mark.parametrize(
+    ("treatment", "year"), [("nl.box3_investment", 2026), ("nl.box1_pension", 2027)]
+)
+def test_payout_explanation_skips_untaxed_sales_and_other_years(treatment: str, year: int) -> None:
+    """Only a taxed payout in the explained year is shown."""
+    recorder = NLTaxExplanation(2026)
+    recorder.withdrawal_tax(
+        np.array([10000.0]),
+        treatment=treatment,
+        realized_gain=np.zeros(1),
+        owner_person_id=1,
+        owner_income=np.zeros(1),
+        owner_state_pension_date=None,
+        year=year,
+        cfg=CFG_2026,
+    )
+    assert recorder.payouts == {}
+
+
+_FORFAIT_2026 = [
+    ("Banktegoeden (modelpeildatum: einde jaar)", "100000.00", "currency", {"box3_forfait_bank"}),
+    (
+        "Overige bezittingen (modelpeildatum: einde jaar)",
+        "200000.00",
+        "currency",
+        {"box3_forfait_investments"},
+    ),
+    (
+        "Schulden, inclusief roodstand",
+        "20000.00",
+        "currency",
+        {"box3_debt_threshold_per_person"},
+    ),
+    (
+        "Aftrekbare schulden na schuldendrempel",
+        "16200.00",
+        "currency",
+        {"box3_debt_threshold_per_person"},
+    ),
+    ("Rendementsgrondslag", "283800.00", "currency", {"box3_debt_threshold_per_person"}),
+    ("Heffingsvrij vermogen", "59357.00", "currency", {"box3_allowance_per_person"}),
+    ("Forfaitair rendement spaargeld", "1280.00", "currency", {"box3_forfait_bank"}),
+    (
+        "Forfaitair rendement overige bezittingen",
+        "12000.00",
+        "currency",
+        {"box3_forfait_investments"},
+    ),
+    (
+        "Forfaitair rendement aftrekbare schulden",
+        "437.40",
+        "currency",
+        {"box3_forfait_debt"},
+    ),
+    (
+        "Forfaitair rendement spaargeld + beleggingen - schulden",
+        "12842.60",
+        "currency",
+        {"box3_forfait_bank", "box3_forfait_investments", "box3_forfait_debt"},
+    ),
+    # A share, not euros: 224,443 / 283,800, unrounded.
+    (
+        "Belastbaar aandeel na heffingsvrij vermogen",
+        str(224443 / 283800),
+        "rate",
+        {"box3_allowance_per_person"},
+    ),
+    (
+        "Voordeel uit sparen en beleggen (forfaitair)",
+        "10156.56",
+        "currency",
+        {"box3_allowance_per_person"},
+    ),
+    (
+        "Belastbaar rendement (na tegenbewijs of verliesverrekening)",
+        "10156.56",
+        "currency",
+        {"box3_rate"},
+    ),
+    ("Box 3-belasting", "3656.36", "currency", {"box3_rate"}),
+]
+
+
+def test_box3_explanation_shows_each_forfait_step_once() -> None:
+    """The 2026 forfait: 12,842.60 x 224,443 / 283,800 = 10,156.56; x 36% = 3,656.36.
+
+    The engine asks again with hypothetical balances; the first assessment stays.
+    """
+    balances: dict[str | None, np.ndarray] = {
+        BANK: np.array([100000.0]),
+        INVESTMENT: np.array([200000.0]),
+        DEBT: np.array([-20000.0]),
+    }
+    recorder = NLTaxExplanation(2026)
+    s = _state(by_owner={None: TreatmentMaps(balances=balances)})
+    np.testing.assert_array_equal(recorder.annual_investment_tax(s, CFG_2026), [3656.36])
+    recorder.annual_investment_tax(_state(), CFG_2026)
+    recorder.annual_investment_tax(
+        _state(2027, by_owner={None: TreatmentMaps(balances=balances)}), CFG_2026
+    )
+    [box3] = recorder.box3
+    assert (box3.label, box3.person_id) == ("Box 3", None)
+    assert _shown(box3) == _FORFAIT_2026
+    assert recorder.totals == {"investment_tax": "3656.36"}
+
+
+def test_box3_explanation_names_each_non_partner() -> None:
+    """Two non-partners with 100,000 each: 1,280 x 40,643 / 100,000 = 520.23; x 36% = 187.28."""
+    owned: dict[int | None, TreatmentMaps] = {
+        p: TreatmentMaps(balances={BANK: np.array([100000.0])}) for p in (1, 2)
+    }
+    recorder = NLTaxExplanation(2026)
+    recorder.annual_investment_tax(_state(by_owner=owned), CFG_2026)
+    assert [(c.person_id, c.steps[-1].value) for c in recorder.box3] == [
+        (1, "187.28"),
+        (2, "187.28"),
+    ]
+    assert recorder.totals == {"investment_tax": "374.56"}
+
+
+def test_box3_explanation_cites_the_wwr_rate_from_2028() -> None:
+    """A 2028 actual return of 15,000 less the 1,800 heffingsvrij inkomen: 13,200 x 36%."""
+    cfg = defaults_for("NL", 2028, expect=NLTaxConfig)
+    s = _state(
+        2028,
+        by_owner={None: TreatmentMaps(balances={INVESTMENT: np.array([100000.0])})},
+        gain=15000.0,
+    )
+    recorder = NLTaxExplanation(2028)
+    recorder.annual_investment_tax(s, cfg)
+    taxed = {step.rule: step for step in recorder.box3[0].steps}
+    tax = taxed["Box 3-belasting"]
+    assert (tax.value, set(tax.parameters)) == ("4752.00", {"wwr_rate"})
+    assert set(taxed["Belastbaar rendement (na tegenbewijs of verliesverrekening)"].parameters) == {
+        "wwr_rate"
+    }
+
+
+def test_box3_explanation_offsets_each_non_partners_own_loss() -> None:
+    """2028, A carries a 4,000 loss: 15,000 - 1,800 = 13,200, less 4,000 is 9,200 x 36%."""
+    owned: dict[int | None, TreatmentMaps] = {
+        p: TreatmentMaps(
+            balances={INVESTMENT: np.array([100000.0])},
+            value_growth={INVESTMENT: np.array([growth])},
+        )
+        for p, growth in ((1, 15000.0), (2, 0.0))
+    }
+    s = _state(2028, by_owner=owned, gain=15000.0, carry={1: np.array([4000.0])})
+    recorder = NLTaxExplanation(2028)
+    recorder.annual_investment_tax(s, defaults_for("NL", 2028, expect=NLTaxConfig))
+    shown = [(c.person_id, {step.rule: step.value for step in c.steps}) for c in recorder.box3]
+    assert [
+        (person, steps["Verrekenbaar verlies uit eerdere jaren"], steps["Box 3-belasting"])
+        for person, steps in shown
+    ] == [(1, "4000.00", "3312.00"), (2, "0.00", "0.00")]
+
+
+def test_housing_explanation_shows_each_step_and_the_total() -> None:
+    """2026: forfait 500,000 x 0.35% = 1,750; (10,000 - 1,750) x 37.56% = 3,098.70 back."""
+    recorder = NLTaxExplanation(2026)
+    s = _state(home=500000.0, interest=10000.0)
+    np.testing.assert_array_equal(recorder.annual_housing_adjustment(s, CFG_2026), [3098.70])
+    recorder.annual_housing_adjustment(replace(s, home_value=np.zeros(1)), CFG_2026)
+    recorder.annual_housing_adjustment(replace(s, year=2027), CFG_2026)
+    [housing] = recorder.housing
+    assert (housing.label, housing.person_id) == ("Box 1 — eigen woning", None)
+    assert _shown(housing) == [
+        (
+            "WOZ in het model (verkochte woning naar maanden gewogen)",
+            "500000.00",
+            "currency",
+            {"ewf_rate"},
+        ),
+        ("Betaalde hypotheekrente", "10000.00", "currency", {"hra_max_rate"}),
+        (
+            "Eigenwoningforfait",
+            "1750.00",
+            "currency",
+            {"ewf_rate", "ewf_threshold", "ewf_high_rate"},
+        ),
+        # The Wet Hillen share is a rate: 71.867% in 2026.
+        (
+            "Aftrek wegens geen of geringe eigenwoningschuld (Wet Hillen)",
+            "0.71867",
+            "rate",
+            {"hillen_rate", "hillen_phaseout_per_year"},
+        ),
+        (
+            "Netto belastingvoordeel eigen woning (+ is teruggave)",
+            "3098.70",
+            "currency",
+            {"hra_max_rate"},
+        ),
+    ]
+    assert recorder.totals == {"housing_adjustment": "3098.7"}
+    assert recorder.calculations == [housing]
+
+
+@pytest.mark.parametrize(
+    ("value", "shown"), [(0.125, "0.13"), (2.5, "2.50"), (-0.125, "-0.13"), (1e-3, "0.00")]
+)
+def test_step_rounds_euros_half_up_to_the_cent(value: float, shown: str) -> None:
+    """Belastingdienst rounds half a cent up; half-even would show 0.12 for 0.125."""
+    step = NLTaxExplanation._step(CFG_2026, "r", np.array([value]), ())  # noqa: SLF001
+    assert (step.value, step.unit) == (shown, "currency")
+    rate = NLTaxExplanation._step(CFG_2026, "r", np.array([value]), (), "rate")  # noqa: SLF001
+    assert (rate.value, rate.unit) == (str(value), "rate")
+
+
+def test_step_cites_each_parameter_with_its_source() -> None:
+    """The 2026 bank forfait (1.28%, provisional) and bracket bound (38,883, final)."""
+    step = NLTaxExplanation._step(  # noqa: SLF001
+        CFG_2026, "r", np.zeros(1), ("box3_forfait_bank", "box1_bracket_1_to")
+    )
+    bank = "https://www.belastingdienst.nl/wps/wcm/connect/nl/box-3/content/berekening-box-3-inkomen-2026"
+    box1 = (
+        "https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/prive/"
+        "inkomstenbelasting/heffingskortingen_boxen_tarieven/boxen_en_tarieven/box_1/box_1"
+    )
+    assert step.parameters == {
+        "box3_forfait_bank": TaxParameterUsed(
+            value="0.0128",
+            unit=Unit.RATE,
+            source_year=2026,
+            status="provisional",
+            source=bank,
+            sources=[bank],
+            verified_on="2026-07-23",
+        ),
+        "box1_bracket_1_to": TaxParameterUsed(
+            value="38883",
+            unit=Unit.MONEY,
+            source_year=2026,
+            status="final",
+            source=box1,
+            sources=[box1],
+            verified_on="2026-10-21",
+        ),
+    }
+
+
+def test_step_cites_every_source_of_a_parameter() -> None:
+    """The 2027 first-bracket rate (35.84%) rests on three parliamentary documents."""
+    cfg = defaults_for("NL", 2027, expect=NLTaxConfig)
+    step = NLTaxExplanation._step(cfg, "r", np.zeros(1), ("box1_rate_1",))  # noqa: SLF001
+    sources = [
+        "https://www.eerstekamer.nl/behandeling/20261109/nader_gewijzigd_amendement_van_de/document3/f=/vn2lexd287t9.pdf",
+        "https://www.rijksfinancien.nl/sites/default/files/bestanden/belastingplan-2027/pakket-belastingplan-2027/Fiscale-sleuteltabel-2027-incl-correctie-tarieven-energiebelasting-zelfstandigenaftrek.pdf",
+        "https://www.eerstekamer.nl/behandeling/20261111/gewijzigd_amendement_van_de_leden/document3/f=/vn2lemt18mh5.pdf",
+    ]
+    used = step.parameters["box1_rate_1"]
+    assert (used.value, used.status, used.source, used.sources) == (
+        "0.3584",
+        "proposed",
+        sources[0],
+        sources,
+    )
