@@ -157,6 +157,9 @@ def _open(raw: bytearray, deadline: float) -> sqlite3.Connection:
     db.text_factory = lambda b: b.decode(errors="replace")
     db.setconfig(sqlite3.SQLITE_DBCONFIG_DEFENSIVE, True)  # noqa: FBT003 -- positional-only
     db.setconfig(sqlite3.SQLITE_DBCONFIG_TRUSTED_SCHEMA, False)  # noqa: FBT003 -- positional-only
+    # A generated column can build a string of gigabytes in one step, which the deadline
+    # cannot interrupt. Actual's own values are names and ids, far under 1 MiB.
+    db.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, 1 << 20)
     db.deserialize(raw)
     db.execute("PRAGMA query_only = ON")
     db.execute("PRAGMA cell_size_check = ON")
@@ -192,6 +195,17 @@ def read_actual_export(data: bytes, today: date | None = None) -> ActualPreview:
     partly covers is dropped. Each average is the window's total over its months,
     rounded to the cent.
     """
+    try:
+        return _read_export(data, today)
+    except ActualImportError:
+        raise
+    except (ValueError, RecursionError) as e:
+        # A date at the calendar's edge, or JSON nested past the recursion limit.
+        msg = f"The file holds a value Actual does not write ({e})."
+        raise ActualImportError(msg) from e
+
+
+def _read_export(data: bytes, today: date | None) -> ActualPreview:
     members = _members(data)
     budget_name = _budget_name(members["metadata.json"])
     deadline = time.monotonic() + QUERY_SECONDS

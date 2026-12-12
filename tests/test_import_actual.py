@@ -330,6 +330,14 @@ def _bad_utf8_name() -> bytes:
 _ROW = "WHERE amount = -41234 AND date = 20260310"
 
 
+def _without_views() -> str:
+    """SQL dropping the fixture's views, which pin the columns they read."""
+    db = sqlite3.connect(":memory:")
+    db.deserialize(_members()["db.sqlite"])
+    views = db.execute("SELECT name FROM sqlite_schema WHERE type = 'view'").fetchall()
+    return "".join(f"DROP VIEW {name};" for (name,) in views)
+
+
 @pytest.mark.parametrize(
     ("data", "status"),
     [
@@ -355,6 +363,19 @@ _ROW = "WHERE amount = -41234 AND date = 20260310"
         pytest.param(_with_sql("UPDATE accounts SET name = x'00ff'"), 200, id="blob-name"),
         pytest.param(_zip({"db.sqlite": b"", "metadata.json": b"{}"}), 422, id="empty-db"),
         pytest.param(_bad_utf8_name(), 422, id="bad-utf8-member-name"),
+        pytest.param(_with_sql("UPDATE transactions SET date = 99991215"), 422, id="year-9999"),
+        pytest.param(_with_sql("UPDATE transactions SET date = 10101"), 422, id="year-1"),
+        pytest.param(_zip({**_members(), "metadata.json": b"[" * 200_000}), 422, id="deep-json"),
+        pytest.param(
+            # Past the 1 MiB string limit; at 400 MB it took 29 s and 4.6 GB before the limit.
+            _with_sql(
+                _without_views()
+                + "ALTER TABLE accounts DROP COLUMN name; ALTER TABLE accounts ADD COLUMN"
+                " name TEXT GENERATED ALWAYS AS (hex(zeroblob(2000000))) VIRTUAL"
+            ),
+            422,
+            id="huge-generated-name",
+        ),
     ],
 )
 def test_an_odd_value_is_never_a_500(data: bytes, status: int) -> None:
