@@ -47,8 +47,9 @@ On a pull request, CI's "API breaking changes" job runs
 `openapi.json` against the pull request's, and fails on an error-level change: a removed
 route or response field, a request field that became required, a changed field type. The only
 client is this frontend, which changes in the same pull request, so a break can be
-intended. Then add the `api-break` label to the pull request, which skips the comparison,
-and say in the pull request what breaks. `ExportDocument` is the exception: users keep
+intended. Then add the `api-break` label to the pull request and say in it what breaks:
+the job still lists every break but no longer fails, so check that list for one you did
+not mean. Removing the label makes it fail again. `ExportDocument` is the exception: users keep
 export files, so a change that breaks old exports needs a new export `version` and an
 upgrade on import, not a label.
 

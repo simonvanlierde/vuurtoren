@@ -9,17 +9,18 @@ on:
     branches: [main]
     paths-ignore: ["**.md", "docs/**", "LICENSE", ".pre-commit-config.yaml"]
   pull_request:
-    # labeled: adding the e2e label reruns the PR with the browser suites.
-    types: [opened, synchronize, reopened, ready_for_review, labeled]
+    # labeled: adding the e2e label reruns the PR with the browser suites. labeled and
+    # unlabeled: adding or removing api-break reruns the API check.
+    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# A new push or e2e label cancels stale PR checks; ignored labels use a separate group.
-# Runs on main always finish.
+# A new push or e2e label cancels stale PR checks; other label changes use a separate
+# group. Runs on main always finish.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event.action == 'labeled' && github.event.label.name != 'e2e' }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event.action == 'unlabeled' || (github.event.action == 'labeled' && github.event.label.name != 'e2e') }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Actions are pinned to commit digests with the version in a trailing comment:
@@ -33,7 +34,8 @@ jobs:
     name: lint, types, tests, e2e
     if: >-
       github.event_name != 'pull_request' || (!github.event.pull_request.draft &&
-      (github.event.action != 'labeled' || github.event.label.name == 'e2e'))
+      ((github.event.action != 'labeled' && github.event.action != 'unlabeled') ||
+      (github.event.action == 'labeled' && github.event.label.name == 'e2e')))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -131,7 +133,8 @@ jobs:
     name: frontend audit
     if: >-
       github.event_name != 'pull_request' || (!github.event.pull_request.draft &&
-      (github.event.action != 'labeled' || github.event.label.name == 'e2e'))
+      ((github.event.action != 'labeled' && github.event.action != 'unlabeled') ||
+      (github.event.action == 'labeled' && github.event.label.name == 'e2e')))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -144,13 +147,12 @@ jobs:
         working-directory: frontend
 
   # Fails a pull request whose openapi.json breaks a client of the base branch's API: a
-  # removed route, field or enum value, a newly required request field. The api-break
-  # label skips the check for a break that is intended (CONTRIBUTING.md, "The gates").
+  # removed route, field or enum value, a newly required request field. With the
+  # api-break label it lists the breaks without failing (CONTRIBUTING.md, "The gates").
+  # It runs on every label change, so its latest run on a head SHA is always a real one.
   api-compat:
     name: API breaking changes
-    if: >-
-      github.event_name == 'pull_request' && !github.event.pull_request.draft &&
-      (github.event.action != 'labeled' || github.event.label.name == 'api-break')
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -159,13 +161,16 @@ jobs:
           persist-credentials: false
           # The merge commit's first parent is the base branch.
           fetch-depth: 2
-      - if: ${{ !contains(github.event.pull_request.labels.*.name, 'api-break') }}
+      - env:
+          INTENDED: ${{ contains(github.event.pull_request.labels.*.name, 'api-break') }}
         run: |
+          fail_on=(--fail-on ERR)
+          if [ "$INTENDED" = true ]; then fail_on=(); fi
           git show HEAD^1:frontend/src/lib/openapi.json >"$RUNNER_TEMP/base.json"
           docker run --rm -v "$RUNNER_TEMP/base.json:/base.json:ro" \
             -v "$PWD/frontend/src/lib/openapi.json:/revision.json:ro" \
             tufin/oasdiff:v1.43.0@sha256:ffd1d130c021f7bbde609ae96a2e037a2dba9ca765027aeb4b42a721f3ff4214 \
-            breaking /base.json /revision.json --fail-on ERR
+            breaking /base.json /revision.json "${fail_on[@]}"
 
   workflow-security:
     name: workflow security
@@ -187,4 +192,3 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
-
