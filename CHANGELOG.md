@@ -6,6 +6,43 @@ All notable changes to vuurtoren are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-12
+
+### Upgrading
+
+- **v0.3.0 cannot import an export that holds a Rebalance milestone.** Remove the
+  milestone before you export, or stay on 0.4.0.
+- **A household on a tax country that has no regime is refused.** Saving it is a 422 and
+  projecting it a 400, where it used to save silently or fail with a 500. Only a database
+  edited by hand can hold one.
+- **The API refuses more bad input with a 422:** an id outside ±(2^53 − 1), a NaN or
+  infinite number, and a projection start outside 1900–2200. Some of these used to answer
+  a 500 or a wrong 200.
+
+### Added
+
+- A Rebalance milestone moves your liquid investments to a chosen equity share, on a date
+  or at an age. Pensions and locked accounts stay put.
+- A Glidepath scenario template lowers your equity share a step a year and compares it with
+  holding today's mix.
+- Settings imports accounts and average monthly spending from an Actual Budget export. A
+  preview shows what the export holds, and you choose what each account becomes before
+  anything is written.
+- Austrian pension payouts are taxed: Pensionskasse pensions with their own-contribution
+  share (§ 25 EStG) and private annuities (§ 29 Z 1 EStG).
+- Settings shows the app version, and `/api/meta` reports it.
+
+### Changed
+
+- The Dutch interface has no English words left, and the tax status chips no longer use
+  amber.
+- The browser version no longer asks you to refresh prices it cannot fetch.
+
+### Fixed
+
+- The browser version no longer hangs when its Python worker throws an error: that request
+  fails and the next one runs.
+
 ## [0.3.0] - 2026-12-11
 
 ### Upgrading
@@ -290,7 +327,8 @@ The first public release, and a beta: the export format and the API may still ch
   import. The browser build runs the same engine in WebAssembly, so nothing leaves the page;
   it cannot refresh prices.
 
-[Unreleased]: https://github.com/simonvanlierde/vuurtoren/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/simonvanlierde/vuurtoren/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/simonvanlierde/vuurtoren/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/simonvanlierde/vuurtoren/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/simonvanlierde/vuurtoren/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/simonvanlierde/vuurtoren/compare/v0.1.0...v0.1.1
