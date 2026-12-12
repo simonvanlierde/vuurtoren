@@ -20,8 +20,9 @@ All notable changes to vuurtoren are listed here. The format follows
   422 and projecting the household a 400, where it used to save silently or fail with a 500.
   Only a database edited by hand can hold such a household.
 - **The API refuses more bad input with a 422:** an id outside ±(2^53 − 1), a NaN or
-  infinite number, and a projection start outside 1900–2200. Some of these used to answer
-  a 500 or a wrong 200.
+  infinite number, a projection start outside 1900–2200, a random seed outside 0 to
+  2^53 − 1, and a report, goal or tax-config year outside 1–9999. Some of these used to
+  answer a 500 or a wrong 200.
 - **Some assumptions have ranges now:** pension-age drift 0–24 months a decade, Coast-FIRE age
   0–130, cash buffer 0–1200 months. A saved scenario outside them no longer projects, and a
   share link drops a slider value outside its range.
