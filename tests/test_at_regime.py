@@ -25,6 +25,7 @@ from vuurtoren.domain import (
     CashFlowKind,
     ChangeTaxResidence,
     Household,
+    LumpSumOut,
     Milestone,
     Person,
     PlanInput,
@@ -523,10 +524,16 @@ def test_a_retagged_move_back_to_the_netherlands_charges_box_3() -> None:
 
 
 def test_a_move_that_leaves_an_account_untagged_for_the_new_country_is_refused() -> None:
-    """A treatment the target regime does not know would be taxed as nothing, silently."""
+    """A treatment the target regime does not know would be taxed as nothing, silently.
+
+    A milestone that is not a move fires first, so the move behind it is still checked.
+    """
     plan = _drawdown(_vienna_plan(), "NL", _TO_NL)
+    spend = Milestone(
+        id=2, household_id=1, label="Spend", on_date=TODAY, params=LumpSumOut(amount=Decimal(1))
+    )
     with pytest.raises(ValueError, match=r"Move to AT.*Equity"):
-        project(replace(plan, milestones=[_move("AT", {1: "at.bank"})]))
+        project(replace(plan, milestones=[spend, _move("AT", {1: "at.bank"})]))
 
 
 @pytest.mark.parametrize("treatment", sorted(OWNER_TAXED_TREATMENTS))

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import json
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -14,9 +15,10 @@ import pytest
 
 import vuurtoren
 from golden_plan import US_HOUSEHOLD, build_seeded_plan
-from vuurtoren.domain import PlanInput
+from vuurtoren.domain import AccountKind, PlanInput
 from vuurtoren.engine import project
 from vuurtoren.tax.nl.regime import NLTaxRegime
+from vuurtoren.tax.registry import regime_for
 
 if TYPE_CHECKING:
     from vuurtoren.domain import Sex
@@ -120,8 +122,8 @@ def test_the_projection_is_reproducible(tmp_path: Path) -> None:
 SRC = Path(vuurtoren.__file__).parent
 DUTCH_LAW = "vuurtoren.tax.nl"
 MAY_IMPORT_DUTCH_LAW = {
-    # The regime registry: it maps "NL" to NLTaxRegime, so naming the class is its job.
-    "tax/regime.py",
+    # The country registry: it maps "NL" to NLTaxRegime, so naming the class is its job.
+    "tax/registry.py",
 }
 """Modules outside `tax/nl/` allowed to import from it. Everything else reaches Dutch law
 through the `TaxRegime` protocol — the engine, the API, the other countries."""
@@ -162,7 +164,7 @@ def _modules_outside_dutch_law() -> list[str]:
     "module", [m for m in _modules_outside_dutch_law() if m not in MAY_IMPORT_DUTCH_LAW]
 )
 def test_nothing_outside_tax_nl_imports_dutch_tax_law(module: str) -> None:
-    """Only `tax/nl/` and the regime registry name Dutch law, at any scope.
+    """Only `tax/nl/` and the country registry name Dutch law, at any scope.
 
     Covers relative imports and `from vuurtoren.tax import nl` as well as the absolute
     form, because each of those once slipped past a check that read only `module`.
@@ -281,8 +283,6 @@ class ZeroRegime:
 
     def valid_treatments(self) -> frozenset[str]:
         """The Dutch keys: it stands in for NL on a Dutch plan, taxing nothing."""
-        from vuurtoren.tax.regime import regime_for  # noqa: PLC0415  # test-local stub
-
         return regime_for("NL").valid_treatments()
 
     def actual_return_treatments(self) -> frozenset[str]:
@@ -303,6 +303,32 @@ def test_a_zero_tax_regime_changes_only_the_tax_line(tmp_path: Path) -> None:
     assert np.all(zero.tax_paid["investment_tax"] == 0.0)
     assert np.any(nl.tax_paid["investment_tax"] > 0.0)
     assert zero.net_worth[0, -1] > nl.net_worth[0, -1]
+
+
+class _ZzRegime(ZeroRegime):
+    """The zero regime plus one key the registered NL regime does not know."""
+
+    def valid_treatments(self) -> frozenset[str]:
+        """NL's keys and `zz.thing`."""
+        return super().valid_treatments() | {"zz.thing"}
+
+
+def test_a_caller_supplied_regime_decides_which_treatments_are_valid(tmp_path: Path) -> None:
+    """`project(regime=...)` checks accounts against that regime, not the registry's NL.
+
+    A stub regime that taxes a wrapper the registered one does not know must be able to
+    run a plan holding it.
+    """
+    plan = build_seeded_plan(tmp_path)
+    equity = next(a for a in plan.accounts if a.kind is AccountKind.EQUITY)
+    tagged = [
+        a.model_copy(update={"tax_treatment": "zz.thing"}) if a is equity else a
+        for a in plan.accounts
+    ]
+    plan = replace(plan, accounts=tagged)
+    with pytest.raises(ValueError, match=r"zz\.thing"):
+        project(plan)
+    assert project(plan, regime=_ZzRegime()).net_worth.shape[0] == 1
 
 
 def test_every_seeded_account_has_a_treatment_the_regime_knows(tmp_path: Path) -> None:

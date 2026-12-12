@@ -1,5 +1,6 @@
 """NLTaxRegime: the TaxRegime protocol implementation for the Dutch tax figures."""
 
+from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
@@ -9,7 +10,13 @@ import pytest
 from vuurtoren.tax.nl.config import NLTaxConfig, defaults_for
 from vuurtoren.tax.nl.regime import NLTaxRegime
 from vuurtoren.tax.overlay import TreatmentMaps
-from vuurtoren.tax.regime import TaxRegime, YearState, regime_for
+from vuurtoren.tax.regime import TaxRegime, YearState
+from vuurtoren.tax.registry import (
+    UnknownTreatmentError,
+    check_treatments,
+    explanation_regime_for,
+    regime_for,
+)
 
 CFG = defaults_for("NL", 2026, expect=NLTaxConfig)
 
@@ -54,6 +61,55 @@ def test_an_unknown_country_fails_loudly() -> None:
     """An unregistered country code fails loudly rather than silently defaulting."""
     with pytest.raises(KeyError, match="XX"):
         regime_for("XX")
+
+
+@dataclass(frozen=True)
+class _Tagged:
+    name: str
+    tax_treatment: str
+
+
+def test_check_treatments_names_every_stale_account_and_the_valid_keys() -> None:
+    """The refusal carries what a caller needs to reword it, and says it all in `str()`."""
+    good = _Tagged("Savings", "nl.box3_bank")
+    bad = [_Tagged("Typo", "nl.box3_investmnet"), _Tagged("Austrian", "at.bank")]
+    with pytest.raises(UnknownTreatmentError) as caught:
+        check_treatments([good, *bad], "NL")
+    valid = regime_for("NL").valid_treatments()
+    assert caught.value.country == "NL"
+    assert caught.value.valid == valid
+    assert caught.value.stale == bad
+    assert str(caught.value) == (
+        "account(s) with a tax treatment NL does not know: Typo (nl.box3_investmnet), "
+        f"Austrian (at.bank). Retag them for NL: {sorted(valid)}"
+    )
+    check_treatments([good], "NL")
+
+
+def test_check_treatments_refuses_an_unregistered_country() -> None:
+    """No regime to ask is a refusal, not a pass: nothing could be taxed under it."""
+    with pytest.raises(ValueError, match=r"^no tax regime for country 'XX'$"):
+        check_treatments([], "XX")
+
+
+def test_check_treatments_asks_a_supplied_regime_instead_of_the_registry() -> None:
+    """A caller's regime decides validity, even for a country the registry lacks."""
+
+    class _Zz(NLTaxRegime):
+        def valid_treatments(self) -> frozenset[str]:
+            return frozenset({"zz.thing"})
+
+    check_treatments([_Tagged("Wrapper", "zz.thing")], "XX", regime=_Zz())
+    with pytest.raises(UnknownTreatmentError):
+        check_treatments([_Tagged("Savings", "nl.box3_bank")], "NL", regime=_Zz())
+
+
+def test_tax_explanations_refuse_any_residence_but_dutch() -> None:
+    """An Austrian household gets a refusal, not a Dutch explanation of its tax."""
+    with pytest.raises(
+        ValueError, match=r"^tax explanations currently support Dutch residence only$"
+    ):
+        explanation_regime_for("AT", 2026)
 
 
 def test_wealth_tax_reads_only_box3_treatments() -> None:

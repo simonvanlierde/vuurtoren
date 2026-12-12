@@ -21,7 +21,7 @@ from importlib.resources import files
 from typing import Any
 
 from vuurtoren.domain import Assumptions
-from vuurtoren.tax.regime import regime_for
+from vuurtoren.tax.registry import regime_for
 
 DEMO_YEAR = 2026
 """The year `demo.json`'s dates are written for."""

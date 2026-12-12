@@ -5,7 +5,8 @@ import pytest
 
 from vuurtoren.domain import Account, AccountKind, FilingStatus, Person
 from vuurtoren.tax.config import defaults_for
-from vuurtoren.tax.overlay import PersonSlice, TreatmentMaps, overlays_for
+from vuurtoren.tax.overlay import PersonSlice, TreatmentMaps
+from vuurtoren.tax.registry import overlays_for
 from vuurtoren.tax.us.config import USTaxConfig
 from vuurtoren.tax.us.federal import pfic
 from vuurtoren.tax.us.overlay import NON_PFIC, USCitizenshipOverlay

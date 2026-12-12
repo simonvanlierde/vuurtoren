@@ -57,10 +57,10 @@ migrate:
 migration message:
     uv run alembic revision --autogenerate -m "{{message}}"
 
-# Mutation testing over the Dutch tax code and solve.py (see [tool.mutmut]). Narrow it
+# Mutation testing over the modules [tool.mutmut] only_mutate lists. Narrow it
 # with mutant globs: `just mutation 'vuurtoren.solve*'`. Survivors never fail the run;
 # it lists functions with more survivors than tests/mutation-baseline.txt.
-[doc('Mutation testing over tax/nl and solve.py, reporting survivors beyond the baseline')]
+[doc('Mutation testing over the [tool.mutmut] scope, reporting survivors beyond the baseline')]
 mutation *mutants:
     #!/usr/bin/env bash
     set -euo pipefail

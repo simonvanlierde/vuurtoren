@@ -42,7 +42,7 @@ from vuurtoren.solve import (
     tornado_metric,
 )
 from vuurtoren.tax.explanation import TaxExplanationOut
-from vuurtoren.tax.regime import explanation_regime_for
+from vuurtoren.tax.registry import explanation_regime_for
 
 if TYPE_CHECKING:
     from datetime import date

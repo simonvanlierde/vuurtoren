@@ -11,8 +11,7 @@ from vuurtoren.seed import is_example_household
 from vuurtoren.tables import HouseholdRow, PersonRow, ScenarioRow
 from vuurtoren.tax.config import Unit, resolve_tax_config
 from vuurtoren.tax.household import HouseholdTax
-from vuurtoren.tax.overlay import overlays_for
-from vuurtoren.tax.regime import regime_for, registered_countries
+from vuurtoren.tax.registry import overlays_for, regime_for, registered_countries
 
 router = APIRouter()
 

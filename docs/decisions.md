@@ -633,6 +633,12 @@ installing the packages takes 1.9 s and importing them 2.4 s. Once booted, a pro
 takes 0.12 s and a 1,000-run Monte Carlo 0.27 s, about twice native; the solvers take 2.2
 to 2.4 s because each runs about ten projections.
 
+*Note, 2026-12-12:* these figures predate the host split in force now. The site serves the
+Pyodide runtime and the pure Python wheels; only the native wheels (numpy, pydantic, pyyaml)
+come from jsDelivr. The snapshot experiment the "Later" branch waits on failed on Pyodide
+314.0.7 ([browser-startup.md](browser-startup.md#memory-snapshots)), so that trigger is
+still open.
+
 That is fast enough today because every Monte Carlo path follows the same rules, so numpy
 runs all paths as one array. The features a planner like this grows into break that:
 spending guardrails and a tax-aware draw order branch per path, an optimiser runs hundreds

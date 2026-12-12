@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from vuurtoren.domain import (
-    Account,
     AccountKind,
     Assumptions,
     PlanInput,
@@ -30,11 +29,12 @@ from vuurtoren.engine.state import _COMPONENTS, _FlowState, _Home, _Run, _TaxYea
 from vuurtoren.engine.tax_year import _close_tax_year, _true_up_withdrawal_tax
 from vuurtoren.returns import ReturnsProvider, fixed_returns, gaussian_returns
 from vuurtoren.tax.household import HouseholdTax
-from vuurtoren.tax.overlay import overlays_for
-from vuurtoren.tax.regime import TaxRegime, regime_for
+from vuurtoren.tax.registry import check_treatments, overlays_for, regime_for
 
 if TYPE_CHECKING:
     from datetime import date
+
+    from vuurtoren.tax.regime import TaxRegime
 
 
 @dataclass(frozen=True)
@@ -143,11 +143,12 @@ def project(
 
     The deterministic projection is this same code with `n_runs=1` and a constant
     returns provider; every balance is a `(n_runs,)` array throughout. Each month runs
-    nine numbered steps, and the order is load-bearing: income, expenses and
-    contributions (1-3), milestones (4), growth (5), the mortgage, VvE and house
-    appreciation (6), then the cash-buffer sweep (8) and the record (9). In December the
-    sweep runs before the annual tax close (7) and again after it, and the year's
-    withdrawal tax is then trued up against its full income.
+    nine numbered steps, and the order is load-bearing: income, expenses (scaled by the
+    spending rule, which reads the month before's close) and contributions (1-3),
+    milestones (4), growth (5), the mortgage, VvE and house appreciation (6), then the
+    cash-buffer sweep (8) and the record (9). In December the sweep runs before the
+    annual tax close (7) and again after it, and the year's withdrawal tax is then trued
+    up against its full income.
 
     Args:
         plan: The household, accounts, flows, milestones and assumptions to project.
@@ -298,20 +299,6 @@ def _with_pension_unlocks(plan: PlanInput, regime: HouseholdTax) -> PlanInput:
     return replace(plan, accounts=effective_accounts)
 
 
-def check_treatments(accounts: list[Account], valid: frozenset[str], country: str) -> None:
-    """Refuse accounts whose tax treatment `country`'s regime does not know.
-
-    Such an account is taxed as nothing, silently. Names every account and its key.
-    """
-    stale = [f"{a.name} ({a.tax_treatment})" for a in accounts if a.tax_treatment not in valid]
-    if stale:
-        msg = (
-            f"account(s) with a tax treatment {country} does not know: "
-            f"{', '.join(stale)}. Retag them for {country}: {sorted(valid)}"
-        )
-        raise ValueError(msg)
-
-
 def _open_run(
     plan: PlanInput,
     *,
@@ -332,10 +319,10 @@ def _open_run(
         # Fail before the first month rather than mid-projection: an unelected PFIC is a
         # position the app refuses to model, and the message names the ways out.
         overlay.validate_accounts(plan.accounts, person=owner)
-    residence_regime = regime or regime_for(active_country)
     # The household's country can change after its accounts were saved, so this is
-    # checked here, not only at save.
-    check_treatments(plan.accounts, residence_regime.valid_treatments(), active_country)
+    # checked here, not only at save. It also refuses an unregistered country.
+    check_treatments(plan.accounts, active_country, regime=regime)
+    residence_regime = regime or regime_for(active_country)
     for account in plan.accounts:
         # Save refuses this; a row stored before that rule may still have no owner, and
         # its payouts would be taxed on nobody's income, below AOW age.

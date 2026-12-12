@@ -120,7 +120,7 @@ def import_document(session: Session, doc: ImportDocument) -> ImportOut:
     # it runs the same check itself — before the emptiness check, because a malformed
     # document is wrong whatever the target database holds.
     for account in doc.accounts:
-        check_treatment(doc.household.tax_country, account.tax_treatment)
+        check_treatment(doc.household.tax_country, account)
 
     # Take the write lock before reading: the session's BEGIN is deferred, so two imports
     # could both pass the check below. A no-op DELETE makes the second wait (busy_timeout)
