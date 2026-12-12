@@ -17,12 +17,11 @@ from vuurtoren.engine.calendar import (
     year_close_indices,
 )
 from vuurtoren.engine.metrics import FireMetrics
-from vuurtoren.engine.run import Projection, check_treatments, project
+from vuurtoren.engine.run import Projection, project
 
 __all__ = [
     "FireMetrics",
     "Projection",
-    "check_treatments",
     "closing_year",
     "flow_active",
     "pays_before",

@@ -9,7 +9,8 @@ import pytest
 from vuurtoren.tax.nl.config import NLTaxConfig, defaults_for
 from vuurtoren.tax.nl.regime import NLTaxRegime
 from vuurtoren.tax.overlay import TreatmentMaps
-from vuurtoren.tax.regime import TaxRegime, YearState, regime_for
+from vuurtoren.tax.regime import TaxRegime, YearState
+from vuurtoren.tax.registry import regime_for
 
 CFG = defaults_for("NL", 2026, expect=NLTaxConfig)
 

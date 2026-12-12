@@ -35,6 +35,8 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
     from typing import Any
 
+    from httpx2 import Response
+
 
 @pytest.fixture
 def client(tmp_path: Path) -> Iterator[TestClient]:
@@ -1919,6 +1921,93 @@ def test_project_rejects_an_account_override_with_an_unknown_treatment(
     )
     assert resp.status_code == 400
     assert "nl.box3_investmnet" in resp.json()["detail"]
+
+
+def _post_typo_account(client: TestClient, hh_id: int, _db: Path) -> Response:
+    return client.post(
+        "/api/accounts",
+        json={"household_id": hh_id, "name": "Typo", "tax_treatment": "nl.box3_investmnet"},
+    )
+
+
+def _put_typo_account(client: TestClient, _hh_id: int, _db: Path) -> Response:
+    account = client.get("/api/accounts").json()[0]
+    return client.put(
+        f"/api/accounts/{account['id']}", json={**account, "tax_treatment": "nl.box3_investmnet"}
+    )
+
+
+def _import_typo_account(client: TestClient, _hh_id: int, _db: Path) -> Response:
+    doc = client.get("/api/export").json()
+    doc["accounts"][0]["tax_treatment"] = "nl.box3_investmnet"
+    return client.post("/api/import", json=doc)
+
+
+def _apply_actual_typo_account(client: TestClient, hh_id: int, _db: Path) -> Response:
+    new = {"household_id": hh_id, "name": "Typo", "tax_treatment": "nl.box3_investmnet"}
+    return client.post("/api/import/actual/apply", json={"new_accounts": [new]})
+
+
+def _project_typo_override(client: TestClient, hh_id: int, _db: Path) -> Response:
+    account_id = client.get("/api/accounts").json()[0]["id"]
+    overrides = {"accounts": {str(account_id): {"tax_treatment": "nl.box3_investmnet"}}}
+    return client.post(
+        "/api/project", json={"start": "2026-01-01", "household_id": hh_id, "overrides": overrides}
+    )
+
+
+def _project_stored_typo(client: TestClient, _hh_id: int, db: Path) -> Response:
+    with make_engine(db).begin() as connection:
+        connection.execute(text("UPDATE account SET tax_treatment = 'nl.box3_investmnet'"))
+    return client.post("/api/project", json={"start": "2026-01-01", "n_runs": 1})
+
+
+@pytest.mark.parametrize(
+    ("send", "status"),
+    [
+        (_post_typo_account, 422),
+        (_put_typo_account, 422),
+        (_import_typo_account, 422),
+        (_apply_actual_typo_account, 422),
+        (_project_typo_override, 400),
+        (_project_stored_typo, 400),
+    ],
+    ids=["create", "update", "import", "actual import", "scenario override", "stored row"],
+)
+def test_every_entry_point_refuses_the_same_unknown_treatment(
+    client: TestClient,
+    tmp_path: Path,
+    send: Callable[[TestClient, int, Path], Response],
+    status: int,
+) -> None:
+    """Every way an account reaches the regime asks `tax.registry.check_treatments`.
+
+    A save is a 422 and a projection a 400, each naming the key; none of them lets the
+    account through to be taxed as nothing.
+    """
+    hh_id = _seed_projectable_household(client)
+    resp = send(client, hh_id, tmp_path / "test.db")
+    assert resp.status_code == status
+    assert "nl.box3_investmnet" in resp.json()["detail"]
+
+
+def test_a_household_stored_on_an_unregistered_country_refuses_saves_and_projections(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """A household row from before the country was checked is refused, not waved through.
+
+    Saving an account to it used to pass unchecked (no regime to ask), and projecting it
+    raised a bare KeyError, a 500.
+    """
+    hh_id = _seed_projectable_household(client)
+    with make_engine(tmp_path / "test.db").begin() as connection:
+        connection.execute(text("UPDATE household SET tax_country = 'XX'"))
+    saved = _post_typo_account(client, hh_id, tmp_path / "test.db")
+    assert saved.status_code == 422
+    assert saved.json()["detail"] == "no tax regime for country 'XX'"
+    projected = client.post("/api/project", json={"start": "2026-01-01", "n_runs": 1})
+    assert projected.status_code == 400
+    assert projected.json()["detail"] == "no tax regime for country 'XX'"
 
 
 @pytest.mark.parametrize("n_runs", [0, -1, 10_001])

@@ -138,6 +138,7 @@ src/vuurtoren/
   tax/
     regime.py     the TaxRegime protocol — the residence-country seam
     overlay.py    the citizenship seam, for a US person living elsewhere
+    registry.py   which regime, overlay and explanation each country code means
     household.py  one residence regime plus any citizenship overlays
     config.py     tax-parameter schema and per-scenario resolution
     explanation.py records one year's tax as rules, figures and sources (NL only)
@@ -155,8 +156,9 @@ Code comments cite them by number.
 
 1. **The engine knows no country.** No module in `engine/` imports from `tax/nl/`, and all
    tax goes through the `TaxRegime` protocol. An AST test walks every module outside `tax/nl/`
-   (relative imports included) and fails the build otherwise; the regime registry in
-   `tax/regime.py` is its one allowed exception. `tax/config.py` (schema and resolution)
+   (relative imports included) and fails the build otherwise; the country registry in
+   `tax/registry.py` is its one allowed exception, so the seam modules `tax/regime.py`
+   and `tax/overlay.py` are proven free of Dutch law. `tax/config.py` (schema and resolution)
    and `mortgage.py` (annuity maths) are country-neutral and fine to import; `tax/nl/`
    holds only Dutch figures and rules.
 2. **Three classifications on an `Account`, one reader each.** `kind` is the account's
@@ -264,9 +266,11 @@ engine changes. Austria (`tax/at/`) is the smaller worked example; the Dutch pac
    answer, in the module docstring and in `limitations` (Dutch and English). The app
    shows the second list next to the projection. `docs/tax-coverage.md` covers the
    Netherlands only.
-5. **Register it.** Add the regime to `_registry()` in `tax/regime.py`. That one entry
+5. **Register it.** Add the regime to `_registry()` in `tax/registry.py`. That one entry
    makes the country a valid household tax country and a Move abroad target:
-   `/api/tax-countries` and the frontend read the list from it.
+   `/api/tax-countries` and the frontend read the list from it, and every account save,
+   scenario, projection and move checks treatment keys against it
+   (`registry.check_treatments`).
 6. **Account labels.** Add each treatment key to `TREATMENT_LABELS` in
    `frontend/src/components/editor/AccountDrawer.tsx`, or the account editor shows the raw
    key. A label the existing `treatment.*` messages do not cover goes into both `en.po`
@@ -280,7 +284,7 @@ engine changes. Austria (`tax/at/`) is the smaller worked example; the Dutch pac
    Austria has no golden baseline yet.
 
 Some things stay Dutch-only until someone builds them for the new country. The tax
-explanation (`explanation_regime_for`) refuses any other residence. US treaty relief needs
+explanation (`registry.explanation_regime_for`) refuses any other residence. US treaty relief needs
 an entry in `tax/us/residence/REGISTRY`; without one a US person there gets none, and the
 overlay lists that as a limitation. A rule that reads a new `Person` field needs the editor
 to ask for it: `PersonDrawer.tsx` asks for `sex` only when a household lives in Austria or

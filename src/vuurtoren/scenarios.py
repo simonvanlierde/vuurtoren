@@ -26,8 +26,7 @@ from vuurtoren.domain import (
     needs_owner,
     pension_label,
 )
-from vuurtoren.engine import check_treatments
-from vuurtoren.tax.regime import regime_for
+from vuurtoren.tax.registry import check_treatments
 
 
 def _patch_model[M: BaseModel](model: M, patch: dict[str, object]) -> M:
@@ -78,24 +77,10 @@ def _apply_accounts(
                 "pick an owner in Accounts, or in the scenario that removes it"
             )
             raise ValueError(msg)
-    _check_treatments(patched, tax_country)
+    # Every account, not only the patched ones: a scenario that changes `tax_country`
+    # leaves the untouched accounts on the old country's keys.
+    check_treatments(patched, tax_country)
     return patched
-
-
-def _check_treatments(accounts: list[Account], tax_country: str) -> None:
-    """Reject any account whose tax_treatment the scenario's regime does not know.
-
-    The same rule the account CRUD applies: a typo'd treatment taxes nothing at all, a
-    silent zero rather than an error. Every account, not only the patched ones, because a
-    scenario that changes `tax_country` leaves the untouched accounts on the old
-    country's keys. An unregistered country is refused: no projection could run on it.
-    """
-    try:
-        valid = regime_for(tax_country).valid_treatments()
-    except KeyError:
-        msg = f"no tax regime for {tax_country!r}"
-        raise ValueError(msg) from None
-    check_treatments(accounts, valid, tax_country)
 
 
 def _apply_cash_flows(

@@ -13,8 +13,9 @@ from vuurtoren.tax.config import defaults_for
 from vuurtoren.tax.household import HouseholdTax
 from vuurtoren.tax.nl.config import NLTaxConfig
 from vuurtoren.tax.nl.regime import NLTaxRegime
-from vuurtoren.tax.overlay import PersonSlice, TreatmentMaps, overlays_for
+from vuurtoren.tax.overlay import PersonSlice, TreatmentMaps
 from vuurtoren.tax.regime import Limitation, YearState
+from vuurtoren.tax.registry import overlays_for
 from vuurtoren.tax.us.config import USTaxConfig
 
 CFG = defaults_for("NL", 2026, expect=NLTaxConfig)

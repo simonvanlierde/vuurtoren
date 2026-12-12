@@ -29,7 +29,8 @@ from pydantic import (
 from vuurtoren import domain
 from vuurtoren.scenarios import check_assumption_overrides
 from vuurtoren.tax.config import Status, Unit, check_tax_overrides, pin_tax_override_source_years
-from vuurtoren.tax.regime import Limitation, registered_countries
+from vuurtoren.tax.regime import Limitation
+from vuurtoren.tax.registry import registered_countries
 
 
 class ApiModel(BaseModel):

@@ -30,7 +30,7 @@ from vuurtoren.domain import (
     needs_owner,
 )
 from vuurtoren.tables import AccountRow, CashFlowRow, HouseholdRow, PersonRow, ScenarioRow
-from vuurtoren.tax.regime import regime_for
+from vuurtoren.tax.registry import UnknownTreatmentError, check_treatments
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -185,20 +185,14 @@ class HouseholdSpec(_StrictModel):
     @model_validator(mode="after")
     def _tax_treatments_are_known_to_the_regime(self) -> HouseholdSpec:
         try:
-            regime = regime_for(self.household.tax_country)
-        except KeyError as e:
-            msg = f"no tax regime for country {self.household.tax_country!r}"
-            raise ValueError(msg) from e
-        valid = regime.valid_treatments()
-        bad = sorted(
-            {(a.name, a.tax_treatment) for a in self.accounts if a.tax_treatment not in valid}
-        )
-        if bad:
+            check_treatments(self.accounts, self.household.tax_country)
+        except UnknownTreatmentError as e:
+            bad = sorted({(a.name, a.tax_treatment) for a in e.stale})
             msg = (
                 f"account(s) with an unknown tax_treatment: {bad}. Valid treatments for "
-                f"{self.household.tax_country}: {sorted(valid)}"
+                f"{self.household.tax_country}: {sorted(e.valid)}"
             )
-            raise ValueError(msg)
+            raise ValueError(msg) from None
         return self
 
 

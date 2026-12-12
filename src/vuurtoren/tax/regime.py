@@ -1,8 +1,8 @@
 """The country seam.
 
 The engine imports this module and nothing under tax/<country>/. One protocol, two
-implementations (NL and AT). No registry, no plugin discovery, no rules DSL — adding a
-country means writing tax/<cc>/ and adding one dict entry below.
+implementations (NL and AT). No plugin discovery, no rules DSL — adding a country means
+writing tax/<cc>/ and adding one dict entry in `tax/registry.py`, which names them.
 
 The two countries are shaped differently on purpose, and that is what keeps this honest:
 NL taxes holdings annually, AT taxes income while held and the gain at sale. Several
@@ -24,7 +24,6 @@ not a gap to fill.
 """
 
 from dataclasses import dataclass, field
-from functools import cache
 from typing import TYPE_CHECKING, Any, Literal, Protocol, runtime_checkable
 
 # Runtime import, not TYPE_CHECKING: TaxConfigBase is the bound of the protocol's type
@@ -179,12 +178,12 @@ class TaxRegime[ConfigT: TaxConfigBase](Protocol):
     """The seam between the engine and a country's tax rules.
 
     The engine holds one of these and never looks inside it, so a country is added by
-    writing an implementation and one registry entry in `regime_for` — nothing in
+    writing an implementation and one entry in `tax/registry.py` — nothing in
     `engine/` changes.
 
     Parameterised by the country's config class, so `NLTaxRegime` reads `NLTaxConfig`'s
     fields with the type checker's help while the engine holds a `TaxRegime[Any]` and
-    stays country-neutral. Pairing a regime with its config is `regime_for` and
+    stays country-neutral. Pairing a regime with its config is `registry.regime_for` and
     `resolve_tax_config` being called with the same country code — a runtime fact the
     type parameter documents but cannot enforce.
     """
@@ -421,61 +420,3 @@ class TaxRegime[ConfigT: TaxConfigBase](Protocol):
         out, or its holder is handed a share of a tax their pension did not cause.
         """
         ...
-
-
-def regime_for(country: str) -> TaxRegime[Any]:
-    """The regime implementation for an ISO country code.
-
-    The return is `TaxRegime[Any]` because the country is a runtime string: which config
-    class the regime expects is only knowable once `country` is. Callers pair it with
-    `resolve_tax_config(country, ...)` for the same country.
-
-    Args:
-        country: ISO 3166-1 alpha-2 code, e.g. `"NL"`.
-
-    Returns:
-        The `TaxRegime` for that country.
-
-    Raises:
-        KeyError: if no regime is implemented for `country`.
-    """
-    registry = _registry()
-    if country not in registry:
-        msg = f"no tax regime for country {country!r}"
-        raise KeyError(msg)
-    return registry[country]
-
-
-@cache
-def _registry() -> dict[str, TaxRegime[Any]]:
-    """The one registry both `regime_for` and `registered_countries` read.
-
-    Cached because the regimes are stateless — every method takes the year's state and
-    the config as arguments — so one instance each is all there ever needs to be.
-    """
-    # Imported here, not at module scope: tax.nl.regime imports YearState from this
-    # module, so a top-level import would be circular.
-    from vuurtoren.tax.at.regime import ATTaxRegime  # noqa: PLC0415  # breaks an import cycle
-    from vuurtoren.tax.nl.regime import NLTaxRegime  # noqa: PLC0415  # breaks an import cycle
-
-    return {"NL": NLTaxRegime(), "AT": ATTaxRegime()}
-
-
-def registered_countries() -> list[str]:
-    """ISO codes a household may set as its tax country, sorted.
-
-    NOT `TAX_CONFIG`'s keys. That registry holds *figures*, and the US set is registered
-    there as a citizenship overlay's parameters — somewhere a household is taxed from,
-    never somewhere it lives. Offering "US" as a residence would 404 the projection.
-    """
-    return sorted(_registry())
-
-
-def explanation_regime_for(country: str, year: int) -> Any:  # noqa: ANN401  # country-specific recorder
-    """A fresh recording regime; unsupported countries fail rather than show Dutch law."""
-    from vuurtoren.tax.nl.explanation import NLTaxExplanation  # noqa: PLC0415  # registry seam
-
-    if country != "NL":
-        msg = "tax explanations currently support Dutch residence only"
-        raise ValueError(msg)
-    return NLTaxExplanation(year)

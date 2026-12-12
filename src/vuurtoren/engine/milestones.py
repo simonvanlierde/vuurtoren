@@ -31,7 +31,7 @@ from vuurtoren.engine.calendar import _age_on, pays_before
 from vuurtoren.engine.tax_year import _book_moves
 from vuurtoren.mortgage import annuity_payment
 from vuurtoren.sweep import sellable_accounts
-from vuurtoren.tax.regime import regime_for
+from vuurtoren.tax.registry import UnknownTreatmentError, check_treatments, regime_for
 
 if TYPE_CHECKING:
     from vuurtoren.engine.state import _Run
@@ -171,17 +171,21 @@ def _check_moves(run: _Run, milestone_fires: list[tuple[date, Milestone]]) -> No
                 "no owner: a pension is taxed on its owner's income, so pick an owner in Accounts"
             )
             raise ValueError(msg)
-        valid = regime_for(params.country).valid_treatments()
-        stale = [
-            f"{run.accounts_by_id[i].name} ({t})" for i, t in treatments.items() if t not in valid
+        retagged = [
+            run.accounts_by_id[i].model_copy(update={"tax_treatment": t})
+            for i, t in treatments.items()
         ]
-        if stale:
+        try:
+            check_treatments(retagged, params.country)
+        except UnknownTreatmentError as e:
+            # Worded for the move: the fix is a retag on this milestone, not in Accounts.
+            stale = ", ".join(f"{a.name} ({a.tax_treatment})" for a in e.stale)
             msg = (
                 f"milestone {milestone.label!r} moves to {params.country}, but these "
                 f"accounts keep a tax treatment {params.country} does not know: "
-                f"{', '.join(stale)}. Retag them on the milestone: {sorted(valid)}"
+                f"{stale}. Retag them on the milestone: {sorted(e.valid)}"
             )
-            raise ValueError(msg)
+            raise ValueError(msg) from None
 
 
 _EXPECTED_FLOW_KIND: dict[type[IncomeChange | ExpenseChange | ContributionChange], CashFlowKind] = {

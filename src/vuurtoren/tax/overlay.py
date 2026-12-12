@@ -1,7 +1,7 @@
 """The citizenship seam, beside the residence seam in `tax/regime.py`.
 
 The United States taxes by citizenship, so a US person resident elsewhere is under two
-sets of rules at once and `regime_for(household.tax_country)` cannot express it. This
+sets of rules at once and `registry.regime_for(household.tax_country)` cannot express it. This
 protocol is the second one, consulted per person rather than per household.
 
 **Deliberately US-shaped, not general machinery.** The United States is the only country
@@ -19,8 +19,7 @@ Composed with a residence regime by `tax/household.py`, which owns the ordering 
 """
 
 from dataclasses import dataclass, field
-from decimal import Decimal
-from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 # Runtime import, not TYPE_CHECKING: TaxConfigBase is the bound of the protocol's type
 # parameter. tax/config.py imports nothing from here, so there is no cycle.
@@ -157,41 +156,3 @@ class CitizenshipOverlay[ConfigT: TaxConfigBase, CarryT](Protocol):
         the position.
         """
         ...
-
-
-def overlays_for(
-    people: Sequence[Person], *, residence: str, usd_to_eur: Decimal = Decimal(1)
-) -> tuple[tuple[Person, CitizenshipOverlay[Any, Any]], ...]:
-    """The citizenship overlays that reach these people, paired with them.
-
-    The counterpart of `regime_for` and the same shape of thing: one registry, no plugin
-    discovery. It lives here rather than in `engine/` because the engine may name no
-    country (invariant #1) — it asks for whatever reaches its people and is handed a
-    tuple it cannot introspect.
-
-    `residence` is the household's tax country, passed through uninterpreted. A citizenship
-    tax is usually mediated by a treaty with the country the person lives in, and only the
-    overlay knows whether that matters — the engine hands over the fact and asks nothing.
-
-    `usd_to_eur` is the same shape of hand-over: the engine's arrays are in the household's
-    reporting currency and an overlay's figures may not be, so the rate travels with the
-    fact rather than the engine deciding whether any translation is needed. Named for the
-    only pair that exists today, and honestly so — a second one would rename it rather than
-    pretend this had been general all along.
-
-    Empty for every household without a US person, which is what keeps that household's
-    numbers bit-for-bit what they were before any of this existed.
-    """
-    # Imported here, not at module scope: tax.us.overlay imports this module's protocol,
-    # so a top-level import would be circular. Same reason as regime_for's.
-    from vuurtoren.tax.us.overlay import (  # noqa: PLC0415  # breaks a cycle
-        USCitizenshipOverlay,
-        check_filing_statuses,
-    )
-
-    us_people = [person for person in people if person.us_person]
-    check_filing_statuses(us_people)
-    return tuple(
-        (person, USCitizenshipOverlay(person=person, residence=residence, usd_to_eur=usd_to_eur))
-        for person in us_people
-    )

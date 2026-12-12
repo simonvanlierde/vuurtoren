@@ -25,7 +25,7 @@ from vuurtoren.tables import (
     PricePointRow,
     ScenarioRow,
 )
-from vuurtoren.tax.regime import regime_for
+from vuurtoren.tax.registry import Tagged, UnknownTreatmentError, check_treatments, regime_for
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -100,31 +100,31 @@ def _register_crud(
         session.commit()
 
 
-def check_treatment(tax_country: str, tax_treatment: str) -> None:
-    """Reject a tax_treatment the country's regime does not know.
+def check_treatment(tax_country: str, account: Tagged) -> None:
+    """Answer 422 for a tax_treatment the country's regime does not know.
 
     The field was free text, so `nl.box3_investmnet` saved cleanly and then taxed
-    nothing at all — a silent zero rather than an error. An unregistered tax country is
-    left alone: there is no regime to ask, and `/api/tax-countries` already stops that
-    at the source.
+    nothing at all — a silent zero rather than an error. A household on an unregistered
+    country (a row stored before the country was checked) is refused too: no projection
+    could run on it.
     """
     try:
-        valid = regime_for(tax_country).valid_treatments()
-    except KeyError:
-        return
-    if tax_treatment not in valid:
+        check_treatments([account], tax_country)
+    except UnknownTreatmentError as e:
         raise HTTPException(
             status_code=422,
             detail=(
-                f"tax_treatment {tax_treatment!r} is not one the "
-                f"{tax_country} regime knows: {sorted(valid)}"
+                f"tax_treatment {account.tax_treatment!r} is not one the "
+                f"{tax_country} regime knows: {sorted(e.valid)}"
             ),
-        )
+        ) from None
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from None
 
 
 def validate_account(body: AccountIn, session: Session) -> None:
     """Gate an account create/update on its household's regime."""
-    check_treatment(household_or_404(session, body.household_id).tax_country, body.tax_treatment)
+    check_treatment(household_or_404(session, body.household_id).tax_country, body)
 
 
 def _validate_milestone(body: MilestoneIn, session: Session) -> None:
