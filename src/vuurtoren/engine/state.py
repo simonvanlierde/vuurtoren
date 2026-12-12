@@ -468,7 +468,9 @@ class _Run:
     rebalance_annual_tax: np.ndarray = field(init=False)
     """Per run and tax year, the part of the annual tax owed on gains rebalancing
     realized (a US person's tax on the sale, say). Left out of the guardrail for the
-    same reason."""
+    same reason. Only the rebalance year's: a rebalance gain can use up the US § 904
+    credit carryforward, and the higher US tax that leaves in later years is not
+    attributed to the rebalance."""
     anchor_has_tax: np.ndarray = field(init=False)
     """Per run, whether the spell's initial rate includes a closed year's tax bill."""
     cutting: np.ndarray = field(init=False)
