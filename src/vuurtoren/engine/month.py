@@ -158,7 +158,8 @@ def _portfolio_tax(run: _Run, i: int, annual: np.ndarray) -> np.ndarray | None:
     Read from the last year closed by record index `i`, a whole calendar year at a
     time: the annual tax lands in one December, and a progressive withdrawal tax charges
     more each month as the year's payouts climb the brackets. The annual tax counts as
-    billed. The withdrawal tax counts as its share of what the sweep raised that year,
+    billed, less what it charged on a rebalance's gain; a rebalance's withdrawal tax does
+    not count either. The withdrawal tax counts as its share of what the sweep raised that year,
     applied to `annual`, so a year whose sales started late still says what each euro
     of spending costs in tax. Only a year wholly inside the drawdown spell counts;
     None until the first such year closes.
@@ -173,7 +174,8 @@ def _portfolio_tax(run: _Run, i: int, annual: np.ndarray) -> np.ndarray | None:
     sale_tax = run.tax_paid["withdrawal_tax"][:, yi] - run.rebalance_tax[:, yi]
     raised = run.sold[:, yi] - sale_tax
     per_euro = np.divide(sale_tax, raised, out=np.zeros(run.n_runs), where=raised > 0.0)
-    return run.tax_paid["investment_tax"][:, yi] + annual * per_euro
+    annual_tax = run.tax_paid["investment_tax"][:, yi] - run.rebalance_annual_tax[:, yi]
+    return annual_tax + annual * per_euro
 
 
 def _grow(run: _Run, returns: ReturnsProvider, i: int) -> None:

@@ -459,5 +459,11 @@ def _rebalance(run: _Run, milestone: Milestone, params: Rebalance, when: date) -
             balances[i] = new
     yi = run.year_index[when.year]
     charged = run.tax_paid["withdrawal_tax"][:, yi].copy()
+    ty = run.tax_year
+    gains = dict(ty.realized_gain_by_account)
     _book_moves(run, when, moved)
     run.rebalance_tax[:, yi] += run.tax_paid["withdrawal_tax"][:, yi] - charged
+    for i, gain in ty.realized_gain_by_account.items():
+        ty.rebalance_gain_by_account[i] = (
+            ty.rebalance_gain_by_account.get(i, 0.0) + gain - gains.get(i, 0.0)
+        )

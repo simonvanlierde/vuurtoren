@@ -180,6 +180,9 @@ class _TaxYear:
     """Per account rather than per sale pool: a citizenship overlay groups by its own
     classification, and only the account knows which that is. Charged annually, not per
     sale — see `TreatmentMaps.realized_gains`."""
+    rebalance_gain_by_account: dict[int, np.ndarray] = field(init=False)
+    """The part of `realized_gain_by_account` that rebalancing realized, so the guardrail
+    can price the year's annual tax without it."""
     realized_gain: dict[_SaleKey, np.ndarray] = field(init=False)
     withdrawn: dict[_SaleKey, np.ndarray] = field(init=False)
     withdrawal_tax_charged: dict[_SaleKey, np.ndarray] = field(init=False)
@@ -211,6 +214,7 @@ class _TaxYear:
         self.sold_home_value = np.zeros(n)
         self.unowned_home_value = np.zeros(n)
         self.realized_gain_by_account = {}
+        self.rebalance_gain_by_account = {}
 
     def close(self, invested: np.ndarray) -> None:
         """Start the next tax year, its actual-return base opening on `invested`.
@@ -310,8 +314,12 @@ class _TaxYear:
         home_value: np.ndarray,
         regime: HouseholdTax,
         year: int,
+        *,
+        without_rebalance: bool = False,
     ) -> tuple[YearState, np.ndarray]:
         """The year as the regime sees it, plus the actual-return-treated balance total.
+
+        `without_rebalance` leaves out the gains rebalancing realized.
 
         The engine groups balances by owner and `tax_treatment` and sums them, but does
         not interpret the keys — it hands the mapping to the regime.
@@ -339,7 +347,12 @@ class _TaxYear:
                 "income": self.income[account.id],
                 "fund_gains": self.fund_gains[account.id],
                 "growth": self.growth[account.id],
-                "realized_gain": self.realized_gain_by_account.get(account.id, np.zeros(n_runs)),
+                "realized_gain": self.realized_gain_by_account.get(account.id, np.zeros(n_runs))
+                - (
+                    self.rebalance_gain_by_account.get(account.id, 0.0)
+                    if without_rebalance
+                    else 0.0
+                ),
             }
             _accrue_to_maps(target, account, **year_of_account, key=account.overlay_treatment)
             since_move = {
@@ -445,7 +458,17 @@ class _Run:
     """Per run and tax year, the gross the cash sweep sold, before any withdrawal tax."""
     rebalance_tax: np.ndarray = field(init=False)
     """Per run and tax year, the withdrawal tax rebalancing charged. Not spending, so the
-    guardrail leaves it out, as `sold` leaves out what a rebalance sold."""
+    guardrail leaves it out, as `sold` leaves out what a rebalance sold.
+
+    The tax comes out of cash, and the next sweep sale refills it. That refill stays in
+    `sold`, with its own withdrawal tax in the sale tax, so the guardrail's price per
+    euro is the year's average over every sweep sale. Taking out only the refill's gross
+    would leave its tax in and overstate the price, and how much of a sale is refill
+    depends on the cash buffer, which the engine does not attribute."""
+    rebalance_annual_tax: np.ndarray = field(init=False)
+    """Per run and tax year, the part of the annual tax owed on gains rebalancing
+    realized (a US person's tax on the sale, say). Left out of the guardrail for the
+    same reason."""
     anchor_has_tax: np.ndarray = field(init=False)
     """Per run, whether the spell's initial rate includes a closed year's tax bill."""
     cutting: np.ndarray = field(init=False)
@@ -458,6 +481,7 @@ class _Run:
         self.cutting = np.zeros(self.n_runs, dtype=bool)
         self.sold = np.zeros_like(self.investment_drag)
         self.rebalance_tax = np.zeros_like(self.investment_drag)
+        self.rebalance_annual_tax = np.zeros_like(self.investment_drag)
         self.accounts_by_id = {a.id: a for a in self.plan.accounts if a.id is not None}
         self.people_by_id = {p.id: p for p in self.plan.people}
         self.derive_state_pension_dates()
