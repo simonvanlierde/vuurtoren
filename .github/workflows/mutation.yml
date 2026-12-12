@@ -14,6 +14,7 @@ on:
       - "src/vuurtoren/solve.py"
       - "src/vuurtoren/tax/household.py"
       - "src/vuurtoren/tax/nl/**"
+      - "src/vuurtoren/tax/registry.py"
       - "scripts/mutation_diff.py"
       - "Justfile"
       - "tests/mutation-baseline.txt"

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import json
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -14,7 +15,7 @@ import pytest
 
 import vuurtoren
 from golden_plan import US_HOUSEHOLD, build_seeded_plan
-from vuurtoren.domain import PlanInput
+from vuurtoren.domain import AccountKind, PlanInput
 from vuurtoren.engine import project
 from vuurtoren.tax.nl.regime import NLTaxRegime
 from vuurtoren.tax.registry import regime_for
@@ -302,6 +303,32 @@ def test_a_zero_tax_regime_changes_only_the_tax_line(tmp_path: Path) -> None:
     assert np.all(zero.tax_paid["investment_tax"] == 0.0)
     assert np.any(nl.tax_paid["investment_tax"] > 0.0)
     assert zero.net_worth[0, -1] > nl.net_worth[0, -1]
+
+
+class _ZzRegime(ZeroRegime):
+    """The zero regime plus one key the registered NL regime does not know."""
+
+    def valid_treatments(self) -> frozenset[str]:
+        """NL's keys and `zz.thing`."""
+        return super().valid_treatments() | {"zz.thing"}
+
+
+def test_a_caller_supplied_regime_decides_which_treatments_are_valid(tmp_path: Path) -> None:
+    """`project(regime=...)` checks accounts against that regime, not the registry's NL.
+
+    A stub regime that taxes a wrapper the registered one does not know must be able to
+    run a plan holding it.
+    """
+    plan = build_seeded_plan(tmp_path)
+    equity = next(a for a in plan.accounts if a.kind is AccountKind.EQUITY)
+    tagged = [
+        a.model_copy(update={"tax_treatment": "zz.thing"}) if a is equity else a
+        for a in plan.accounts
+    ]
+    plan = replace(plan, accounts=tagged)
+    with pytest.raises(ValueError, match=r"zz\.thing"):
+        project(plan)
+    assert project(plan, regime=_ZzRegime()).net_worth.shape[0] == 1
 
 
 def test_every_seeded_account_has_a_treatment_the_regime_knows(tmp_path: Path) -> None:

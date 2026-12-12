@@ -123,8 +123,8 @@ mutation = [
 
 [tool.mutmut]
   # Run with `just mutation`; pull requests get `just mutation-diff` as an advisory check.
-  # Mutates the Dutch tax rules, the engine, the cross-year tax carries, the returns
-  # providers and the solvers.
+  # Mutates the Dutch tax rules, the country registry, the engine, the cross-year tax
+  # carries, the returns providers and the solvers.
   source_paths = ["src"]
   only_mutate = [
     "src/vuurtoren/engine/*",
@@ -132,6 +132,7 @@ mutation = [
     "src/vuurtoren/solve.py",
     "src/vuurtoren/tax/household.py",
     "src/vuurtoren/tax/nl/*",
+    "src/vuurtoren/tax/registry.py",
   ]
   # Files the tests read from outside src/ and tests/.
   also_copy = [

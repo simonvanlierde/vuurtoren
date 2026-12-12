@@ -7,7 +7,7 @@
 3 vuurtoren.engine.metrics.x__first_hit
 12 vuurtoren.engine.milestones.x__buy_property
 1 vuurtoren.engine.milestones.x__change_residence
-8 vuurtoren.engine.milestones.x__check_moves
+7 vuurtoren.engine.milestones.x__check_moves
 2 vuurtoren.engine.milestones.x__claim_gift
 1 vuurtoren.engine.milestones.x__fire_milestone
 11 vuurtoren.engine.milestones.x__rebalance
@@ -21,7 +21,7 @@
 15 vuurtoren.engine.month.x__portfolio_tax
 28 vuurtoren.engine.month.x__spending_factor
 5 vuurtoren.engine.month.x__sweep_cash
-12 vuurtoren.engine.run.x__open_run
+10 vuurtoren.engine.run.x__open_run
 2 vuurtoren.engine.run.x_project
 2 vuurtoren.engine.run.x__with_pension_unlocks
 5 vuurtoren.engine.run.xǁProjectionǁsolvent_fraction

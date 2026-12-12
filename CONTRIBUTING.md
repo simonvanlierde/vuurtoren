@@ -69,9 +69,9 @@ prek install
 ```
 
 Mutation testing is not a gate. `just mutation` runs mutmut over the modules `only_mutate`
-lists in `[tool.mutmut]` (the Dutch tax code, the engine package, `tax/household.py`,
-`returns.py` and `solve.py`; over an hour with eight workers, most of it engine mutants
-that survive the whole suite) and lists functions with more surviving mutants than
+lists in `[tool.mutmut]` (the Dutch tax code, `tax/registry.py`, the engine package,
+`tax/household.py`, `returns.py` and `solve.py`; over an hour with eight workers, most of
+it engine mutants that survive the whole suite) and lists functions with more surviving mutants than
 `tests/mutation-baseline.txt` records. Narrow it with mutant globs while you work:
 `just mutation 'vuurtoren.engine.month*'`. A new survivor is a change the tests cannot
 see: add the test that kills it, or, if the mutant changes nothing a caller can observe,
