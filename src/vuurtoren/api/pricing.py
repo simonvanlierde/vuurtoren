@@ -18,7 +18,7 @@ def create_manual_price(body: ManualPriceIn, session: SessionDep) -> BaseModel:
     account = get_or_404(session, AccountRow, body.account_id)
     # Fetch the ECB feed outside the write lock, then read the account again inside it.
     ecb_xml = None
-    if body.price is not None and account.currency != "EUR":
+    if body.price is not None and account.units is not None and account.currency != "EUR":
         try:
             ecb_xml = prices.fetch_ecb_feed()
         except OSError as e:
