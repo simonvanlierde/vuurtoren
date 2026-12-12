@@ -48,7 +48,7 @@ def preview_actual(body: ActualFileIn) -> ActualPreview:
 class AccountValueIn(BaseModel):
     """A new `manual_value` for an existing MANUAL account with no price points."""
 
-    account_id: int
+    account_id: domain.Id
     manual_value: domain.Amount
 
 

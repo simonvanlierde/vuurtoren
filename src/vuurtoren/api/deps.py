@@ -59,7 +59,8 @@ def get_or_404[RowT: Base](session: Session, row_cls: type[RowT], item_id: int) 
     """Fetch one row by id, or answer 404."""
     row = session.get(row_cls, item_id)
     if row is None:
-        raise HTTPException(status_code=404, detail=f"{row_cls.__name__} {item_id} not found")
+        noun = row_cls.__tablename__.replace("_", " ")
+        raise HTTPException(status_code=404, detail=f"{noun} {item_id} not found")
     return row
 
 

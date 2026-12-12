@@ -28,7 +28,7 @@ from vuurtoren.tables import (
 from vuurtoren.tax.registry import Tagged, UnknownTreatmentError, check_treatments, regime_for
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Mapping
     from decimal import Decimal
 
     from pydantic import BaseModel
@@ -144,8 +144,32 @@ def _validate_milestone(body: MilestoneIn, session: Session) -> None:
     unknown = sorted({i for i in named if i is not None and i not in ids})
     if unknown:
         raise HTTPException(status_code=422, detail=f"unknown person id(s) {unknown}")
+    if isinstance(body.params, domain.ChangeTaxResidence):
+        _check_known_ids(session, AccountRow, body.household_id, body.params.retag, "retag")
     if isinstance(body.params, domain.Rebalance):
         _check_rebalance_accounts(session, body.household_id, body.params.equity_share)
+
+
+def _validate_scenario(body: ScenarioIn, session: Session) -> None:
+    """Refuse an override aimed at an account or cash flow outside the household.
+
+    Saved unchecked, every projection of the scenario answered 400.
+    """
+    _check_known_ids(session, AccountRow, body.household_id, body.overrides.accounts, "accounts")
+    _check_known_ids(
+        session, CashFlowRow, body.household_id, body.overrides.cash_flows, "cash_flows"
+    )
+
+
+def _check_known_ids(
+    session: Session, row_cls: type[Any], household_id: int, keyed: Mapping[int, object], what: str
+) -> None:
+    """Answer 422 when a key of `keyed` is not the id of one of the household's rows."""
+    if not keyed:
+        return
+    known = {r.id for r in session.query(row_cls).filter(row_cls.household_id == household_id)}
+    if unknown := sorted(set(keyed) - known):
+        raise HTTPException(status_code=422, detail=f"{what} names unknown id(s) {unknown}")
 
 
 def _check_rebalance_accounts(session: Session, household_id: int, share: Decimal) -> None:
@@ -222,6 +246,7 @@ _register_crud(
     ScenarioIn,
     domain.Scenario,
     to_domain=scenario_from_row,
+    validate=_validate_scenario,
     to_kwargs=lambda body: {
         **body.model_dump(exclude={"overrides"}),
         "overrides": body.overrides.model_dump(mode="json"),  # ty: ignore[missing-attribute]

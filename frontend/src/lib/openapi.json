@@ -2235,6 +2235,8 @@
         "properties": {
           "account_id": {
             "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": -9007199254740991.0,
             "title": "Account Id"
           },
           "manual_value": {
@@ -3490,7 +3492,9 @@
           "seed": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 9007199254740991.0,
+                "minimum": 0.0
               },
               {
                 "type": "null"
@@ -3524,6 +3528,8 @@
           },
           "year": {
             "type": "integer",
+            "maximum": 9999.0,
+            "minimum": 1.0,
             "title": "Year"
           },
           "usd_per_eur_override": {
@@ -4651,7 +4657,9 @@
           "age_years": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 130.0,
+                "minimum": 0.0
               },
               {
                 "type": "null"
@@ -4720,7 +4728,7 @@
           "params"
         ],
         "title": "MilestoneIn",
-        "description": "Request body for a milestone; `params` is the domain discriminated union."
+        "description": "Request body for a milestone; `params` is the domain discriminated union.\n\nStricter than `domain.Milestone` on purpose: a stored row or an export from before a\nbound still reads back."
       },
       "MonteCarloFireOut": {
         "properties": {
@@ -5435,7 +5443,9 @@
           "seed": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 9007199254740991.0,
+                "minimum": 0.0
               },
               {
                 "type": "null"
@@ -6403,7 +6413,9 @@
           "year": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 9999.0,
+                "minimum": 1.0
               },
               {
                 "type": "null"

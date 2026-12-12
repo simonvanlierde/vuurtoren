@@ -1887,17 +1887,13 @@ def test_project_applies_a_per_account_override(client: TestClient) -> None:
 
 
 def test_project_rejects_a_per_account_override_for_an_unknown_id(client: TestClient) -> None:
-    """An accounts override naming an id outside the plan is a 400, not a silent no-op."""
-    hh_id = _seed_projectable_household(client)
-    scenario_id = client.post(
-        "/api/scenarios",
-        json={
-            "household_id": hh_id,
-            "name": "Ghost account",
-            "overrides": {"accounts": {"9999": {"return_assumption": 0.1}}},
-        },
-    ).json()["id"]
-    resp = client.post("/api/project", json={"start": "2026-01-01", "scenario_id": scenario_id})
+    """An accounts override naming an id outside the plan is a 400, not a silent no-op.
+
+    A saved scenario is checked at save; this is the unsaved one a drawer previews.
+    """
+    _seed_projectable_household(client)
+    overrides = {"accounts": {"9999": {"return_assumption": 0.1}}}
+    resp = client.post("/api/project", json={"start": "2026-01-01", "overrides": overrides})
     assert resp.status_code == 400
     assert "unknown id" in resp.json()["detail"]
 
@@ -3074,7 +3070,7 @@ _BIG_ID = 2**53  # one past what JSON.parse in the browser reads exactly
 
 
 def _id_cases() -> list[tuple[str, str, dict[str, Any]]]:
-    """Every id a client can send: each id path and query parameter, plus body fields."""
+    """Every id path and query parameter; `test_every_request_int_is_bounded` covers bodies."""
     cases: list[tuple[str, str, dict[str, Any]]] = []
     for path, ops in app.openapi()["paths"].items():
         for method, op in ops.items():
@@ -3089,22 +3085,6 @@ def _id_cases() -> list[tuple[str, str, dict[str, Any]]]:
                 elif param["in"] == "query":
                     query = {name: _BIG_ID, **({"year": 2026} if "tax-config" in path else {})}
                     cases.append((method, path, {"params": query}))
-    plan = {"start": "2026-01-01"}
-    cases += [
-        ("post", "/api/project", {"json": {**plan, "household_id": _BIG_ID}}),
-        ("post", "/api/project", {"json": {**plan, "scenario_id": _BIG_ID}}),
-        (
-            "post",
-            "/api/people",
-            {"json": {"household_id": _BIG_ID, "name": "Sam", "birth_date": "1990-01-01"}},
-        ),
-        (
-            "post",
-            "/api/price-points/manual",
-            {"json": {"account_id": _BIG_ID, "date": "2026-01-01", "value": "1"}},
-        ),
-        ("post", "/api/retirement", {"json": {**plan, "person_ids": [_BIG_ID], "n_runs": 10}}),
-    ]
     return cases
 
 
@@ -3196,6 +3176,103 @@ def _non_finite_numbers(schema: object, path: str = "", *, model_allows: bool = 
     return found
 
 
+def _unbounded_ints(schema: object, owner: str = "", field: str = "") -> set[str]:
+    """`Model.field` for each int in a pydantic core schema without both a floor and a ceiling.
+
+    A dict's int keys are `Model.field{key}`. Past 2**63 SQLite cannot bind an int (a
+    500), past 2**53 the browser rounds it, and a year past 9999 breaks date maths.
+    """
+    found: set[str] = set()
+    if isinstance(schema, list):
+        for value in schema:
+            found |= _unbounded_ints(value, owner, field)
+    if not isinstance(schema, dict):
+        return found
+    kind = schema.get("type")
+    if kind == "model":
+        owner = schema["cls"].__name__
+    if kind == "int" and not ({"ge", "gt"} & schema.keys() and {"le", "lt"} & schema.keys()):
+        found.add(f"{owner}.{field}")
+    for key, value in schema.items():
+        if kind == "model-fields" and key == "fields":
+            for name, sub in value.items():
+                found |= _unbounded_ints(sub, owner, name)
+        elif kind == "dict" and key == "keys_schema":
+            found |= _unbounded_ints(value, owner, f"{field}{{key}}")
+        else:
+            found |= _unbounded_ints(value, owner, field)
+    return found
+
+
+# Unbounded in the schema, and checked where the reason says.
+_INTS_CHECKED_ELSEWHERE = {
+    "AssumptionsIn.state_pension_growth_months_per_decade": "check_assumption_overrides",
+    "ImportDocument.version": "the import refuses any version but 1 and 2",
+    "ScenarioOverrides.tax{key}": "a tax year: check_tax_overrides resolves any year",
+    "ScenarioOverrides.accounts{key}": "an id: checked against the plan's rows",
+    "ScenarioOverrides.cash_flows{key}": "an id: checked against the plan's rows",
+    "ChangeTaxResidence.retag{key}": "an id: checked against the household at save",
+    "Milestone.age_years": "the stored shape; MilestoneIn bounds a new row",
+    "BuyProperty.term_months": "MilestoneIn bounds it at save, so a stored row reads back",
+}
+
+
+@pytest.mark.parametrize("model", _request_models(), ids=lambda m: m.__name__)
+def test_every_request_int_is_bounded(model: type[Any]) -> None:
+    """An id such as `account_id: int` took 2**63 and answered 500; an age of 10**12 saved."""
+    unchecked = _unbounded_ints(model.__pydantic_core_schema__) - _INTS_CHECKED_ELSEWHERE.keys()
+    assert unchecked == set()
+
+
+def _refused_writes(hh_id: int, person_id: int) -> list[tuple[str, dict[str, Any]]]:
+    retire = {"type": "retire", "person_id": person_id}
+    buy = {"type": "buy_property", "price": "300000", "mortgage": "200000", "annual_rate": "0.04"}
+    on = {"household_id": hh_id, "label": "m", "on_date": "2027-01-01"}
+    age = {"household_id": hh_id, "label": "m", "age_person_id": person_id, "params": retire}
+    move = {"type": "change_tax_residence", "country": "AT", "retag": {"999": "at.bank"}}
+    return [
+        ("/api/milestones", {**age, "age_years": 10**12}),
+        ("/api/milestones", {**age, "age_years": 10_000}),
+        ("/api/milestones", {**age, "age_years": -1}),
+        ("/api/milestones", {**on, "params": {**buy, "term_months": 0}}),
+        ("/api/milestones", {**on, "params": {**buy, "term_months": 10**12}}),
+        ("/api/milestones", {**on, "params": move}),
+        ("/api/scenarios", {"household_id": hh_id, "overrides": {"accounts": {"999": {}}}}),
+        ("/api/scenarios", {"household_id": hh_id, "overrides": {"cash_flows": {"999": {}}}}),
+        ("/api/import/actual/apply", {"updates": [{"account_id": 2**63, "manual_value": "1"}]}),
+    ]
+
+
+_REFUSED_WRITE_IDS = [
+    "age-1e12",
+    "age-10000",
+    "age-negative",
+    "term-0",
+    "term-1e12",
+    "retag-unknown-account",
+    "scenario-unknown-account",
+    "scenario-unknown-cash-flow",
+    "apply-account-id-2-63",
+]
+
+
+@pytest.mark.parametrize("case", range(len(_REFUSED_WRITE_IDS)), ids=_REFUSED_WRITE_IDS)
+def test_a_write_no_projection_could_run_is_a_422(client: TestClient, case: int) -> None:
+    """Each once saved with a 201 and then made every projection a 400 or a 500."""
+    hh_id = _seed_projectable_household(client)
+    person_id = client.get("/api/people").json()[0]["id"]
+    url, body = _refused_writes(hh_id, person_id)[case]
+    assert client.post(url, json=body).status_code == 422
+    assert client.post("/api/project", json={"start": "2026-01-01"}).status_code == 200
+
+
+def test_a_missing_row_is_named_in_plain_words(client: TestClient) -> None:
+    """The 404 names the table in words, not the ORM class."""
+    resp = client.delete("/api/cash-flows/12345")
+    assert resp.status_code == 404
+    assert resp.json()["detail"] == "cash flow 12345 not found"
+
+
 @pytest.mark.parametrize("model", _request_models(), ids=lambda m: m.__name__)
 def test_no_request_model_takes_nan_or_inf(model: type[Any]) -> None:
     """A NaN floor read as "every run fails" with a 200; any non-finite number is a 422."""
@@ -3233,15 +3310,15 @@ def test_an_out_of_range_plan_is_a_422(client: TestClient, body: dict[str, Any])
     assert resp.status_code == 422, resp.text
 
 
-@pytest.mark.parametrize("via", ["create", "import"])
-def test_a_quote_symbol_past_32_characters_is_a_422(client: TestClient, via: str) -> None:
-    """The symbol goes into the quote URL; an ISIN is 12 characters, a ticker fewer."""
+def test_a_quote_symbol_past_32_characters_is_refused_on_save_only(client: TestClient) -> None:
+    """The symbol goes into the quote URL; an ISIN is 12 characters, a ticker fewer.
+
+    An export from before the bound still imports: it may be the only copy.
+    """
     hh_id = _seed_rich_household(client)
-    if via == "create":
-        body = {**_VALID_BODIES["accounts"], "household_id": hh_id, "isin": "X" * 33}
-        assert client.post("/api/accounts", json=body).status_code == 422
-        return
+    body = {**_VALID_BODIES["accounts"], "household_id": hh_id, "isin": "X" * 33}
+    assert client.post("/api/accounts", json=body).status_code == 422
     doc = client.get("/api/export").json()
     doc["accounts"][0]["isin"] = "X" * 33
     assert client.delete(f"/api/households/{hh_id}/all").status_code == 204
-    assert client.post("/api/import", json=doc).status_code == 422
+    assert client.post("/api/import", json=doc).status_code == 201
