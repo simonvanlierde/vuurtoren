@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, inspect, text
+from sqlalchemy import Engine, event, inspect, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import sessionmaker
 
@@ -1779,7 +1779,7 @@ def test_manual_price_foreign_currency_converts_server_side(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A USD per-unit price posted through the route converts to EUR at the ECB rate."""
-    monkeypatch.setattr("vuurtoren.prices._default_fetch_ecb", lambda: ECB_XML_USD)
+    monkeypatch.setattr("vuurtoren.prices.fetch_ecb_feed", lambda: ECB_XML_USD)
     hh_id = _make_household(client)
     account = client.post(
         "/api/accounts",
@@ -1811,7 +1811,7 @@ def test_manual_price_returns_502_when_ecb_feed_is_down(
         msg = "connection refused"
         raise OSError(msg)
 
-    monkeypatch.setattr("vuurtoren.prices._default_fetch_ecb", _dead_feed)
+    monkeypatch.setattr("vuurtoren.prices.fetch_ecb_feed", _dead_feed)
     hh_id = _make_household(client)
     account = client.post(
         "/api/accounts",
@@ -2530,10 +2530,10 @@ def test_the_monte_carlo_response_carries_the_mortality_overlay(client: TestClie
     assert all(0.0 <= v <= 1.0 for v in data["solvent_fraction"])
 
 
-def test_a_milestone_targeting_an_unknown_account_is_a_400(client: TestClient) -> None:
-    """A bad target_account_id is a client error, not a KeyError halfway through the run."""
+def test_a_milestone_targeting_an_unknown_account_is_a_422(client: TestClient) -> None:
+    """A bad target_account_id is refused at save, not a KeyError halfway through the run."""
     hh_id = _seed_projectable_household(client)
-    client.post(
+    resp = client.post(
         "/api/milestones",
         json={
             "household_id": hh_id,
@@ -2542,8 +2542,7 @@ def test_a_milestone_targeting_an_unknown_account_is_a_400(client: TestClient) -
             "params": {"type": "lump_sum_in", "amount": "50000", "target_account_id": 999},
         },
     )
-    resp = client.post("/api/project", json={"start": "2026-01-01", "n_runs": 1})
-    assert resp.status_code == 400
+    assert resp.status_code == 422
     assert "999" in resp.json()["detail"]
 
 
@@ -3240,22 +3239,33 @@ def test_every_path_and_query_int_is_bounded() -> None:
     assert unbounded == []
 
 
+type Write = tuple[str, dict[str, Any]]
+
+
 def _refused_writes(
     hh_id: int, person_id: int, cash_id: int, equity_id: int
-) -> dict[str, tuple[str, dict[str, Any]]]:
+) -> dict[str, list[Write]]:
+    """Each case's writes: every one but the last saves, and the last is refused."""
     retire = {"type": "retire", "person_id": person_id}
     buy = {"type": "buy_property", "price": "300000", "mortgage": "200000", "annual_rate": "0.04"}
     on = {"household_id": hh_id, "label": "m", "on_date": "2027-01-01"}
     age = {"household_id": hh_id, "label": "m", "age_person_id": person_id, "params": retire}
 
-    def move(retag: dict[int, str]) -> dict[str, Any]:
-        return {"type": "change_tax_residence", "country": "AT", "retag": retag}
+    def move(retag: dict[int, str], country: str = "AT") -> dict[str, Any]:
+        return {"type": "change_tax_residence", "country": country, "retag": retag}
 
-    def added(milestone: dict[str, Any]) -> tuple[str, dict[str, Any]]:
-        overrides = {"added_milestones": [{"id": 0, **milestone}]}
+    def added(*milestones: dict[str, Any], accounts: dict[int, Any] | None = None) -> Write:
+        overrides: dict[str, Any] = {
+            "added_milestones": [{"id": -i, **m} for i, m in enumerate(milestones, 1)]
+        }
+        if accounts:
+            overrides["accounts"] = accounts
         return ("/api/scenarios", {"household_id": hh_id, "overrides": overrides})
 
-    return {
+    to_at = {**on, "params": move({cash_id: "at.bank", equity_id: "at.investment"})}
+    back = {**on, "on_date": "2035-01-01", "params": move({}, "NL")}
+    rebalance = {**on, "params": {"type": "rebalance", "equity_share": "0.6"}}
+    cases: dict[str, Write | list[Write]] = {
         "age-1e12": ("/api/milestones", {**age, "age_years": 10**12}),
         "age-10000": ("/api/milestones", {**age, "age_years": 10_000}),
         "age-negative": ("/api/milestones", {**age, "age_years": -1}),
@@ -3289,7 +3299,25 @@ def _refused_writes(
             "/api/import/actual/apply",
             {"updates": [{"account_id": 2**63, "manual_value": "1"}]},
         ),
+        # A return trip is checked against the treatments its first leg set.
+        "return-trip-unretagged": [("/api/milestones", to_at), ("/api/milestones", back)],
+        "scenario-added-return-unretagged": added(to_at, back),
+        "pension-retag-without-an-owner": (
+            "/api/milestones",
+            {**on, "params": move({cash_id: "at.bank", equity_id: "at.pension"})},
+        ),
+        "override-kind-not-a-string": added(rebalance, accounts={equity_id: {"kind": []}}),
+        "override-treatment-not-a-string": added(
+            to_at, accounts={equity_id: {"tax_treatment": []}}
+        ),
+        # All equity, so the rebalance needs no bond side and only the number is wrong.
+        "override-treatment-a-number": added(
+            {**rebalance, "params": {"type": "rebalance", "equity_share": "1"}},
+            accounts={equity_id: {"tax_treatment": 5}},
+        ),
+        "override-kind-nonsense": added(to_at, accounts={equity_id: {"kind": "nonsense"}}),
     }
+    return {k: v if isinstance(v, list) else [v] for k, v in cases.items()}
 
 
 @pytest.mark.parametrize("case", list(_refused_writes(1, 1, 1, 2)))
@@ -3298,7 +3326,9 @@ def test_a_write_no_projection_could_run_is_a_422(client: TestClient, case: str)
     hh_id = _seed_projectable_household(client)
     person_id = client.get("/api/people").json()[0]["id"]
     cash_id, equity_id = (a["id"] for a in client.get("/api/accounts").json())
-    url, body = _refused_writes(hh_id, person_id, cash_id, equity_id)[case]
+    *saved, (url, body) = _refused_writes(hh_id, person_id, cash_id, equity_id)[case]
+    for before_url, before in saved:
+        assert client.post(before_url, json=before).status_code == 201
     resp = client.post(url, json=body)
     assert resp.status_code == 422, resp.text
     assert client.post("/api/project", json={"start": "2026-01-01"}).status_code == 200
@@ -3319,6 +3349,17 @@ def test_a_complete_move_and_an_added_milestone_still_save(client: TestClient) -
     assert scenario.status_code == 201, scenario.text
     assert client.post("/api/milestones", json=move).status_code == 201
     plan = {"start": "2026-01-01", "scenario_id": scenario.json()["id"]}
+    assert client.post("/api/project", json=plan).status_code == 200
+    # A return trip that retags back, and an edit of the first leg, both still save.
+    home = {cash_id: "nl.box3_bank", equity_id: "nl.box3_investment"}
+    back = {**move, "on_date": "2035-01-01", "params": {**params, "country": "NL", "retag": home}}
+    assert client.post("/api/milestones", json=back).status_code == 201
+    first_id = client.get("/api/milestones").json()[0]["id"]
+    edited = client.put(f"/api/milestones/{first_id}", json={**move, "label": "moving"})
+    assert edited.status_code == 200, edited.text
+    # The edit replaces the stored row in the check: an emptied retag is refused.
+    emptied = {**move, "params": {**params, "retag": {}}}
+    assert client.put(f"/api/milestones/{first_id}", json=emptied).status_code == 422
     assert client.post("/api/project", json=plan).status_code == 200
 
 
@@ -3387,31 +3428,108 @@ def test_an_age_past_the_calendar_never_reaches_date_maths(client: TestClient, v
     assert "'far' fires at age" in resp.json()["detail"]
 
 
-def test_a_checked_save_takes_the_write_lock_before_it_reads(
-    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A save whose check reads first could not write once another save committed.
-
-    Two scenarios the client posts at once failed with "database is locked".
-    """
-    from vuurtoren.api import crud  # noqa: PLC0415
-
+def _mutating_request(  # noqa: PLR0911 -- one return per case
+    client: TestClient, case: str, monkeypatch: pytest.MonkeyPatch
+) -> tuple[str, str, dict[str, Any]]:
+    """Seed what `case` needs and return its request: (method, url, kwargs)."""
     hh_id = _seed_projectable_household(client)
-    original = crud._check_known_ids  # noqa: SLF001 -- wraps the check the save runs
-    with make_engine(tmp_path / "test.db").connect() as other:
-        other.exec_driver_sql("PRAGMA busy_timeout=0")
-        other.commit()
+    person_id = client.get("/api/people").json()[0]["id"]
+    cash_id = client.get("/api/accounts").json()[0]["id"]
+    flow = {"household_id": hh_id, "label": "Rent", "kind": "expense", "amount_monthly": "900"}
+    retire = {"type": "retire", "person_id": person_id}
+    milestone = {"household_id": hh_id, "label": "m", "on_date": "2030-01-01", "params": retire}
+    point = {"account_id": cash_id, "date": "2026-01-01", "price_native": "1", "currency": "EUR"}
+    point |= {"fx_rate_to_eur": "1", "value_eur": "1", "source": "manual"}
+    bodies: dict[str, dict[str, Any]] = {
+        "households": {"name": "Other"},
+        "people": {"household_id": hh_id, "name": "Sam", "birth_date": "1990-01-01"},
+        "accounts": {**_VALID_BODIES["accounts"], "household_id": hh_id},
+        "cash-flows": flow,
+        "milestones": milestone,
+        "scenarios": {"household_id": hh_id, "name": "s"},
+        "price-points": point,
+    }
+    table, _, verb = case.partition(":")
+    if verb == "create":
+        return "post", f"/api/{table}", {"json": bodies[table]}
+    if verb in {"update", "delete"}:
+        row_id = client.post(f"/api/{table}", json=bodies[table]).json()["id"]
+        # A changed field, or the ORM writes nothing.
+        field = {"cash-flows": "label", "milestones": "label", "price-points": "value_eur"}
+        changed = {**bodies[table], field.get(table, "name"): "2"}
+        kwargs = {"json": changed} if verb == "update" else {}
+        return ("put" if verb == "update" else "delete"), f"/api/{table}/{row_id}", kwargs
+    if case == "actual-apply":
+        update = {"account_id": cash_id, "manual_value": "1"}
+        return "post", "/api/import/actual/apply", {"json": {"updates": [update]}}
+    if case == "manual-price":
+        body = {"account_id": cash_id, "date": "2026-02-01", "value": "1"}
+        return "post", "/api/price-points/manual", {"json": body}
+    if case == "refresh-prices":
+        fund = {**bodies["accounts"], "name": "VT", "kind": "equity", "isin": "VT"}
+        fund |= {"tax_treatment": "nl.box3_investment", "price_source": "stooq", "units": "2"}
+        assert client.post("/api/accounts", json=fund).status_code == 201
+        quote = '{"chart":{"result":[{"meta":{"currency":"EUR","symbol":"VT",'
+        quote += '"regularMarketPrice":98.90,"regularMarketTime":1784836800}}],"error":null}}'
+        monkeypatch.setattr(prices, "http_get", lambda _url: quote)
+        return "post", "/api/refresh-prices", {}
+    if case == "delete-all":
+        return "delete", f"/api/households/{hh_id}/all", {}
+    if case == "import":
+        doc = client.get("/api/export").json()
+        assert client.delete(f"/api/households/{hh_id}/all").status_code == 204
+        return "post", "/api/import", {"json": doc}
+    raise AssertionError(case)
 
-        def check_then_write(*args: Any) -> None:  # noqa: ANN401 -- passed through
-            original(*args)
-            # The save holds the write lock by now, so a second writer is refused.
-            with pytest.raises(OperationalError, match="locked"):
-                other.exec_driver_sql("DELETE FROM household WHERE 0")
-            other.rollback()
 
-        monkeypatch.setattr(crud, "_check_known_ids", check_then_write)
-        resp = client.post("/api/scenarios", json={"household_id": hh_id, "name": "s"})
-    assert resp.status_code == 201, resp.text
+_MUTATING = [
+    f"{table}:{verb}"
+    for table in (
+        "households",
+        "people",
+        "accounts",
+        "cash-flows",
+        "milestones",
+        "scenarios",
+        "price-points",
+    )
+    for verb in ("create", "update", "delete")
+] + ["actual-apply", "manual-price", "refresh-prices", "delete-all", "import"]
+
+
+@pytest.mark.parametrize("case", _MUTATING)
+def test_every_write_takes_the_lock_before_it_reads(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, case: str
+) -> None:
+    """No transaction reads and then writes.
+
+    The session's BEGIN is deferred, so a transaction that reads first holds a snapshot,
+    and once another request commits, the write fails at once with "database is locked".
+    Two scenarios the client saves at once did. Read-only transactions are fine.
+    """
+    method, url, kwargs = _mutating_request(client, case, monkeypatch)
+    late_writes: list[str] = []
+    state = {"read": False, "wrote": False}
+
+    def watch(_conn: object, _cursor: object, statement: str, *_args: object) -> None:
+        verb = statement.lstrip().split(" ", 1)[0].upper()
+        if verb == "BEGIN":
+            state.update(read=False, wrote=False)
+        elif verb == "SELECT" and not state["wrote"]:
+            state["read"] = True
+        elif verb in {"INSERT", "UPDATE", "DELETE"}:
+            if state["read"] and not state["wrote"]:
+                late_writes.append(statement.strip()[:80])
+            state["wrote"] = True
+
+    # On the class: every engine, and only the request's runs while it is listening.
+    event.listen(Engine, "before_cursor_execute", watch)
+    try:
+        resp = client.request(method, url, **kwargs)
+    finally:
+        event.remove(Engine, "before_cursor_execute", watch)
+    assert resp.status_code < 400, resp.text
+    assert late_writes == []
 
 
 def test_a_missing_row_is_named_in_plain_words(client: TestClient) -> None:

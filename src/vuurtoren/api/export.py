@@ -3,11 +3,16 @@
 from typing import TYPE_CHECKING
 
 from fastapi import APIRouter, HTTPException
-from sqlalchemy import text
 
 from vuurtoren import domain
 from vuurtoren.api.crud import check_treatment
-from vuurtoren.api.deps import SessionDep, household_or_404, household_rows, scenario_from_row
+from vuurtoren.api.deps import (
+    SessionDep,
+    household_or_404,
+    household_rows,
+    lock_for_write,
+    scenario_from_row,
+)
 from vuurtoren.api.schemas import (
     ExportDocument,
     ImportDocument,
@@ -122,10 +127,8 @@ def import_document(session: Session, doc: ImportDocument) -> ImportOut:
     for account in doc.accounts:
         check_treatment(doc.household.tax_country, account)
 
-    # Take the write lock before reading: the session's BEGIN is deferred, so two imports
-    # could both pass the check below. A no-op DELETE makes the second wait (busy_timeout)
-    # and then see the first's household and 409.
-    session.execute(text("DELETE FROM household WHERE 0"))
+    # Before reading, so a second import waits and then sees the first's household: 409.
+    lock_for_write(session)
 
     # Every other table hangs off a household by foreign key, so no household means
     # no row an imported id could collide with.
@@ -188,6 +191,7 @@ def delete_household_and_everything(household_id: domain.Id, session: SessionDep
     is the way out of the example household: start empty, or import a saved export.
     Dependants go first, in the reverse of import's insert order, for the FK checks.
     """
+    lock_for_write(session)
     hh_id = household_or_404(session, household_id).id
     account_ids = [a for (a,) in session.query(AccountRow.id).filter_by(household_id=hh_id)]
     if account_ids:

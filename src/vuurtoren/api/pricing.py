@@ -4,7 +4,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from vuurtoren import domain, prices
-from vuurtoren.api.deps import SessionDep, get_or_404, household_or_404
+from vuurtoren.api.deps import SessionDep, get_or_404, household_or_404, lock_for_write
 from vuurtoren.api.schemas import ManualPriceIn, PricePointOut, RefreshOutcomeOut
 from vuurtoren.prices import PriceUnavailable, record_manual_price
 from vuurtoren.tables import AccountRow
@@ -16,8 +16,25 @@ router = APIRouter()
 def create_manual_price(body: ManualPriceIn, session: SessionDep) -> BaseModel:
     """Record a manually-entered per-unit price or direct EUR value for one account."""
     account = get_or_404(session, AccountRow, body.account_id)
+    # Fetch the ECB feed outside the write lock, then read the account again inside it.
+    ecb_xml = None
+    if body.price is not None and account.currency != "EUR":
+        try:
+            ecb_xml = prices.fetch_ecb_feed()
+        except OSError as e:
+            raise HTTPException(status_code=502, detail=f"ECB rate unavailable: {e}") from e
+    session.rollback()
+    lock_for_write(session)
+    account = get_or_404(session, AccountRow, body.account_id)
     try:
-        row = record_manual_price(session, account, body.date, price=body.price, value=body.value)
+        row = record_manual_price(
+            session,
+            account,
+            body.date,
+            price=body.price,
+            value=body.value,
+            fetch_ecb=None if ecb_xml is None else lambda: ecb_xml,
+        )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
     except (PriceUnavailable, OSError) as e:
@@ -36,7 +53,13 @@ def refresh_prices(
     last stored price stands.
     """
     household = household_or_404(session, household_id)
-    outcomes = prices.refresh_prices(session, household.id)
+
+    def lock() -> None:
+        # The fetches are done; end their read transaction and hold the lock for the write.
+        session.rollback()
+        lock_for_write(session)
+
+    outcomes = prices.refresh_prices(session, household.id, before_write=lock)
     session.commit()
     return [
         RefreshOutcomeOut(

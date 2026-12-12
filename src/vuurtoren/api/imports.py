@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from vuurtoren import domain
 from vuurtoren.api.crud import validate_account
-from vuurtoren.api.deps import SessionDep, get_or_404, household_or_404
+from vuurtoren.api.deps import SessionDep, get_or_404, household_or_404, lock_for_write
 from vuurtoren.api.schemas import AccountIn, CashFlowIn
 from vuurtoren.imports.actual import (
     MAX_COMPRESSED,
@@ -75,6 +75,7 @@ def apply_actual(body: ActualApplyIn, session: SessionDep) -> ActualApplied:
     Each row passes the checks its CRUD route makes. One refused row is a 404 or 422
     that names it, and nothing is written.
     """
+    lock_for_write(session)
     for account in body.new_accounts:
         validate_account(account, session)
         session.add(AccountRow(**account.model_dump()))

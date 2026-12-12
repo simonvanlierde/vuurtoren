@@ -209,7 +209,8 @@ def _default_fetch_quote(symbol: str) -> str:
     return http_get(QUOTE_URL.format(symbol=urllib.parse.quote(symbol, safe="")))
 
 
-def _default_fetch_ecb() -> str:
+def fetch_ecb_feed() -> str:
+    """The ECB's daily reference rates, as XML."""
     return http_get(ECB_URL)
 
 
@@ -284,14 +285,20 @@ def refresh_prices(
     household_id: int,
     *,
     fetch_quote: Callable[[str], str] = _default_fetch_quote,
-    fetch_ecb: Callable[[], str] = _default_fetch_ecb,
+    fetch_ecb: Callable[[], str] = fetch_ecb_feed,
     today: date | None = None,
+    before_write: Callable[[], None] = lambda: None,
 ) -> list[RefreshOutcome]:
     """Refresh every STOOQ-priced account in the household.
 
     Each account's quote is converted from its own `currency` to EUR at the ECB daily
     reference rate. Never raises for a single account's failure — that account's outcome
     reports it and its last PricePoint stands.
+
+    Every fetch happens first; `before_write` then runs (the API takes the write lock
+    there, so it is not held across the network), and each account is read again before
+    its price point is written. An account whose symbol or currency changed meanwhile
+    fails rather than taking a quote for something else.
     """
     accounts = (
         session.execute(
@@ -316,29 +323,53 @@ def refresh_prices(
     except OSError as e:
         ecb_xml, ecb_error = None, str(e)
 
-    outcomes = []
+    fetched: list[tuple[int, str, str, str, Decimal, Decimal] | RefreshOutcome] = []
     for account in accounts:
         try:
             symbol = _quote_symbol(account)
-            units = _units(account)
+            _units(account)
             rate = _eur_per_unit(account.currency, ecb_xml, ecb_error)
             quote = parse_yahoo_chart(fetch_quote(symbol))
         except (PriceUnavailable, OSError, ValueError) as e:
-            outcomes.append(RefreshOutcome(account.id, account.name, ok=False, error=str(e)))
+            fetched.append(RefreshOutcome(account.id, account.name, ok=False, error=str(e)))
             continue
+        fetched.append((account.id, account.name, symbol, account.currency, rate, quote.price))
 
-        value_eur = _to_cents(units * quote.price * rate)
+    before_write()
+    outcomes = []
+    for item in fetched:
+        if isinstance(item, RefreshOutcome):
+            outcomes.append(item)
+            continue
+        account_id, name, symbol, currency, rate, price = item
+        account = session.get(AccountRow, account_id)
+        try:
+            same = (
+                account is not None
+                and account.price_source == PriceSource.STOOQ
+                and account.currency == currency
+                and _quote_symbol(account) == symbol
+            )
+            units = _units(account) if account is not None and same else None
+        except PriceUnavailable as e:
+            outcomes.append(RefreshOutcome(account_id, name, ok=False, error=str(e)))
+            continue
+        if account is None or units is None:
+            msg = "the account changed during the refresh; refresh again"
+            outcomes.append(RefreshOutcome(account_id, name, ok=False, error=msg))
+            continue
+        value_eur = _to_cents(units * price * rate)
         _upsert_price_point(
             session,
             account_id=account.id,
             on_date=on_date,
-            price_native=quote.price,
-            currency=account.currency,
+            price_native=price,
+            currency=currency,
             fx_rate_to_eur=rate,
             value_eur=value_eur,
             source="yahoo",
         )
-        outcomes.append(RefreshOutcome(account.id, account.name, ok=True, value_eur=value_eur))
+        outcomes.append(RefreshOutcome(account_id, name, ok=True, value_eur=value_eur))
 
     session.commit()
     return outcomes
@@ -371,7 +402,7 @@ def record_manual_price(
             Decimal(1)
             if account.currency == _EUR
             else Decimal(1)
-            / parse_ecb_daily_xml((fetch_ecb or _default_fetch_ecb)(), account.currency).rate
+            / parse_ecb_daily_xml((fetch_ecb or fetch_ecb_feed)(), account.currency).rate
         )
         price_native = price
         currency = account.currency
