@@ -1,9 +1,10 @@
 """Milestones: resolved and checked before the first month, applied in step 4."""
 
 from dataclasses import replace
-from datetime import date
+from datetime import MAXYEAR, MINYEAR, date
 from decimal import Decimal
-from typing import TYPE_CHECKING
+from types import SimpleNamespace
+from typing import TYPE_CHECKING, cast
 
 import numpy as np
 
@@ -21,6 +22,7 @@ from vuurtoren.domain import (
     LumpSumOut,
     Milestone,
     Person,
+    PlanInput,
     Rebalance,
     Retire,
     SellProperty,
@@ -85,6 +87,26 @@ def _claim_gift(
     annual_used[key] = total
 
 
+def check_milestones(plan: PlanInput) -> None:
+    """Run the projection's milestone checks on `plan` without projecting it.
+
+    For a save: every check `_schedule_milestones` makes, moves walked in order included,
+    except the projection window, which depends on the start a later request picks.
+
+    Raises:
+        ValueError: A milestone the projection would refuse.
+        NotImplementedError: A milestone the engine does not model.
+    """
+    # The four fields the schedule reads; the rest of a `_Run` is the simulation's.
+    run = SimpleNamespace(
+        plan=replace(plan, start=date(MINYEAR, 1, 1)),
+        calc_months=[date(MAXYEAR, 12, 1)],
+        people_by_id={p.id: p for p in plan.people},
+        accounts_by_id={a.id: a for a in plan.accounts if a.id is not None},
+    )
+    _schedule_milestones(cast("_Run", run))
+
+
 def _schedule_milestones(run: _Run) -> list[tuple[date, Milestone]]:
     """Resolve every milestone to the month it fires; fail on anything unmodellable.
 
@@ -111,7 +133,15 @@ def _schedule_milestones(run: _Run) -> list[tuple[date, Milestone]]:
                     f"person {milestone.age_person_id}"
                 )
                 raise ValueError(msg)
-            fire = date(person.birth_date.year + milestone.age_years, person.birth_date.month, 1)
+            year = person.birth_date.year + milestone.age_years
+            if not MINYEAR <= year <= MAXYEAR:
+                # date() would raise OverflowError past a C long, which is no plan error.
+                msg = (
+                    f"milestone {milestone.label!r} fires at age {milestone.age_years}, "
+                    f"outside the projection window {plan.start} to {calc_months[-1]}"
+                )
+                raise ValueError(msg)
+            fire = date(year, person.birth_date.month, 1)
         else:
             msg = f"milestone {milestone.label!r} has neither on_date nor age-based timing"
             raise ValueError(msg)

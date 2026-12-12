@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from vuurtoren import domain
 from vuurtoren.api.crud import validate_account
-from vuurtoren.api.deps import SessionDep, get_or_404, household_or_404
+from vuurtoren.api.deps import SessionDep, get_or_404, household_or_404, lock_for_write
 from vuurtoren.api.schemas import AccountIn, CashFlowIn
 from vuurtoren.imports.actual import (
     MAX_COMPRESSED,
@@ -48,7 +48,7 @@ def preview_actual(body: ActualFileIn) -> ActualPreview:
 class AccountValueIn(BaseModel):
     """A new `manual_value` for an existing MANUAL account with no price points."""
 
-    account_id: int
+    account_id: domain.Id
     manual_value: domain.Amount
 
 
@@ -75,6 +75,7 @@ def apply_actual(body: ActualApplyIn, session: SessionDep) -> ActualApplied:
     Each row passes the checks its CRUD route makes. One refused row is a 404 or 422
     that names it, and nothing is written.
     """
+    lock_for_write(session)
     for account in body.new_accounts:
         validate_account(account, session)
         session.add(AccountRow(**account.model_dump()))
@@ -101,7 +102,11 @@ def apply_actual(body: ActualApplyIn, session: SessionDep) -> ActualApplied:
                 {**row.to_domain().model_dump(), "manual_value": update.manual_value}
             )
         except ValidationError as e:
-            raise HTTPException(status_code=422, detail=str(e.errors()[0]["msg"])) from e
+            error = e.errors()[0]
+            where = ".".join(str(part) for part in error["loc"])
+            raise HTTPException(
+                status_code=422, detail=f"account {row.name!r}: {where}: {error['msg']}"
+            ) from e
         validate_account(checked, session)
         row.manual_value = update.manual_value
     for flow in body.cash_flows:

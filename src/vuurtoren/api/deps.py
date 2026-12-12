@@ -5,6 +5,7 @@ from functools import lru_cache
 from typing import TYPE_CHECKING, Annotated
 
 from fastapi import Depends, HTTPException
+from sqlalchemy import text
 from sqlalchemy.orm import Session, sessionmaker
 
 from vuurtoren import domain
@@ -55,11 +56,23 @@ def get_session() -> Iterator[Session]:
 SessionDep = Annotated[Session, Depends(get_session)]
 
 
+def lock_for_write(session: Session) -> None:
+    """Take SQLite's write lock now, before the request's first read.
+
+    The session's BEGIN is deferred: a transaction that reads first holds a snapshot, and
+    once another request commits, that snapshot cannot become a write, so the write fails
+    at once with "database is locked". Every route that writes calls this first. A no-op
+    DELETE takes the lock; a second writer waits for it (busy_timeout).
+    """
+    session.execute(text("DELETE FROM household WHERE 0"))
+
+
 def get_or_404[RowT: Base](session: Session, row_cls: type[RowT], item_id: int) -> RowT:
     """Fetch one row by id, or answer 404."""
     row = session.get(row_cls, item_id)
     if row is None:
-        raise HTTPException(status_code=404, detail=f"{row_cls.__name__} {item_id} not found")
+        noun = row_cls.__tablename__.replace("_", " ")
+        raise HTTPException(status_code=404, detail=f"{noun} {item_id} not found")
     return row
 
 
@@ -105,7 +118,7 @@ def planned(session: Session, body: PlanRequestBase) -> tuple[PlanInput, domain.
     Hand both to `project` (`tax_overrides=`). A scenario that cannot be applied answers
     400 here; wrap the projection itself in `plan_errors_as_400` for the same treatment.
     """
-    plan, scenario = _assemble_plan(session, body)
+    plan, scenario = assemble_plan(session, body)
     if scenario is None:
         return plan, {}
     with plan_errors_as_400():
@@ -114,7 +127,7 @@ def planned(session: Session, body: PlanRequestBase) -> tuple[PlanInput, domain.
         return apply_scenario(plan, scenario)
 
 
-def _assemble_plan(
+def assemble_plan(
     session: Session,
     body: PlanRequestBase,
 ) -> tuple[PlanInput, domain.Scenario | None]:

@@ -8,7 +8,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { type ScenarioCreate, useAccounts } from "../../lib/api";
 import { useT } from "../../lib/i18n";
-import { type AllocationAccount, allocationScenarios } from "../../lib/scenarioCompare";
+import { type AllocationAccount, allocationScenarios, rebalances } from "../../lib/scenarioCompare";
 import { CheckboxField } from "../editor/fields";
 import { LABEL_CLS } from "./templateForm";
 
@@ -32,7 +32,7 @@ export function AllocationForm({
   const [chosen, setChosen] = useState<number[]>([80, 60]);
 
   const investable: AllocationAccount[] = (accountsQuery.data ?? [])
-    .filter((a) => a.kind === "equity" || a.kind === "bond")
+    .filter(rebalances)
     .map((a) => ({
       id: a.id,
       kind: a.kind as "equity" | "bond",

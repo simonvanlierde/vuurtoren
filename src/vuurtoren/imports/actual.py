@@ -97,7 +97,7 @@ class ActualPreview:
 def _members(data: bytes) -> dict[str, bytearray]:
     """The two files by bare name, after every limit has held."""
     if len(data) > MAX_COMPRESSED:
-        msg = "The file is larger than 20 MB."
+        msg = "The file is larger than 20 MiB."
         raise ActualImportError(msg)
     try:
         zf = zipfile.ZipFile(BytesIO(data))
@@ -128,7 +128,7 @@ def _members(data: bytes) -> dict[str, bytearray]:
                     while chunk := f.read(1 << 20):
                         buf += chunk
                         if len(buf) > budget:
-                            msg = "The zip unpacks to more than 100 MB uncompressed."
+                            msg = "The zip unpacks to more than 100 MiB uncompressed."
                             raise ActualImportError(msg)
             except (zipfile.BadZipFile, NotImplementedError, RuntimeError, EOFError, OSError) as e:
                 msg = f"The zip member {info.filename} cannot be read: {e}"
@@ -141,8 +141,8 @@ def _members(data: bytes) -> dict[str, bytearray]:
 def _budget_name(raw: bytearray) -> str | None:
     try:
         meta = json.loads(raw)
-    except (ValueError, UnicodeDecodeError) as e:
-        msg = "metadata.json is not valid JSON."
+    except (ValueError, UnicodeDecodeError, RecursionError) as e:
+        msg = "metadata.json is not valid JSON, or nests too deeply."
         raise ActualImportError(msg) from e
     name = meta.get("budgetName") if isinstance(meta, dict) else None
     return name if isinstance(name, str) else None
@@ -157,6 +157,9 @@ def _open(raw: bytearray, deadline: float) -> sqlite3.Connection:
     db.text_factory = lambda b: b.decode(errors="replace")
     db.setconfig(sqlite3.SQLITE_DBCONFIG_DEFENSIVE, True)  # noqa: FBT003 -- positional-only
     db.setconfig(sqlite3.SQLITE_DBCONFIG_TRUSTED_SCHEMA, False)  # noqa: FBT003 -- positional-only
+    # A generated column can build a string of gigabytes in one step, which the deadline
+    # cannot interrupt. Actual's own values are names and ids, far under 1 MiB.
+    db.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, 1 << 20)
     db.deserialize(raw)
     db.execute("PRAGMA query_only = ON")
     db.execute("PRAGMA cell_size_check = ON")
@@ -229,7 +232,11 @@ def _day(yyyymmdd: int) -> date:
 
 def _month_start(d: date, shift: int = 0) -> date:
     index = d.year * 12 + d.month - 1 + shift
-    return date(index // 12, index % 12 + 1, 1)
+    try:
+        return date(index // 12, index % 12 + 1, 1)
+    except ValueError as e:
+        msg = f"A transaction date is too close to the calendar's edge ({d})."
+        raise ActualImportError(msg) from e
 
 
 def _foreign_currency(db: sqlite3.Connection) -> str | None:

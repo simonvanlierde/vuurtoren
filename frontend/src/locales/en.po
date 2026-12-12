@@ -92,7 +92,7 @@ msgid "settings.currency.quote"
 msgstr "Each account in its quote currency"
 
 msgid "settings.version"
-msgstr "Version '{'version'}'"
+msgstr "Version {version}"
 
 msgid "settings.currency.noRate"
 msgstr "No ECB rate stored yet — refresh prices once to enable USD."
@@ -900,6 +900,9 @@ msgstr "Equity share (fraction)"
 
 msgid "editor.milestone.equityShareHint"
 msgstr "0,6 = 60% equity, 40% bonds. Moves money between your liquid equity and bond accounts; a pension stays as it is. Selling can cost tax on the gain."
+
+msgid "editor.milestone.equityShareRange"
+msgstr "Enter a fraction from 0 to 1, like 0,6."
 
 msgid "plan.milestones.type.income_change"
 msgstr "Income change"
@@ -2055,6 +2058,12 @@ msgstr "Reading…"
 
 msgid "import.actual.readError"
 msgstr "The file could not be read."
+
+msgid "import.actual.tooLarge"
+msgstr "The file is larger than 20 MiB."
+
+msgid "import.actual.unreadable"
+msgstr "This file could not be read:"
 
 msgid "import.actual.accounts"
 msgstr "Accounts in the Actual export"

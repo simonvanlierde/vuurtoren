@@ -92,7 +92,7 @@ msgid "settings.currency.quote"
 msgstr "Elke rekening in eigen notering"
 
 msgid "settings.version"
-msgstr "Versie '{'version'}'"
+msgstr "Versie {version}"
 
 msgid "settings.currency.noRate"
 msgstr "Nog geen ECB-koers opgeslagen — vernieuw eerst de koersen om USD te activeren."
@@ -900,6 +900,9 @@ msgstr "Aandelendeel (fractie)"
 
 msgid "editor.milestone.equityShareHint"
 msgstr "0,6 = 60% aandelen, 40% obligaties. Verschuift geld tussen je vrij opneembare aandelen- en obligatierekeningen; een pensioen blijft zoals het is. Verkopen kan belasting op de winst kosten."
+
+msgid "editor.milestone.equityShareRange"
+msgstr "Vul een fractie van 0 tot 1 in, zoals 0,6."
 
 msgid "plan.milestones.type.income_change"
 msgstr "Inkomen wijzigt"
@@ -2055,6 +2058,12 @@ msgstr "Lezen…"
 
 msgid "import.actual.readError"
 msgstr "Het bestand kan niet worden gelezen."
+
+msgid "import.actual.tooLarge"
+msgstr "Het bestand is groter dan 20 MiB."
+
+msgid "import.actual.unreadable"
+msgstr "Dit bestand kon niet worden gelezen:"
 
 msgid "import.actual.accounts"
 msgstr "Rekeningen in de Actual-export"

@@ -25,7 +25,10 @@ def test_the_committed_openapi_schema_is_current() -> None:
 
 
 # Where a write model is stricter than the stored row on purpose.
-_NARROWED = {("PersonIn", "birth_date"): PastDate}
+_NARROWED = {
+    ("PersonIn", "birth_date"): PastDate,
+    ("MilestoneIn", "age_years"): schemas.MilestoneAge | None,
+}
 
 
 @pytest.mark.parametrize(

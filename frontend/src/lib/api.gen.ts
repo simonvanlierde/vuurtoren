@@ -1930,6 +1930,9 @@ export interface components {
         /**
          * MilestoneIn
          * @description Request body for a milestone; `params` is the domain discriminated union.
+         *
+         *     Stricter than `domain.Milestone` on purpose: a stored row or an export from before a
+         *     bound still reads back.
          */
         MilestoneIn: {
             /** Household Id */

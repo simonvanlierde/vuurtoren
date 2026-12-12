@@ -27,3 +27,11 @@ test("checkbox rows are a 44px target", async ({ page }) => {
   const box = await label.boundingBox();
   expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
 });
+
+// The placeholder was once escaped in the catalog, so the footer read "Version {version}".
+test("the footer shows the server's version", async ({ page }) => {
+  await page.goto("/#settings");
+  await expect(page.locator("footer", { hasText: /^Version / })).toHaveText(
+    /^Version \d+\.\d+\.\d+/,
+  );
+});

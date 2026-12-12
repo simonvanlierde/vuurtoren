@@ -26,6 +26,7 @@ import {
   isComplete,
   MILESTONE_TYPES,
   type MilestoneDraft,
+  paramProblem,
   retagKey,
   toBody,
 } from "./milestoneDraft";
@@ -100,7 +101,10 @@ export function MilestoneDrawer({
   }, [previewJson, setPreviewOverrides]);
   useEffect(() => () => setPreviewOverrides(null), [setPreviewOverrides]);
 
+  const problem = paramProblem(draft, locale);
+
   function save() {
+    if (problem) return;
     const body = toBody(draft, householdId, locale);
     editor.save(body, close);
   }
@@ -336,7 +340,10 @@ export function MilestoneDrawer({
           value={String(draft.params.equity_share ?? "")}
           onChange={(v) => setParam("equity_share", v)}
           required
-          error={errors.fields.equity_share}
+          error={
+            errors.fields.equity_share ??
+            (problem?.field === "equity_share" ? t(problem.key) : undefined)
+          }
         />
       )}
       {draft.type in changeKind && (

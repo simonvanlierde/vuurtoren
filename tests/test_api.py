@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, inspect, text
+from sqlalchemy import Engine, event, inspect, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import sessionmaker
 
@@ -1779,7 +1779,7 @@ def test_manual_price_foreign_currency_converts_server_side(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A USD per-unit price posted through the route converts to EUR at the ECB rate."""
-    monkeypatch.setattr("vuurtoren.prices._default_fetch_ecb", lambda: ECB_XML_USD)
+    monkeypatch.setattr("vuurtoren.prices.fetch_ecb_feed", lambda: ECB_XML_USD)
     hh_id = _make_household(client)
     account = client.post(
         "/api/accounts",
@@ -1811,7 +1811,7 @@ def test_manual_price_returns_502_when_ecb_feed_is_down(
         msg = "connection refused"
         raise OSError(msg)
 
-    monkeypatch.setattr("vuurtoren.prices._default_fetch_ecb", _dead_feed)
+    monkeypatch.setattr("vuurtoren.prices.fetch_ecb_feed", _dead_feed)
     hh_id = _make_household(client)
     account = client.post(
         "/api/accounts",
@@ -1887,17 +1887,13 @@ def test_project_applies_a_per_account_override(client: TestClient) -> None:
 
 
 def test_project_rejects_a_per_account_override_for_an_unknown_id(client: TestClient) -> None:
-    """An accounts override naming an id outside the plan is a 400, not a silent no-op."""
-    hh_id = _seed_projectable_household(client)
-    scenario_id = client.post(
-        "/api/scenarios",
-        json={
-            "household_id": hh_id,
-            "name": "Ghost account",
-            "overrides": {"accounts": {"9999": {"return_assumption": 0.1}}},
-        },
-    ).json()["id"]
-    resp = client.post("/api/project", json={"start": "2026-01-01", "scenario_id": scenario_id})
+    """An accounts override naming an id outside the plan is a 400, not a silent no-op.
+
+    A saved scenario is checked at save; this is the unsaved one a drawer previews.
+    """
+    _seed_projectable_household(client)
+    overrides = {"accounts": {"9999": {"return_assumption": 0.1}}}
+    resp = client.post("/api/project", json={"start": "2026-01-01", "overrides": overrides})
     assert resp.status_code == 400
     assert "unknown id" in resp.json()["detail"]
 
@@ -2534,10 +2530,10 @@ def test_the_monte_carlo_response_carries_the_mortality_overlay(client: TestClie
     assert all(0.0 <= v <= 1.0 for v in data["solvent_fraction"])
 
 
-def test_a_milestone_targeting_an_unknown_account_is_a_400(client: TestClient) -> None:
-    """A bad target_account_id is a client error, not a KeyError halfway through the run."""
+def test_a_milestone_targeting_an_unknown_account_is_a_422(client: TestClient) -> None:
+    """A bad target_account_id is refused at save, not a KeyError halfway through the run."""
     hh_id = _seed_projectable_household(client)
-    client.post(
+    resp = client.post(
         "/api/milestones",
         json={
             "household_id": hh_id,
@@ -2546,8 +2542,7 @@ def test_a_milestone_targeting_an_unknown_account_is_a_400(client: TestClient) -
             "params": {"type": "lump_sum_in", "amount": "50000", "target_account_id": 999},
         },
     )
-    resp = client.post("/api/project", json={"start": "2026-01-01", "n_runs": 1})
-    assert resp.status_code == 400
+    assert resp.status_code == 422
     assert "999" in resp.json()["detail"]
 
 
@@ -3074,7 +3069,7 @@ _BIG_ID = 2**53  # one past what JSON.parse in the browser reads exactly
 
 
 def _id_cases() -> list[tuple[str, str, dict[str, Any]]]:
-    """Every id a client can send: each id path and query parameter, plus body fields."""
+    """Every id path and query parameter; `test_every_request_int_is_bounded` covers bodies."""
     cases: list[tuple[str, str, dict[str, Any]]] = []
     for path, ops in app.openapi()["paths"].items():
         for method, op in ops.items():
@@ -3089,22 +3084,6 @@ def _id_cases() -> list[tuple[str, str, dict[str, Any]]]:
                 elif param["in"] == "query":
                     query = {name: _BIG_ID, **({"year": 2026} if "tax-config" in path else {})}
                     cases.append((method, path, {"params": query}))
-    plan = {"start": "2026-01-01"}
-    cases += [
-        ("post", "/api/project", {"json": {**plan, "household_id": _BIG_ID}}),
-        ("post", "/api/project", {"json": {**plan, "scenario_id": _BIG_ID}}),
-        (
-            "post",
-            "/api/people",
-            {"json": {"household_id": _BIG_ID, "name": "Sam", "birth_date": "1990-01-01"}},
-        ),
-        (
-            "post",
-            "/api/price-points/manual",
-            {"json": {"account_id": _BIG_ID, "date": "2026-01-01", "value": "1"}},
-        ),
-        ("post", "/api/retirement", {"json": {**plan, "person_ids": [_BIG_ID], "n_runs": 10}}),
-    ]
     return cases
 
 
@@ -3196,6 +3175,370 @@ def _non_finite_numbers(schema: object, path: str = "", *, model_allows: bool = 
     return found
 
 
+def _unbounded_ints(schema: object, owner: str = "", field: str = "") -> set[str]:
+    """`Model.field` for each int in a pydantic core schema without both a floor and a ceiling.
+
+    A dict's int keys are `Model.field{key}`. Past 2**63 SQLite cannot bind an int (a
+    500), past 2**53 the browser rounds it, and a year past 9999 breaks date maths.
+    """
+    found: set[str] = set()
+    if isinstance(schema, list):
+        for value in schema:
+            found |= _unbounded_ints(value, owner, field)
+    if not isinstance(schema, dict):
+        return found
+    kind = schema.get("type")
+    if kind == "model":
+        owner = schema["cls"].__name__
+    if kind == "int" and not ({"ge", "gt"} & schema.keys() and {"le", "lt"} & schema.keys()):
+        found.add(f"{owner}.{field}")
+    for key, value in schema.items():
+        if kind == "model-fields" and key == "fields":
+            for name, sub in value.items():
+                found |= _unbounded_ints(sub, owner, name)
+        elif kind == "dict" and key == "keys_schema":
+            found |= _unbounded_ints(value, owner, f"{field}{{key}}")
+        else:
+            found |= _unbounded_ints(value, owner, field)
+    return found
+
+
+# Unbounded in the schema, and checked where the reason says.
+_INTS_CHECKED_ELSEWHERE = {
+    "AssumptionsIn.state_pension_growth_months_per_decade": "check_assumption_overrides",
+    "ImportDocument.version": "the import refuses any version but 1 and 2",
+    "ScenarioOverrides.tax{key}": "a tax year: check_tax_overrides resolves any year",
+    "ScenarioOverrides.accounts{key}": "an id: checked against the plan's rows",
+    "ScenarioOverrides.cash_flows{key}": "an id: checked against the plan's rows",
+    "ChangeTaxResidence.retag{key}": "an id: checked against the household at save",
+    "Milestone.age_years": (
+        "loose so an old export imports; MilestoneIn bounds a save, the engine refuses a year"
+        " outside the calendar"
+    ),
+    "BuyProperty.term_months": "MilestoneIn bounds it at save, so a stored row reads back",
+}
+
+
+@pytest.mark.parametrize("model", _request_models(), ids=lambda m: m.__name__)
+def test_every_request_int_is_bounded(model: type[Any]) -> None:
+    """An id such as `account_id: int` took 2**63 and answered 500; an age of 10**12 saved."""
+    unchecked = _unbounded_ints(model.__pydantic_core_schema__) - _INTS_CHECKED_ELSEWHERE.keys()
+    assert unchecked == set()
+
+
+def test_every_path_and_query_int_is_bounded() -> None:
+    """`/api/tax-config?year=10**12` answered 200 with a config for no real year."""
+    unbounded = [
+        f"{method} {path} {param['name']}"
+        for path, ops in app.openapi()["paths"].items()
+        for method, op in ops.items()
+        for param in op.get("parameters", [])
+        for schema in param["schema"].get("anyOf", [param["schema"]])
+        if schema.get("type") == "integer" and not ("minimum" in schema and "maximum" in schema)
+    ]
+    assert unbounded == []
+
+
+type Write = tuple[str, dict[str, Any]]
+
+
+def _refused_writes(
+    hh_id: int, person_id: int, cash_id: int, equity_id: int
+) -> dict[str, list[Write]]:
+    """Each case's writes: every one but the last saves, and the last is refused."""
+    retire = {"type": "retire", "person_id": person_id}
+    buy = {"type": "buy_property", "price": "300000", "mortgage": "200000", "annual_rate": "0.04"}
+    on = {"household_id": hh_id, "label": "m", "on_date": "2027-01-01"}
+    age = {"household_id": hh_id, "label": "m", "age_person_id": person_id, "params": retire}
+
+    def move(retag: dict[int, str], country: str = "AT") -> dict[str, Any]:
+        return {"type": "change_tax_residence", "country": country, "retag": retag}
+
+    def added(*milestones: dict[str, Any], accounts: dict[int, Any] | None = None) -> Write:
+        overrides: dict[str, Any] = {
+            "added_milestones": [{"id": -i, **m} for i, m in enumerate(milestones, 1)]
+        }
+        if accounts:
+            overrides["accounts"] = accounts
+        return ("/api/scenarios", {"household_id": hh_id, "overrides": overrides})
+
+    to_at = {**on, "params": move({cash_id: "at.bank", equity_id: "at.investment"})}
+    back = {**on, "on_date": "2035-01-01", "params": move({}, "NL")}
+    rebalance = {**on, "params": {"type": "rebalance", "equity_share": "0.6"}}
+    cases: dict[str, Write | list[Write]] = {
+        "age-1e12": ("/api/milestones", {**age, "age_years": 10**12}),
+        "age-10000": ("/api/milestones", {**age, "age_years": 10_000}),
+        "age-negative": ("/api/milestones", {**age, "age_years": -1}),
+        "term-0": ("/api/milestones", {**on, "params": {**buy, "term_months": 0}}),
+        "term-1e12": ("/api/milestones", {**on, "params": {**buy, "term_months": 10**12}}),
+        "retag-unknown-account": ("/api/milestones", {**on, "params": move({999: "at.bank"})}),
+        "retag-unknown-treatment": (
+            "/api/milestones",
+            {**on, "params": move({cash_id: "at.nonsense", equity_id: "at.investment"})},
+        ),
+        "move-leaves-an-account-untagged": (
+            "/api/milestones",
+            {**on, "params": move({cash_id: "at.bank"})},
+        ),
+        "scenario-unknown-account": (
+            "/api/scenarios",
+            {"household_id": hh_id, "overrides": {"accounts": {"999": {}}}},
+        ),
+        "scenario-unknown-cash-flow": (
+            "/api/scenarios",
+            {"household_id": hh_id, "overrides": {"cash_flows": {"999": {}}}},
+        ),
+        "added-age-1e12": added({**age, "age_years": 10**12}),
+        "added-term-0": added({**on, "params": {**buy, "term_months": 0}}),
+        "added-retag-unknown-account": added({**on, "params": move({999: "at.bank"})}),
+        "added-without-an-id": (
+            "/api/scenarios",
+            {"household_id": hh_id, "overrides": {"added_milestones": [age | {"age_years": 60}]}},
+        ),
+        "apply-account-id-2-63": (
+            "/api/import/actual/apply",
+            {"updates": [{"account_id": 2**63, "manual_value": "1"}]},
+        ),
+        # A return trip is checked against the treatments its first leg set.
+        "return-trip-unretagged": [("/api/milestones", to_at), ("/api/milestones", back)],
+        "scenario-added-return-unretagged": added(to_at, back),
+        "pension-retag-without-an-owner": (
+            "/api/milestones",
+            {**on, "params": move({cash_id: "at.bank", equity_id: "at.pension"})},
+        ),
+        "override-kind-not-a-string": added(rebalance, accounts={equity_id: {"kind": []}}),
+        "override-treatment-not-a-string": added(
+            to_at, accounts={equity_id: {"tax_treatment": []}}
+        ),
+        # All equity, so the rebalance needs no bond side and only the number is wrong.
+        "override-treatment-a-number": added(
+            {**rebalance, "params": {"type": "rebalance", "equity_share": "1"}},
+            accounts={equity_id: {"tax_treatment": 5}},
+        ),
+        "override-kind-nonsense": added(to_at, accounts={equity_id: {"kind": "nonsense"}}),
+    }
+    return {k: v if isinstance(v, list) else [v] for k, v in cases.items()}
+
+
+@pytest.mark.parametrize("case", list(_refused_writes(1, 1, 1, 2)))
+def test_a_write_no_projection_could_run_is_a_422(client: TestClient, case: str) -> None:
+    """Each once saved with a 201 and then made every projection a 400 or a 500."""
+    hh_id = _seed_projectable_household(client)
+    person_id = client.get("/api/people").json()[0]["id"]
+    cash_id, equity_id = (a["id"] for a in client.get("/api/accounts").json())
+    *saved, (url, body) = _refused_writes(hh_id, person_id, cash_id, equity_id)[case]
+    for before_url, before in saved:
+        assert client.post(before_url, json=before).status_code == 201
+    resp = client.post(url, json=body)
+    assert resp.status_code == 422, resp.text
+    assert client.post("/api/project", json={"start": "2026-01-01"}).status_code == 200
+
+
+def test_a_complete_move_and_an_added_milestone_still_save(client: TestClient) -> None:
+    """The control for the refusals above: the same writes, valid, save and project."""
+    hh_id = _seed_projectable_household(client)
+    person_id = client.get("/api/people").json()[0]["id"]
+    cash_id, equity_id = (a["id"] for a in client.get("/api/accounts").json())
+    retag = {cash_id: "at.bank", equity_id: "at.investment"}
+    params = {"type": "change_tax_residence", "country": "AT", "retag": retag}
+    move = {"household_id": hh_id, "label": "move", "on_date": "2030-01-01", "params": params}
+    retire = {"type": "retire", "person_id": person_id}
+    added = {"id": 0, "household_id": hh_id, "label": "stop", "age_person_id": person_id}
+    overrides = {"added_milestones": [added | {"age_years": 60, "params": retire}]}
+    scenario = client.post("/api/scenarios", json={"household_id": hh_id, "overrides": overrides})
+    assert scenario.status_code == 201, scenario.text
+    assert client.post("/api/milestones", json=move).status_code == 201
+    plan = {"start": "2026-01-01", "scenario_id": scenario.json()["id"]}
+    assert client.post("/api/project", json=plan).status_code == 200
+    # A return trip that retags back, and an edit of the first leg, both still save.
+    home = {cash_id: "nl.box3_bank", equity_id: "nl.box3_investment"}
+    back = {**move, "on_date": "2035-01-01", "params": {**params, "country": "NL", "retag": home}}
+    assert client.post("/api/milestones", json=back).status_code == 201
+    first_id = client.get("/api/milestones").json()[0]["id"]
+    edited = client.put(f"/api/milestones/{first_id}", json={**move, "label": "moving"})
+    assert edited.status_code == 200, edited.text
+    # The edit replaces the stored row in the check: an emptied retag is refused.
+    emptied = {**move, "params": {**params, "retag": {}}}
+    assert client.put(f"/api/milestones/{first_id}", json=emptied).status_code == 422
+    assert client.post("/api/project", json=plan).status_code == 200
+
+
+@pytest.mark.parametrize("via", ["added-move-retags-a-pension-bond", "kind-override"])
+def test_a_scenario_rebalance_counts_the_scenarios_own_changes(
+    client: TestClient, via: str
+) -> None:
+    """The bond side may come from the scenario itself: its own move or an account override."""
+    hh_id = _seed_projectable_household(client)
+    person_id = client.get("/api/people").json()[0]["id"]
+    cash_id, equity_id = (a["id"] for a in client.get("/api/accounts").json())
+    bond = {"household_id": hh_id, "name": "Bonds", "manual_value": "5000.00"}
+    if via == "kind-override":
+        bond |= {"kind": "equity", "tax_treatment": "nl.box3_investment"}
+    else:
+        bond |= {"kind": "bond", "tax_treatment": "nl.box1_pension"}
+        bond |= {"owner_person_id": person_id, "liquid_from": "2026-01-01"}
+    bond_id = client.post("/api/accounts", json=bond).json()["id"]
+
+    def milestone(i: int, on: str, params: dict[str, Any]) -> dict[str, Any]:
+        return {"id": -i, "household_id": hh_id, "label": f"m{i}", "on_date": on, "params": params}
+
+    rebalance = milestone(2, "2031-01-01", {"type": "rebalance", "equity_share": "0.6"})
+    overrides: dict[str, Any] = {"added_milestones": [rebalance]}
+    if via == "kind-override":
+        overrides["accounts"] = {bond_id: {"kind": "bond"}}
+    else:
+        retag = {cash_id: "at.bank", equity_id: "at.investment", bond_id: "at.investment"}
+        move = {"type": "change_tax_residence", "country": "AT", "retag": retag}
+        overrides["added_milestones"] = [milestone(1, "2030-01-01", move), rebalance]
+    resp = client.post("/api/scenarios", json={"household_id": hh_id, "overrides": overrides})
+    assert resp.status_code == 201, resp.text
+    plan = {"start": "2026-01-01", "scenario_id": resp.json()["id"]}
+    projected = client.post("/api/project", json=plan)
+    assert projected.status_code == 200, projected.text
+
+
+@pytest.mark.parametrize("via", ["live-overrides", "scenario", "import"])
+def test_an_age_past_the_calendar_never_reaches_date_maths(client: TestClient, via: str) -> None:
+    """An age of 10**12 overflowed `date()`, a 500, on every way a milestone gets in."""
+    hh_id = _seed_projectable_household(client)
+    person_id = client.get("/api/people").json()[0]["id"]
+    milestone = {
+        "id": 0,
+        "household_id": hh_id,
+        "label": "far",
+        "age_person_id": person_id,
+        "age_years": 10**12,
+        "params": {"type": "retire", "person_id": person_id},
+    }
+    plan: dict[str, Any] = {"start": "2026-01-01"}
+    if via == "live-overrides":
+        plan["overrides"] = {"added_milestones": [milestone]}
+    elif via == "scenario":
+        body = {"household_id": hh_id, "overrides": {"added_milestones": [milestone]}}
+        assert client.post("/api/scenarios", json=body).status_code == 422
+        return
+    else:
+        # Import stays loose so an older export loads; the projection names the milestone.
+        doc = client.get("/api/export").json()
+        doc["milestones"] = [{**milestone, "id": 1}]
+        assert client.delete(f"/api/households/{hh_id}/all").status_code == 204
+        assert client.post("/api/import", json=doc).status_code == 201
+    resp = client.post("/api/project", json=plan)
+    assert resp.status_code == 400, resp.text
+    assert "'far' fires at age" in resp.json()["detail"]
+
+
+def _mutating_request(  # noqa: PLR0911 -- one return per case
+    client: TestClient, case: str, monkeypatch: pytest.MonkeyPatch
+) -> tuple[str, str, dict[str, Any]]:
+    """Seed what `case` needs and return its request: (method, url, kwargs)."""
+    hh_id = _seed_projectable_household(client)
+    person_id = client.get("/api/people").json()[0]["id"]
+    cash_id = client.get("/api/accounts").json()[0]["id"]
+    flow = {"household_id": hh_id, "label": "Rent", "kind": "expense", "amount_monthly": "900"}
+    retire = {"type": "retire", "person_id": person_id}
+    milestone = {"household_id": hh_id, "label": "m", "on_date": "2030-01-01", "params": retire}
+    point = {"account_id": cash_id, "date": "2026-01-01", "price_native": "1", "currency": "EUR"}
+    point |= {"fx_rate_to_eur": "1", "value_eur": "1", "source": "manual"}
+    bodies: dict[str, dict[str, Any]] = {
+        "households": {"name": "Other"},
+        "people": {"household_id": hh_id, "name": "Sam", "birth_date": "1990-01-01"},
+        "accounts": {**_VALID_BODIES["accounts"], "household_id": hh_id},
+        "cash-flows": flow,
+        "milestones": milestone,
+        "scenarios": {"household_id": hh_id, "name": "s"},
+        "price-points": point,
+    }
+    table, _, verb = case.partition(":")
+    if verb == "create":
+        return "post", f"/api/{table}", {"json": bodies[table]}
+    if verb in {"update", "delete"}:
+        row_id = client.post(f"/api/{table}", json=bodies[table]).json()["id"]
+        # A changed field, or the ORM writes nothing.
+        field = {"cash-flows": "label", "milestones": "label", "price-points": "value_eur"}
+        changed = {**bodies[table], field.get(table, "name"): "2"}
+        kwargs = {"json": changed} if verb == "update" else {}
+        return ("put" if verb == "update" else "delete"), f"/api/{table}/{row_id}", kwargs
+    if case == "actual-apply":
+        update = {"account_id": cash_id, "manual_value": "1"}
+        return "post", "/api/import/actual/apply", {"json": {"updates": [update]}}
+    if case == "manual-price":
+        body = {"account_id": cash_id, "date": "2026-02-01", "value": "1"}
+        return "post", "/api/price-points/manual", {"json": body}
+    if case == "refresh-prices":
+        fund = {**bodies["accounts"], "name": "VT", "kind": "equity", "isin": "VT"}
+        fund |= {"tax_treatment": "nl.box3_investment", "price_source": "stooq", "units": "2"}
+        assert client.post("/api/accounts", json=fund).status_code == 201
+        quote = '{"chart":{"result":[{"meta":{"currency":"EUR","symbol":"VT",'
+        quote += '"regularMarketPrice":98.90,"regularMarketTime":1784836800}}],"error":null}}'
+        monkeypatch.setattr(prices, "http_get", lambda _url: quote)
+        return "post", "/api/refresh-prices", {}
+    if case == "delete-all":
+        return "delete", f"/api/households/{hh_id}/all", {}
+    if case == "import":
+        doc = client.get("/api/export").json()
+        assert client.delete(f"/api/households/{hh_id}/all").status_code == 204
+        return "post", "/api/import", {"json": doc}
+    raise AssertionError(case)
+
+
+_MUTATING = [
+    f"{table}:{verb}"
+    for table in (
+        "households",
+        "people",
+        "accounts",
+        "cash-flows",
+        "milestones",
+        "scenarios",
+        "price-points",
+    )
+    for verb in ("create", "update", "delete")
+] + ["actual-apply", "manual-price", "refresh-prices", "delete-all", "import"]
+
+
+@pytest.mark.parametrize("case", _MUTATING)
+def test_every_write_takes_the_lock_before_it_reads(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, case: str
+) -> None:
+    """No transaction reads and then writes.
+
+    The session's BEGIN is deferred, so a transaction that reads first holds a snapshot,
+    and once another request commits, the write fails at once with "database is locked".
+    Two scenarios the client saves at once did. Read-only transactions are fine.
+    """
+    method, url, kwargs = _mutating_request(client, case, monkeypatch)
+    late_writes: list[str] = []
+    state = {"read": False, "wrote": False}
+
+    def watch(_conn: object, _cursor: object, statement: str, *_args: object) -> None:
+        verb = statement.lstrip().split(" ", 1)[0].upper()
+        if verb == "BEGIN":
+            state.update(read=False, wrote=False)
+        elif verb == "SELECT" and not state["wrote"]:
+            state["read"] = True
+        elif verb in {"INSERT", "UPDATE", "DELETE"}:
+            if state["read"] and not state["wrote"]:
+                late_writes.append(statement.strip()[:80])
+            state["wrote"] = True
+
+    # On the class: every engine, and only the request's runs while it is listening.
+    event.listen(Engine, "before_cursor_execute", watch)
+    try:
+        resp = client.request(method, url, **kwargs)
+    finally:
+        event.remove(Engine, "before_cursor_execute", watch)
+    assert resp.status_code < 400, resp.text
+    assert late_writes == []
+
+
+def test_a_missing_row_is_named_in_plain_words(client: TestClient) -> None:
+    """The 404 names the table in words, not the ORM class."""
+    resp = client.delete("/api/cash-flows/12345")
+    assert resp.status_code == 404
+    assert resp.json()["detail"] == "cash flow 12345 not found"
+
+
 @pytest.mark.parametrize("model", _request_models(), ids=lambda m: m.__name__)
 def test_no_request_model_takes_nan_or_inf(model: type[Any]) -> None:
     """A NaN floor read as "every run fails" with a 200; any non-finite number is a 422."""
@@ -3233,15 +3576,15 @@ def test_an_out_of_range_plan_is_a_422(client: TestClient, body: dict[str, Any])
     assert resp.status_code == 422, resp.text
 
 
-@pytest.mark.parametrize("via", ["create", "import"])
-def test_a_quote_symbol_past_32_characters_is_a_422(client: TestClient, via: str) -> None:
-    """The symbol goes into the quote URL; an ISIN is 12 characters, a ticker fewer."""
+def test_a_quote_symbol_past_32_characters_is_refused_on_save_only(client: TestClient) -> None:
+    """The symbol goes into the quote URL; an ISIN is 12 characters, a ticker fewer.
+
+    An export from before the bound still imports: it may be the only copy.
+    """
     hh_id = _seed_rich_household(client)
-    if via == "create":
-        body = {**_VALID_BODIES["accounts"], "household_id": hh_id, "isin": "X" * 33}
-        assert client.post("/api/accounts", json=body).status_code == 422
-        return
+    body = {**_VALID_BODIES["accounts"], "household_id": hh_id, "isin": "X" * 33}
+    assert client.post("/api/accounts", json=body).status_code == 422
     doc = client.get("/api/export").json()
     doc["accounts"][0]["isin"] = "X" * 33
     assert client.delete(f"/api/households/{hh_id}/all").status_code == 204
-    assert client.post("/api/import", json=doc).status_code == 422
+    assert client.post("/api/import", json=doc).status_code == 201

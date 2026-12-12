@@ -29,6 +29,10 @@ export interface DataColumn<T> {
   headerHidden?: boolean;
 }
 
+/** What React renders as nothing: a cell that returns one has no value on this row. */
+export const isEmpty = (node: ReactNode): boolean =>
+  node === null || node === undefined || node === false || node === "";
+
 interface DataTableProps<T> {
   columns: readonly DataColumn<T>[];
   rows: readonly T[];
@@ -102,16 +106,26 @@ export function DataTable<T>({
               <>
                 {titleColumn && <p className="font-medium">{titleColumn.cell(row)}</p>}
                 <dl className={titleColumn ? "mt-2 space-y-1" : "space-y-1"}>
-                  {pairColumns.map((column) => (
-                    <div key={column.header} className="flex items-baseline justify-between gap-3">
-                      <dt className="shrink-0 text-sm text-ink-navy/70 dark:text-paper/60">
-                        {column.header}
-                      </dt>
-                      <dd className={`text-sm ${column.numeric ? "tabular-nums" : ""} text-right`}>
-                        {column.cell(row)}
-                      </dd>
-                    </div>
-                  ))}
+                  {pairColumns.map((column) => {
+                    const value = column.cell(row);
+                    // A label over nothing reads as a missing value: leave the pair out.
+                    if (isEmpty(value)) return null;
+                    return (
+                      <div
+                        key={column.header}
+                        className="flex items-baseline justify-between gap-3"
+                      >
+                        <dt className="shrink-0 text-sm text-ink-navy/70 dark:text-paper/60">
+                          {column.header}
+                        </dt>
+                        <dd
+                          className={`text-sm ${column.numeric ? "tabular-nums" : ""} text-right`}
+                        >
+                          {value}
+                        </dd>
+                      </div>
+                    );
+                  })}
                 </dl>
                 {fullColumns.map((column) => (
                   <div key={column.header} className="mt-2">

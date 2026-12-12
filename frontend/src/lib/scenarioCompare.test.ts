@@ -525,9 +525,11 @@ describe("equitySharePct", () => {
     kind: string,
     manual: string,
     liquid_from: string | null = null,
+    tax_treatment = "nl.box3_investment",
   ) => ({
     id,
     kind,
+    tax_treatment,
     manual_value: manual,
     liquid_from,
   });
@@ -551,6 +553,15 @@ describe("equitySharePct", () => {
     ];
     expect(equitySharePct(accounts, [], "2030-01-01")).toBe(60);
     expect(equitySharePct(accounts, [], "2035-01-01")).toBe(96);
+  });
+
+  it("leaves out a pension wrapper's equity, which the rebalance never moves", () => {
+    const accounts = [
+      account(1, "equity", "200000.00", null, "nl.box1_pension"),
+      account(2, "equity", "100000.00"),
+      account(3, "bond", "100000.00"),
+    ];
+    expect(equitySharePct(accounts, [], "2030-01-01")).toBe(50);
   });
 
   it("has no share when the equity and bond accounts hold nothing", () => {

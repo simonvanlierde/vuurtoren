@@ -91,6 +91,8 @@ class AccountIn(ApiModel):
     # nobody sent; pydantic names the field instead.
     tax_treatment: str
     overlay_treatment: str | None = None
+    # Bounded here, not on `domain.Account`: an older stored symbol still reads back, and
+    # an older export still imports, since it may be the browser user's only copy.
     isin: str | None = Field(None, max_length=domain.MAX_QUOTE_SYMBOL)
     price_source: domain.PriceSource = domain.PriceSource.MANUAL
     currency: domain.Currency = "EUR"
@@ -133,10 +135,6 @@ def _check_account(a: AccountIn | domain.Account) -> None:
     """The account rules every way in shares: create, update and import."""
     domain.check_balance_sign(a.name, a.kind, a.manual_value)
     domain.check_pension_owner(a.name, a.kind, a.tax_treatment, a.owner_person_id)
-    # Checked here, not on `domain.Account`, so an older stored symbol still reads back.
-    if a.isin is not None and len(a.isin) > domain.MAX_QUOTE_SYMBOL:
-        msg = f"{a.name!r}: a quote symbol is at most {domain.MAX_QUOTE_SYMBOL} characters"
-        raise ValueError(msg)
 
 
 def _check_cash_flow(f: CashFlowIn | domain.CashFlow) -> None:
@@ -147,15 +145,34 @@ def _check_cash_flow(f: CashFlowIn | domain.CashFlow) -> None:
         raise ValueError(msg)
 
 
+MilestoneAge = Annotated[int, Field(ge=0, le=130)]
+"""An age a milestone fires at. Past the calendar's year 9999 every projection was a 500."""
+MAX_TERM_MONTHS = 1200
+"""A mortgage term: past it the payment rounds to interest only, which is no plan."""
+
+
 class MilestoneIn(ApiModel):
-    """Request body for a milestone; `params` is the domain discriminated union."""
+    """Request body for a milestone; `params` is the domain discriminated union.
+
+    Stricter than `domain.Milestone` on purpose: a stored row or an export from before a
+    bound still reads back.
+    """
 
     household_id: domain.Id
     label: str = ""
     on_date: date | None = None
     age_person_id: domain.Id | None = None
-    age_years: int | None = None
+    age_years: MilestoneAge | None = None
     params: domain.MilestoneParams
+
+    @model_validator(mode="after")
+    def _term_in_range(self) -> MilestoneIn:
+        # Checked here, not on `BuyProperty`, so a stored row still reads back.
+        term = getattr(self.params, "term_months", None)
+        if term is not None and not 1 <= term <= MAX_TERM_MONTHS:
+            msg = f"term_months must be 1 to {MAX_TERM_MONTHS}"
+            raise ValueError(msg)
+        return self
 
 
 class ScenarioIn(ApiModel):
@@ -269,7 +286,7 @@ class ProjectRequest(PlanRequestBase):
     """Request body for /api/project."""
 
     n_runs: int = Field(1, ge=1, le=_MAX_PROJECT_RUNS)
-    seed: int | None = None
+    seed: int | None = Field(None, ge=0, le=2**53 - 1)
     """Monte Carlo seed. None with n_runs > 1 gets one assigned and echoed back."""
     mode: Literal["gaussian", "historical", "sequential"] = "gaussian"
     """Returns model for n_runs > 1. "gaussian" draws per-month shocks from
@@ -296,7 +313,7 @@ class SolveGoal(ApiModel):
 
     model_config = ConfigDict(allow_inf_nan=False)
     type: Literal["fire_by", "net_worth_at", "success_at_least"]
-    year: int | None = None
+    year: int | None = Field(None, ge=1, le=9999)
     """fire_by / net_worth_at: reach the goal on or before December of this year."""
     at_least: float | None = None
     """net_worth_at: the end-year net worth to land on. 0 is die-with-zero."""
@@ -370,7 +387,7 @@ class FbarRequest(ProjectRequest):
     a filing obligation is not a distribution, so run 0 is what gets read.
     """
 
-    year: int
+    year: int = Field(ge=1, le=9999)
     usd_per_eur_override: Decimal | None = Field(default=None, gt=0)
     """Skip the Treasury fetch and use this rate instead — `exchange_rate` as Treasury
     publishes it, foreign currency per one US dollar. For a year Treasury has not published
