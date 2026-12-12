@@ -25,6 +25,11 @@ All notable changes to vuurtoren are listed here. The format follows
 - **Some assumptions have ranges now:** pension-age drift 0–24 months a decade, Coast-FIRE age
   0–130, cash buffer 0–1200 months. A saved scenario outside them no longer projects, and a
   share link drops a slider value outside its range.
+- **Milestones and scenarios are checked when you save them.** A milestone or scenario
+  that names a missing account or cash flow, retags onto a treatment the new country does
+  not know, or has an age outside 0–130 is refused with a 422. It used to save and then
+  make every projection fail. A household that already holds such a row cannot save a new
+  milestone or scenario until that row is fixed or deleted; the 422 names it.
 - **Price fetching is capped** at 2 MB and 30 seconds per answer, and follows a redirect only
   to https on the same host.
 
@@ -52,6 +57,8 @@ All notable changes to vuurtoren are listed here. The format follows
 
 - The browser version no longer hangs when its Python worker throws an error: that request
   fails and the next one runs. A failed start can be retried without reloading the page.
+- Two saves at the same moment no longer fail with "database is locked".
+- Error text is readable in dark mode: it now meets the WCAG contrast minimum.
 
 ## [0.3.0] - 2026-12-11
 
