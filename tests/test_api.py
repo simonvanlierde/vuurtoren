@@ -2916,9 +2916,7 @@ def test_the_api_refuses_a_rebalance_without_a_bond_account(client: TestClient) 
     }
     saved = client.post("/api/milestones", json=milestone)
     assert saved.status_code == 422
-    assert (
-        saved.json()["detail"] == "a rebalance to 0.6 equity needs a bond account outside a pension"
-    )
+    assert saved.json()["detail"] == "a rebalance to 0.6 equity needs a bond account"
     all_in = {**milestone, "params": {"type": "rebalance", "equity_share": "1"}}
     assert client.post("/api/milestones", json=all_in).status_code == 201
 
@@ -2931,14 +2929,62 @@ def test_the_api_refuses_a_rebalance_without_a_bond_account(client: TestClient) 
     }
     assert client.post("/api/accounts", json={**bond, "manual_value": "1"}).status_code == 201
     bonds_only = client.post("/api/milestones", json={**milestone, "household_id": other})
-    assert bonds_only.json()["detail"] == (
-        "a rebalance to 0.6 equity needs an equity account outside a pension"
-    )
+    assert bonds_only.json()["detail"] == "a rebalance to 0.6 equity needs an equity account"
 
     added = {"added_milestones": [{"id": 0, "label": "glide", **milestone}]}
     resp = client.post("/api/project", json={"start": "2026-01-01", "overrides": added})
     assert resp.status_code == 400
     assert "bond" in resp.json()["detail"]
+
+
+def test_a_rebalance_after_a_move_saves_on_the_treatments_the_move_sets(
+    client: TestClient,
+) -> None:
+    """Save checks the account kinds only; the treatments are the projection's to judge.
+
+    A lijfrente bond account is outside the NL sweep, but after a move to Austria that
+    retags it to `at.investment` it is one the rebalance may use. Checked on the
+    starting country's treatments, the save refused a plan the projection accepts.
+    """
+    hh_id = _make_household(client)
+    person = client.post(
+        "/api/people", json={"household_id": hh_id, "name": "A", "birth_date": "1990-01-01"}
+    ).json()["id"]
+    ids = {}
+    for kind, treatment in (
+        ("cash", "nl.box3_bank"),
+        ("equity", "nl.box3_investment"),
+        ("bond", "nl.box1_pension"),
+    ):
+        account = {
+            "household_id": hh_id,
+            "owner_person_id": person,
+            "name": kind,
+            "kind": kind,
+            "tax_treatment": treatment,
+            "manual_value": "10000",
+        }
+        resp = client.post("/api/accounts", json=account)
+        assert resp.status_code == 201
+        ids[kind] = resp.json()["id"]
+    retag = {
+        str(ids["cash"]): "at.bank",
+        str(ids["equity"]): "at.investment",
+        str(ids["bond"]): "at.investment",
+    }
+    move = {
+        "household_id": hh_id,
+        "on_date": "2030-01-01",
+        "params": {"type": "change_tax_residence", "country": "AT", "retag": retag},
+    }
+    assert client.post("/api/milestones", json=move).status_code == 201
+    glide = {
+        "household_id": hh_id,
+        "on_date": "2031-01-01",
+        "params": {"type": "rebalance", "equity_share": "0.6"},
+    }
+    assert client.post("/api/milestones", json=glide).status_code == 201
+    assert client.post("/api/project", json={"start": "2026-01-01"}).status_code == 200
 
 
 def test_retirement_refuses_unknown_people_and_bad_probability(client: TestClient) -> None:

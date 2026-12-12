@@ -25,7 +25,7 @@ from vuurtoren.tables import (
     PricePointRow,
     ScenarioRow,
 )
-from vuurtoren.tax.registry import Tagged, UnknownTreatmentError, check_treatments, regime_for
+from vuurtoren.tax.registry import Tagged, UnknownTreatmentError, check_treatments
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -151,19 +151,13 @@ def _validate_milestone(body: MilestoneIn, session: Session) -> None:
 def _check_rebalance_accounts(session: Session, household_id: int, share: Decimal) -> None:
     """Refuse a rebalance with no equity or no bond account to put its share into.
 
-    Only the kinds and treatments are known here; whether an account is liquid yet
-    depends on the month it fires, which the projection checks. A side whose share is
-    zero needs no account.
+    Kinds only. Which treatments the rebalance may use, and whether an account is liquid
+    yet, depend on the month it fires: a move before it retags the accounts onto another
+    regime. The projection checks both. A side whose share is zero needs no account.
     """
-    country = household_or_404(session, household_id).tax_country
-    try:
-        excluded = regime_for(country).sweep_excluded_treatments()
-    except KeyError:
-        excluded = frozenset()
     kinds = {
         row.kind
         for row in session.query(AccountRow).filter(AccountRow.household_id == household_id)
-        if row.tax_treatment not in excluded
     }
     needed = {"an equity account": (domain.AccountKind.EQUITY, share > 0)}
     needed["a bond account"] = (domain.AccountKind.BOND, share < 1)
@@ -171,9 +165,7 @@ def _check_rebalance_accounts(session: Session, household_id: int, share: Decima
     if missing:
         raise HTTPException(
             status_code=422,
-            detail=(
-                f"a rebalance to {share} equity needs {' and '.join(missing)} outside a pension"
-            ),
+            detail=(f"a rebalance to {share} equity needs {' and '.join(missing)}"),
         )
 
 
