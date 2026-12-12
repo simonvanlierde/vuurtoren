@@ -64,6 +64,13 @@ def _close_tax_year(run: _Run, when: date) -> None:
     s, invested = run.tax_year.year_state(run.plan, run.balances, run.home.value, regime, when.year)
     yi = run.year_index[when.year]
     run.tax_paid["investment_tax"][:, yi], run.regime = regime.close_year(s)
+    if run.tax_year.rebalance_gain_by_account:
+        # A what-if on the same carry, so `annual_investment_tax` on the pre-close regime.
+        without, _ = run.tax_year.year_state(
+            run.plan, run.balances, run.home.value, regime, when.year, without_rebalance=True
+        )
+        due = run.tax_paid["investment_tax"][:, yi]
+        run.rebalance_annual_tax[:, yi] = due - regime.annual_investment_tax(without)
     run.tax_paid["housing_adjustment"][:, yi] = regime.annual_housing_adjustment(s)
     # The drag is a what-if on this year's state, so it needs the carry `close_year` read
     # (the regime before it advanced), or a loss year's offset goes missing.

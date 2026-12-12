@@ -568,7 +568,9 @@ class Assumptions:
     Until that first full year closes, the rate leaves tax out; its first bill then joins
     the starting rate, so only a tax that grows faster than spending moves the rate.
     A realization tax that rises per withdrawn euro as gains build up (Austrian KESt)
-    counts in full, because it is money leaving the portfolio.
+    counts in full, because it is money leaving the portfolio. A rebalance's tax does not
+    count: neither the withdrawal tax on its sales nor the annual tax on the gain it
+    realized (a US person's), because it is the cost of the switch, not of spending.
     Each run starts from its first finite positive rate with a positive balance.
     A run also cuts when that balance is exhausted and planned expenses plus housing
     still exceed income. Twelve months in a row of income covering spending end the

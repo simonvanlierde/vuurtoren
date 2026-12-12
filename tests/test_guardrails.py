@@ -18,6 +18,7 @@ from vuurtoren.domain import (
     Household,
     LumpSumIn,
     Milestone,
+    Person,
     PlanInput,
     Rebalance,
 )
@@ -369,41 +370,54 @@ def test_a_steady_tax_first_seen_after_the_anchor_month_does_not_cut(regime: _La
     assert not p.spending_cut[0, :61].any()
 
 
-def test_a_rebalance_s_kest_is_not_read_as_tax_on_spending() -> None:
-    """A rebalance's KESt is a one-off cost of the switch, not tax on what is spent.
+@pytest.mark.parametrize(
+    ("country", "us_person"),
+    [
+        pytest.param("AT", False, id="AT"),
+        pytest.param("NL", True, id="NL-US-person"),
+        pytest.param("AT", True, id="AT-US-person"),
+    ],
+)
+def test_a_rebalance_s_tax_is_not_read_as_tax_on_spending(*, country: str, us_person: bool) -> None:
+    """A rebalance's tax is a one-off cost of the switch, not tax on what is spent.
 
     The guardrail prices each euro of spending at the year's withdrawal tax over what
-    the sweep sold. A rebalance is not spending, so its tax stays out of that price. Here
-    it costs 13,750 (27.5% of the 50k gain on the 500k sold), too little to cut on wealth
-    alone; counted as spending tax, it nearly doubles the rate and cuts from 2028.
+    the sweep sold, plus the year's annual tax. A rebalance is not spending, so neither
+    the KESt on its sale nor the US tax on the gain it realized enters that price. Here
+    it sells 500k of equity with a 125k gain: counted as spending tax, either one cuts
+    from 2028, though the portfolio is far too large to cut on wealth alone.
     """
+    bank, investment = (
+        ("at.bank", "at.investment") if country == "AT" else ("nl.box3_bank", "nl.box3_investment")
+    )
+    overlay = "us.non_pfic" if us_person else None
+
+    def account(id_: int, kind: AccountKind, treatment: str, value: int, basis: int) -> Account:
+        return Account(
+            id=id_,
+            household_id=1,
+            owner_person_id=1,
+            name=kind.value,
+            kind=kind,
+            tax_treatment=treatment,
+            overlay_treatment=None if kind is AccountKind.CASH else overlay,
+            manual_value=Decimal(value),
+            cost_basis=Decimal(basis),
+        )
+
     accounts = [
-        Account(
-            id=1,
-            household_id=1,
-            name="Cash",
-            kind=AccountKind.CASH,
-            tax_treatment="at.bank",
-            manual_value=Decimal(10_000),
-        ),
-        Account(
-            id=2,
-            household_id=1,
-            name="Equity",
-            kind=AccountKind.EQUITY,
-            tax_treatment="at.investment",
-            manual_value=Decimal(1_000_000),
-            cost_basis=Decimal(900_000),
-        ),
-        Account(
-            id=3,
-            household_id=1,
-            name="Bonds",
-            kind=AccountKind.BOND,
-            tax_treatment="at.investment",
-            manual_value=Decimal(0),
-        ),
+        account(1, AccountKind.CASH, bank, 10_000, 10_000),
+        account(2, AccountKind.EQUITY, investment, 1_000_000, 750_000),
+        account(3, AccountKind.BOND, investment, 0, 0),
     ]
+    person = Person(
+        id=1,
+        household_id=1,
+        name="A",
+        birth_date=date(1980, 1, 1),
+        us_person=us_person,
+        us_filing_status="single" if us_person else None,
+    )
     living = CashFlow(
         id=1,
         household_id=1,
@@ -412,7 +426,8 @@ def test_a_rebalance_s_kest_is_not_read_as_tax_on_spending() -> None:
         kind=CashFlowKind.EXPENSE,
     )
     plan = simple_plan(
-        household=Household(id=1, name="T", tax_country="AT"),
+        household=Household(id=1, name="T", tax_country=country),
+        people=[person],
         accounts=accounts,
         cash_flows=[living],
         assumptions=replace(GUARDRAIL, cash_buffer_mode="months"),

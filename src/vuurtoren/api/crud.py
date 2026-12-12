@@ -151,20 +151,32 @@ def _validate_milestone(body: MilestoneIn, session: Session) -> None:
 def _check_rebalance_accounts(session: Session, household_id: int, share: Decimal) -> None:
     """Refuse a rebalance with no equity or no bond account to put its share into.
 
-    Only the kinds and treatments are known here; whether an account is liquid yet
-    depends on the month it fires, which the projection checks. A side whose share is
-    zero needs no account.
+    An account counts toward its kind when its starting treatment is one the sweep may
+    use, or when a stored move retags it onto one the new country's sweep may use: a
+    lijfrente bond account a move to Austria retags to `at.investment` is fair game after
+    the move. Whether the move comes before the rebalance, and whether an account is
+    liquid yet, depend on the month it fires, which the projection checks. A side whose
+    share is zero needs no account.
     """
+
+    def excluded(country: str) -> frozenset[str]:
+        try:
+            return regime_for(country).sweep_excluded_treatments()
+        except KeyError:
+            return frozenset()
+
     country = household_or_404(session, household_id).tax_country
-    try:
-        excluded = regime_for(country).sweep_excluded_treatments()
-    except KeyError:
-        excluded = frozenset()
-    kinds = {
-        row.kind
-        for row in session.query(AccountRow).filter(AccountRow.household_id == household_id)
-        if row.tax_treatment not in excluded
-    }
+    accounts = session.query(AccountRow).filter(AccountRow.household_id == household_id).all()
+    usable = {row.id for row in accounts if row.tax_treatment not in excluded(country)}
+    for row in session.query(MilestoneRow).filter(MilestoneRow.household_id == household_id):
+        if row.params.get("type") == "change_tax_residence":
+            left_out = excluded(row.params["country"])
+            usable |= {
+                int(i)
+                for i, treatment in row.params.get("retag", {}).items()
+                if treatment not in left_out
+            }
+    kinds = {row.kind for row in accounts if row.id in usable}
     needed = {"an equity account": (domain.AccountKind.EQUITY, share > 0)}
     needed["a bond account"] = (domain.AccountKind.BOND, share < 1)
     missing = [name for name, (kind, wanted) in needed.items() if wanted and kind not in kinds]
