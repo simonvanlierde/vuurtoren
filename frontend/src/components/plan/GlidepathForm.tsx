@@ -10,6 +10,7 @@ import {
   glidepathProblem,
   glidepathScenarios,
   parseSharePct,
+  rebalances,
 } from "../../lib/scenarioCompare";
 import { LabelledInput, LabelledSelect, type TemplateFormProps } from "./templateForm";
 
@@ -41,8 +42,8 @@ export function GlidepathForm({
   const [skipped, setSkipped] = useState<string[]>([]);
 
   // Same refusal as the engine: a rebalance with no bond side has nowhere to put the rest.
-  const hasBoth =
-    accounts.some((a) => a.kind === "equity") && accounts.some((a) => a.kind === "bond");
+  const moved = accounts.filter(rebalances);
+  const hasBoth = moved.some((a) => a.kind === "equity") && moved.some((a) => a.kind === "bond");
   if (!accountsQuery.isLoading && !hasBoth) {
     return (
       <p className="text-ink-navy/70 dark:text-paper/60 mt-3 text-sm">

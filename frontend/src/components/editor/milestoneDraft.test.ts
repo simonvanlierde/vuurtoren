@@ -6,10 +6,29 @@ import {
   isComplete,
   MILESTONE_TYPES,
   type MilestoneType,
+  paramProblem,
   toBody,
 } from "./milestoneDraft";
 
 describe("milestone draft", () => {
+  it("refuses an equity share typed as a percentage", () => {
+    const rebalance = (share: string) => ({
+      ...emptyDraft(),
+      on_date: "2027-01-01",
+      type: "rebalance" as const,
+      params: { equity_share: share },
+    });
+    expect(paramProblem(rebalance("60"), "nl")).toEqual({
+      field: "equity_share",
+      key: "editor.milestone.equityShareRange",
+    });
+    expect(isComplete(rebalance("60"), "nl")).toBe(false);
+    for (const share of ["0", "0,6", "1"]) {
+      expect(paramProblem(rebalance(share), "nl")).toBeNull();
+      expect(isComplete(rebalance(share), "nl")).toBe(true);
+    }
+  });
+
   it("builds a lump_sum_in body with Decimal strings and a date timing", () => {
     const d = {
       ...emptyDraft(),

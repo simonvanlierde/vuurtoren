@@ -19,7 +19,8 @@ test("browser build boots the demo and serves the seeded household in wasm", asy
   const start = page.getByRole("button", { name: /start the demo/i });
   await start.focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("status")).toHaveText(/\S/);
+  // The gate's own status, not any other live region the page may hold.
+  await expect(start.locator("..").getByRole("status")).toHaveText(/\S/);
   await expect(start).toBeFocused();
   await expect(start).toHaveAttribute("aria-disabled", "true");
 

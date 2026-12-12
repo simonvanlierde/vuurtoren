@@ -305,7 +305,9 @@ form[data-incomplete] :is(input, select, textarea):invalid:not(:focus-visible) {
   --muted-foreground: color-mix(in srgb, var(--color-paper) 60%, transparent);
   --accent: color-mix(in srgb, var(--color-paper) 8%, transparent);
   --accent-foreground: var(--color-paper);
-  --destructive: #d3654c; /* brick lightened for AA on night sea */
+  /* brick lightened for AA on night sea: 5.23:1, where #b4462e was 3.51:1 */
+  --color-brick: #d3654c;
+  --destructive: var(--color-brick);
   --border: color-mix(in srgb, var(--color-paper) 12%, transparent);
   /* 40%: 3.7:1 on night sea and on an ink-navy card; 20% was 1.8:1. */
   --input: color-mix(in srgb, var(--color-paper) 40%, transparent);

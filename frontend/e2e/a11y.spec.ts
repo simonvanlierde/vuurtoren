@@ -1,6 +1,11 @@
+import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
 
 import { expectNoViolations } from "./axe";
+
+const ACTUAL_EXPORT = fileURLToPath(
+  new URL("../../tests/fixtures/actual-lighthouse-keepers.zip", import.meta.url),
+);
 
 const figure = (page: Page, selector: string) =>
   expect(page.locator(selector).first()).toHaveText(/[1-9]/, { timeout: 20_000 });
@@ -72,6 +77,71 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(dialog.getByLabel("Name")).toBeVisible();
       // Only the Austrian pension age reads it, and the example household is Dutch.
       await expect(dialog.getByLabel("Sex")).toHaveCount(0);
+      await expectNoViolations(page);
+    });
+
+    test("the Actual import preview and its error have no WCAG A/AA violations", async ({
+      page,
+    }) => {
+      await open(page, "settings");
+      const pick = page.getByLabel("Choose an Actual export…");
+      await pick.setInputFiles(ACTUAL_EXPORT);
+      await expect(
+        page.getByRole("table", { name: "Accounts in the Actual export" }),
+      ).toBeAttached();
+      // Apply waits for a treatment, so it is aria-disabled, focusable and says why.
+      const apply = page.getByRole("button", { name: "Import", exact: true });
+      await expect(apply).toHaveAttribute("aria-disabled", "true");
+      await expect(apply).toHaveAccessibleDescription(/tax treatment/i);
+      await expectNoViolations(page);
+
+      await pick.setInputFiles({
+        name: "bad.zip",
+        mimeType: "application/zip",
+        buffer: Buffer.from("not a zip"),
+      });
+      await expect(
+        page.getByRole("alert").filter({ hasText: "This file could not be read:" }),
+      ).toBeVisible();
+      await expectNoViolations(page);
+    });
+
+    test("the glidepath template with an unreadable share has no WCAG A/AA violations", async ({
+      page,
+      request,
+    }) => {
+      // The seeded household has no bond account, and the glidepath form needs both sides.
+      const [household] = (await (await request.get("/api/households")).json()) as { id: number }[];
+      const bond = (await (
+        await request.post("/api/accounts", {
+          data: {
+            household_id: household.id,
+            name: "Bond tracker",
+            kind: "bond",
+            tax_treatment: "nl.box3_investment",
+            manual_value: "20000",
+          },
+        })
+      ).json()) as { id: number };
+      try {
+        await open(page, "scenarios");
+        await page.getByRole("tab", { name: "Templates" }).click();
+        const section = page.getByRole("region", { name: "Glidepath" });
+        await section.getByLabel("Equity at end %").fill("abc");
+        await expect(section.getByLabel("Equity at end %")).toHaveAttribute("aria-invalid", "true");
+        await expectNoViolations(page);
+      } finally {
+        expect.soft((await request.delete(`/api/accounts/${bond.id}`)).ok()).toBeTruthy();
+      }
+    });
+
+    test("the milestone drawer on Rebalance has no WCAG A/AA violations", async ({ page }) => {
+      await open(page, "plan");
+      await page.getByRole("tab", { name: "Milestones" }).click();
+      await page.getByRole("button", { name: "+ milestone" }).click();
+      const drawer = page.getByRole("dialog");
+      await drawer.getByRole("button", { name: "Rebalance" }).click();
+      await expect(drawer.getByLabel("Equity share (fraction)")).toBeVisible();
       await expectNoViolations(page);
     });
 

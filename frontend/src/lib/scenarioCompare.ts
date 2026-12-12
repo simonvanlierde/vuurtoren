@@ -4,7 +4,12 @@
  * scenario templates. Net worth arrives from `/api/project` as plain euro floats,
  * so this stays a straight pivot with no cents/Decimal handling.
  */
-import type { InlineOverrides, ScenarioCreate, TaxOverrides } from "./api";
+import {
+  type InlineOverrides,
+  OWNER_TAXED_TREATMENTS,
+  type ScenarioCreate,
+  type TaxOverrides,
+} from "./api";
 import { LINE_COLORS } from "./chartColors";
 import { monthsAfter } from "./dates";
 import type { MsgKey } from "./i18n";
@@ -481,17 +486,21 @@ export function glidepathProblem(
 interface ShareAccount {
   id: number;
   kind: string;
+  tax_treatment: string;
   manual_value?: string | null;
   liquid_from?: string | null;
 }
 
-/** Today's equity share of the equity and bond accounts liquid on `onDate`, in percentage
- * points to a tenth; null when they hold nothing. Each account opens at its latest price point, or
- * its manual value without one, as the projection opens it.
+/** An equity or bond account a rebalance can move money in and out of.
  *
- * NOTE: the engine also leaves out the treatments the regime keeps out of the sweep (a
- * pension wrapper), which no API exposes, so an EQUITY account on a pension treatment
- * counts here and not in the rebalance. */
+ * NOTE: `OWNER_TAXED_TREATMENTS` is what every regime keeps out of the sweep and so out of
+ * the rebalance (`sweep_excluded_treatments`): a pension wrapper's money stays where it is. */
+export const rebalances = (a: { kind: string; tax_treatment: string }): boolean =>
+  (a.kind === "equity" || a.kind === "bond") && !OWNER_TAXED_TREATMENTS.includes(a.tax_treatment);
+
+/** Today's equity share of the accounts a rebalance moves that are liquid on `onDate`, in
+ * percentage points to a tenth; null when they hold nothing. Each account opens at its latest
+ * price point, or its manual value without one, as the projection opens it. */
 export function equitySharePct(
   accounts: readonly ShareAccount[],
   points: readonly { account_id: number; date: string; value_eur: string }[],
@@ -505,7 +514,7 @@ export function equitySharePct(
   let equity = 0;
   let total = 0;
   for (const a of accounts) {
-    if (a.kind !== "equity" && a.kind !== "bond") continue;
+    if (!rebalances(a)) continue;
     if (a.liquid_from && a.liquid_from > onDate) continue;
     const cents = toCents(latest.get(a.id)?.value_eur ?? a.manual_value ?? "0");
     total += cents;

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { ActualPreview } from "../lib/api";
-import { applyBody, defaultChoices } from "./ImportBudgetSection";
+import { applyBody, defaultChoices, fileProblem, MAX_FILE_BYTES } from "./ImportBudgetSection";
 
 const preview: ActualPreview = {
   budget_name: "Lighthouse Keepers",
@@ -65,4 +65,41 @@ test("the total sums the same groups the per-group mode writes", () => {
   expect(body.cash_flows).toEqual([
     { household_id: 1, label: "Total", kind: "expense", amount_monthly: "1690.61" },
   ]);
+});
+
+test("a new account with no treatment is sent as it is, and the server names it", () => {
+  // The Apply button holds this back; the body itself does not guess a treatment.
+  const choices = {
+    ...defaultChoices(preview),
+    b: { action: "skip", kind: "cash" as const, treatment: "" },
+  };
+  const body = applyBody(preview, choices, "groups", 1, "Total", "Uncategorized");
+  expect(body.new_accounts?.map((a) => [a.name, a.tax_treatment])).toEqual([
+    ["Harbour Current", ""],
+  ]);
+});
+
+test("two Actual accounts mapped to one account are both sent, for the server to refuse", () => {
+  // The picker hides a target another row already took; this is the body if both race.
+  const body = applyBody(
+    preview,
+    {
+      a: { action: "update:7", kind: "cash", treatment: "" },
+      b: { action: "update:7", kind: "equity", treatment: "" },
+      c: { action: "skip", kind: "cash", treatment: "" },
+    },
+    "groups",
+    1,
+    "Total",
+    "Uncategorized",
+  );
+  expect(body.updates).toEqual([
+    { account_id: 7, manual_value: "18518.82" },
+    { account_id: 7, manual_value: "25750.50" },
+  ]);
+});
+
+test("a file over 20 MB is refused before it is read", () => {
+  expect(fileProblem(MAX_FILE_BYTES)).toBeNull();
+  expect(fileProblem(MAX_FILE_BYTES + 1)).toBe("import.actual.tooLarge");
 });

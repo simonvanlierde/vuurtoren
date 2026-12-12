@@ -18,7 +18,7 @@ import {
   useTaxConfig,
 } from "../lib/api";
 import { apiErrorText } from "../lib/fieldErrors";
-import { type Locale, useLocale, useT } from "../lib/i18n";
+import { type Locale, type MsgKey, useLocale, useT } from "../lib/i18n";
 import { formatCents, formatMoney, toCents } from "../lib/money";
 import { treatmentLabel } from "./editor/AccountDrawer";
 import { NativeSelect } from "./editor/fields";
@@ -40,6 +40,13 @@ export function defaultChoices(preview: ActualPreview): Record<string, Choice> {
     ]),
   );
 }
+
+/** The server's limit, checked before the browser reads the whole file into memory. */
+export const MAX_FILE_BYTES = 20 * 1024 * 1024;
+
+/** Why a picked file is refused before it is read, or null. */
+export const fileProblem = (size: number): MsgKey | null =>
+  size > MAX_FILE_BYTES ? "import.actual.tooLarge" : null;
 
 const fromCents = (cents: number) => (cents / 100).toFixed(2);
 
@@ -124,8 +131,9 @@ export function ImportBudgetSection({ household }: { household: Household }) {
   const taxConfig = useTaxConfig(household.tax_country, new Date().getFullYear());
   const [choices, setChoices] = useState<Record<string, Choice>>({});
   const [mode, setMode] = useState<SpendingMode>("groups");
-  const [readError, setReadError] = useState(false);
+  const [fileError, setFileError] = useState<MsgKey | null>(null);
   const modeName = useId();
+  const hintId = useId();
 
   const data = preview.data;
   // An Actual account names no owner, and these treatments need one.
@@ -148,11 +156,14 @@ export function ImportBudgetSection({ household }: { household: Household }) {
     const file = e.target.files?.[0];
     e.target.value = ""; // let the same file be re-picked after an error
     if (!file) return;
-    setReadError(false);
     apply.reset();
+    preview.reset();
+    const problem = fileProblem(file.size);
+    setFileError(problem);
+    if (problem) return;
     readBase64(file)
       .then((b64) => preview.mutate(b64, { onSuccess: (p) => setChoices(defaultChoices(p)) }))
-      .catch(() => setReadError(true));
+      .catch(() => setFileError("import.actual.readError"));
   }
 
   function choose(id: string, patch: Partial<Choice>) {
@@ -160,7 +171,7 @@ export function ImportBudgetSection({ household }: { household: Household }) {
   }
 
   function onApply() {
-    if (!data) return;
+    if (!data || unmapped) return;
     const body = applyBody(
       data,
       choices,
@@ -186,9 +197,9 @@ export function ImportBudgetSection({ household }: { household: Household }) {
         .map(([, c]) => c.action),
     );
   const alerts = [
-    readError ? t("import.actual.readError") : null,
-    preview.isError ? apiErrorText(preview.error) : null,
-    data?.currency ? t("import.actual.currency", { code: data.currency }) : null,
+    fileError ? t(fileError) : null,
+    // The server's reason is English; the lead says what happened in the UI's language.
+    preview.isError ? `${t("import.actual.unreadable")} ${apiErrorText(preview.error)}` : null,
     apply.isError ? apiErrorText(apply.error) : null,
   ].filter((a) => a !== null);
 
@@ -216,7 +227,9 @@ export function ImportBudgetSection({ household }: { household: Household }) {
               updated: done.accounts_updated,
               flows: done.cash_flows_created,
             })
-          : ""}
+          : data?.currency
+            ? t("import.actual.currency", { code: data.currency })
+            : ""}
       </p>
 
       {data && (
@@ -231,6 +244,7 @@ export function ImportBudgetSection({ household }: { household: Household }) {
               {
                 header: t("import.actual.balance"),
                 numeric: true,
+                gapBefore: true,
                 cell: (a) => <span className="tabular-nums">{formatMoney(a.balance)}</span>,
               },
               {
@@ -239,6 +253,7 @@ export function ImportBudgetSection({ household }: { household: Household }) {
                 cell: (a) => (
                   <NativeSelect
                     aria-label={`${t("import.actual.action")}: ${a.name}`}
+                    className="w-auto"
                     value={choices[a.id]?.action ?? "skip"}
                     onChange={(e) => choose(a.id, { action: e.target.value })}
                   >
@@ -260,6 +275,7 @@ export function ImportBudgetSection({ household }: { household: Household }) {
                   choices[a.id]?.action === "new" && (
                     <NativeSelect
                       aria-label={`${t("editor.account.kind")}: ${a.name}`}
+                      className="w-auto"
                       value={choices[a.id].kind}
                       onChange={(e) => choose(a.id, { kind: e.target.value as AccountKind })}
                     >
@@ -277,7 +293,9 @@ export function ImportBudgetSection({ household }: { household: Household }) {
                   choices[a.id]?.action === "new" && (
                     <NativeSelect
                       aria-label={`${t("editor.account.treatment")}: ${a.name}`}
+                      className="w-auto"
                       value={choices[a.id].treatment}
+                      aria-invalid={!choices[a.id].treatment || undefined}
                       onChange={(e) => choose(a.id, { treatment: e.target.value })}
                       required
                     >
@@ -348,12 +366,17 @@ export function ImportBudgetSection({ household }: { household: Household }) {
             type="button"
             variant="emphasis"
             onClick={onApply}
-            disabled={unmapped || apply.isPending}
+            // aria-disabled, not disabled: the button stays in the tab order and names the
+            // hint that says what is missing.
+            aria-disabled={unmapped || undefined}
+            aria-describedby={unmapped ? hintId : undefined}
+            disabled={apply.isPending}
+            className="aria-disabled:opacity-50"
           >
             {t("import.actual.apply")}
           </Button>
           {unmapped && (
-            <p className="text-xs text-ink-navy/70 dark:text-paper/60">
+            <p id={hintId} className="text-xs text-ink-navy/70 dark:text-paper/60">
               {t("import.actual.chooseTreatment")}
             </p>
           )}

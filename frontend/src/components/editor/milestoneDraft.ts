@@ -4,7 +4,7 @@
  * reads (so conversion and the gate take the locale); ints (ids, months, years) convert
  * via Number at the boundary. */
 import type { Milestone, MilestoneIn } from "../../lib/api";
-import type { Locale } from "../../lib/i18n";
+import type { Locale, MsgKey } from "../../lib/i18n";
 import { amountInputText, parseAmountInput } from "../../lib/money";
 
 export const MILESTONE_TYPES = [
@@ -146,6 +146,18 @@ export function fromMilestone(m: Milestone): MilestoneDraft {
   };
 }
 
+/** A filled-in param the server would refuse, with the message to show under its field.
+ * The equity share is a fraction, so "60" for 60% is caught here, not as the server's 422. */
+export function paramProblem(
+  d: MilestoneDraft,
+  locale: Locale,
+): { field: string; key: MsgKey } | null {
+  if (d.type !== "rebalance") return null;
+  const share = parseAmountInput(String(d.params.equity_share ?? ""), locale);
+  if (share === null || (Number(share) >= 0 && Number(share) <= 1)) return null;
+  return { field: "equity_share", key: "editor.milestone.equityShareRange" };
+}
+
 /** `requiredRetags` lists the accounts a move must retag: those whose current treatment
  * the target country does not know. `null` means that is not known yet (the country's
  * treatments are still loading), which holds the draft back like a missing field. */
@@ -157,6 +169,7 @@ export function isComplete(
   if (d.timing === "date" ? d.on_date === "" : d.age_person === "" || d.age_years === "") {
     return false;
   }
+  if (paramProblem(d, locale)) return false;
   return PARAM_FIELDS[d.type].every(([name, kind]) => {
     const value = d.params[name];
     if (kind === "retag") {
