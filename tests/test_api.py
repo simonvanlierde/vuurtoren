@@ -12,10 +12,10 @@ import json
 import operator
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
-from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, inspect, text
 from sqlalchemy.exc import OperationalError
@@ -33,7 +33,6 @@ from vuurtoren.tables import ScenarioRow
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
-    from pathlib import Path
     from typing import Any
 
 
@@ -978,13 +977,17 @@ def test_export_shape(client: TestClient) -> None:
     assert len(data["scenarios"]) == 1
 
 
+_FIXTURES = Path(__file__).parent / "fixtures"
+
+
 @pytest.mark.parametrize("household", ["demo", "rich_v2"])
 def test_export_document_bytes(client: TestClient, household: str) -> None:
-    """An export is each row's domain model dumped as JSON, and reads back byte for byte.
+    """An export is byte for byte what the untyped route wrote, and reads back losslessly.
 
-    Users keep export files, so the response model must not change their bytes: the
-    expected bytes are each row's `model_dump(mode="json")` in the document's key order,
-    encoded by `JSONResponse`.
+    Users keep export files, so the response model must not change their bytes. The
+    fixtures are that route's output for the same seeding; the demo's dates are pinned by
+    its `today`, the rest are literals. "Tracker"'s 0.00001 checks the float spelling:
+    pydantic writes `0.00001` where `json.dumps` writes `1e-05`.
     """
     if household == "demo":
         assert client.post("/api/import", json=demo_document(date(2026, 1, 1))).status_code == 201
@@ -993,19 +996,19 @@ def test_export_document_bytes(client: TestClient, household: str) -> None:
         tax = {"NL": {"2027": {"box3_allowance_per_person": "60000"}}}
         scenario = {"household_id": hh_id, "name": "Allowance", "overrides": {"tax": tax}}
         assert client.post("/api/scenarios", json=scenario).status_code == 201
+        tracker = {
+            "household_id": hh_id,
+            "name": "Tracker",
+            "kind": "equity",
+            "tax_treatment": "nl.box3_investment",
+            "expense_ratio": 0.00001,
+        }
+        assert client.post("/api/accounts", json=tracker).status_code == 201
 
     raw = client.get("/api/export").content
-    doc = ExportDocument.model_validate_json(raw)
-    sections = ("people", "accounts", "price_points", "cash_flows", "milestones", "scenarios")
-    legacy = {
-        "version": doc.version,
-        "household": doc.household.model_dump(mode="json"),
-        **{name: [row.model_dump(mode="json") for row in getattr(doc, name)] for name in sections},
-    }
-    assert raw == JSONResponse(legacy).body
-    assert doc.model_dump_json().encode() == raw
-    assert doc.version == (1 if household == "demo" else 2)
-    assert doc.price_points or household == "demo"
+    # The fixture ends in a newline, which the end-of-file hook would add anyway.
+    assert raw + b"\n" == (_FIXTURES / f"export_{household}.json").read_bytes()
+    assert ExportDocument.model_validate_json(raw).model_dump_json().encode() == raw
 
 
 def test_export_with_no_household_is_a_404(client: TestClient) -> None:
