@@ -1,7 +1,7 @@
 # Which tax figures does the plan use?
 
-Checked on 27 November 2026. The tax panel shows each figure's source, verification date,
-status and source year. Proposed and provisional figures can still change.
+Checked on 27 November 2026, and the Austrian pension section on 11 December 2026. The tax
+panel shows each figure's source, verification date, status and source year. Proposed and provisional figures can still change.
 
 What the model leaves out is listed under the Plan's model limits, with the direction
 each gap bends the answer. That list is the full one; this page explains the figures.

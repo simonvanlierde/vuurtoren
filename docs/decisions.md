@@ -134,7 +134,7 @@ Source: <https://www.irs.gov/pub/irs-drop/rp-25-32.pdf>;
 `CitizenshipOverlay` sits next to `TaxRegime` with only the methods citizenship taxation
 needs. It has no `purchase_costs` and no `state_pension_date`, because those are residence
 concepts. `HouseholdTax` implements `TaxRegime` itself and holds a residence regime plus
-any overlays, so `engine.py` still holds exactly one regime (invariant #1).
+any overlays, so the engine still holds exactly one regime (invariant #1).
 
 **The composite owns the ordering rule.** Residence tax comes first, and each overlay gets
 that figure as its foreign-tax-credit input. Putting the order in the engine would make
@@ -466,7 +466,7 @@ anything), and a generic `dict[str, Decimal]` (it loses typed fields, range vali
 the "no field without provenance" test).
 
 **The seam is generic**, `TaxRegime[ConfigT: TaxConfigBase]`, so `NLTaxRegime` reads Dutch
-fields with the type checker's help while `engine.py` holds `TaxRegime[Any]`. The regime
+fields with the type checker's help while the engine holds `TaxRegime[Any]`. The regime
 and config are paired by a country string at runtime, so `defaults_for` and
 `resolve_tax_config` take an optional `expect=` that narrows the type and fails loudly on
 another country's schema.

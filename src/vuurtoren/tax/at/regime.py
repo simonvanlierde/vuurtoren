@@ -61,7 +61,7 @@ fund, Austria's higher purchase costs, and the Regelpensionsalter.
    sale is charged when it happens, so sales are not affected.
 
 Figures: `parameters.yaml`. Sources are BMF, BMJ, WKO, AK, sozialversicherung.at and PV;
-verified 2026-07-28.
+verified 2026-07-28; the pension payout figures 2026-12-11.
 """
 
 from decimal import ROUND_HALF_UP, Decimal

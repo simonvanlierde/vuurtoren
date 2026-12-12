@@ -10,14 +10,23 @@ All notable changes to vuurtoren are listed here. The format follows
 
 ### Upgrading
 
-- **v0.3.0 cannot import an export that holds a Rebalance milestone.** Remove the
-  milestone before you export, or stay on 0.4.0.
-- **A household on a tax country that has no regime is refused.** Saving it is a 422 and
-  projecting it a 400, where it used to save silently or fail with a 500. Only a database
-  edited by hand can hold one.
+- **Austrian pension payouts are now taxed.** An `at.pension` account paid out untaxed in
+  0.3.0, so an Austrian plan's numbers change. Such an account now needs an owner: without
+  one it is refused at save and no longer projects. See
+  [tax coverage](docs/tax-coverage.md#tax-on-an-austrian-pension-withdrawal).
+- **v0.3.0 cannot import an export that holds a Rebalance milestone.** Import it into 0.4.0
+  instead, or remove the milestone before you export.
+- **An account on a household whose tax country has no regime is refused.** Saving one is a
+  422 and projecting the household a 400, where it used to save silently or fail with a 500.
+  Only a database edited by hand can hold such a household.
 - **The API refuses more bad input with a 422:** an id outside ±(2^53 − 1), a NaN or
   infinite number, and a projection start outside 1900–2200. Some of these used to answer
   a 500 or a wrong 200.
+- **Some assumptions have ranges now:** pension-age drift 0–24 months a decade, Coast-FIRE age
+  0–130, cash buffer 0–1200 months. A saved scenario outside them no longer projects, and a
+  share link drops a slider value outside its range.
+- **Price fetching is capped** at 2 MB and 30 seconds per answer, and follows a redirect only
+  to https on the same host.
 
 ### Added
 
@@ -29,19 +38,20 @@ All notable changes to vuurtoren are listed here. The format follows
   preview shows what the export holds, and you choose what each account becomes before
   anything is written.
 - Austrian pension payouts are taxed: Pensionskasse pensions with their own-contribution
-  share (§ 25 EStG) and private annuities (§ 29 Z 1 EStG).
+  share (§ 25 EStG) and private annuities (§ 29 Z 1 EStG). See
+  [tax coverage](docs/tax-coverage.md#tax-on-an-austrian-pension-withdrawal).
 - Settings shows the app version, and `/api/meta` reports it.
 
 ### Changed
 
-- The Dutch interface has no English words left, and the tax status chips no longer use
-  amber.
+- The Dutch interface translates the remaining English labels, and the tax status chips no
+  longer use amber. Error details from the server are still in English.
 - The browser version no longer asks you to refresh prices it cannot fetch.
 
 ### Fixed
 
 - The browser version no longer hangs when its Python worker throws an error: that request
-  fails and the next one runs.
+  fails and the next one runs. A failed start can be retried without reloading the page.
 
 ## [0.3.0] - 2026-12-11
 
