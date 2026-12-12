@@ -11,7 +11,7 @@ Sources, read 2026-11-30:
 - Algemene heffingskorting and arbeidskorting: https://www.belastingdienst.nl/wps/wcm/connect/fisin/fisin2026/heffingskortingen
 
 The engine assesses Box 3 on the 31 December balances rather than the 1 January peildatum
-(documented in `engine._close_tax_year`), so the hand calculation uses the same balances;
+(documented in `engine.tax_year._close_tax_year`), so the hand calculation uses the same balances;
 the 1 January figure is in the first test's comment.
 """
 
