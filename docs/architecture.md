@@ -36,7 +36,8 @@ group but `tax` changes the plan there; the tax figures travel on as `tax_overri
 residence regime (`tax.registry.check_treatments`), then walks the months. Each December
 it charges the year through `HouseholdTax.close_year`. The finished `Projection` is
 serialised back as arrays of shape `(n_runs, n_months)`, even for one run.
-A refusal anywhere on that path is a `ValueError`, which the route answers as a 400.
+A refusal from the engine or a scenario is a `ValueError`, which `api/deps.plan_errors_as_400`
+answers as a 400.
 
 The order of the monthly steps is load-bearing and is written down once, in the
 docstring of `engine.run.project`. Read it there before adding a step.
