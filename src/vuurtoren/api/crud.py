@@ -1,5 +1,6 @@
 """Generic CRUD over the household tables."""
 
+from dataclasses import dataclass
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
@@ -137,11 +138,14 @@ def validate_account(body: AccountIn, session: Session) -> None:
     check_treatment(household_or_404(session, body.household_id).tax_country, body)
 
 
-def _validate_milestone(body: MilestoneIn, session: Session) -> None:
+def _validate_milestone(
+    body: MilestoneIn, session: Session, plan: _ScenarioPlan | None = None
+) -> None:
     """Refuse a milestone naming a person who is not in its household.
 
     Saved unchecked, it was refused only at projection time, so the Plan answered 400
-    until the row was fixed.
+    until the row was fixed. `plan` is a scenario's own changes, when the milestone is one
+    the scenario adds; without it the checks read the stored rows.
     """
     ids = {
         p.id for p in session.query(PersonRow).filter(PersonRow.household_id == body.household_id)
@@ -155,13 +159,45 @@ def _validate_milestone(body: MilestoneIn, session: Session) -> None:
     if unknown:
         raise HTTPException(status_code=422, detail=f"unknown person id(s) {unknown}")
     if isinstance(body.params, domain.ChangeTaxResidence):
-        _check_move(session, body.household_id, body.label, body.params)
+        _check_move(session, body.household_id, body.label, body.params, plan)
     if isinstance(body.params, domain.Rebalance):
-        _check_rebalance_accounts(session, body.household_id, body.params.equity_share)
+        _check_rebalance_accounts(session, body.household_id, body.params.equity_share, plan)
+
+
+@dataclass(frozen=True)
+class _ScenarioPlan:
+    """What a scenario changes that the save checks of its added milestones must see."""
+
+    accounts: Mapping[int, Mapping[str, object]]
+    """`overrides.accounts`: a patched `kind` or `tax_treatment` counts."""
+    moves: list[domain.ChangeTaxResidence]
+    """The scenario's added moves, read beside the stored ones."""
+    tax_country: str | None
+    """`overrides.household`'s country, when it changes it."""
+
+    def account(self, row: AccountRow) -> SimpleNamespace:
+        patch = self.accounts.get(row.id, {})
+        return SimpleNamespace(
+            id=row.id,
+            name=row.name,
+            kind=patch.get("kind", row.kind),
+            tax_treatment=patch.get("tax_treatment", row.tax_treatment),
+        )
+
+
+def _accounts(
+    session: Session, household_id: int, plan: _ScenarioPlan | None
+) -> list[SimpleNamespace] | list[AccountRow]:
+    rows = session.query(AccountRow).filter(AccountRow.household_id == household_id).all()
+    return [plan.account(r) for r in rows] if plan else rows
 
 
 def _check_move(
-    session: Session, household_id: int, label: str, move: domain.ChangeTaxResidence
+    session: Session,
+    household_id: int,
+    label: str,
+    move: domain.ChangeTaxResidence,
+    plan: _ScenarioPlan | None = None,
 ) -> None:
     """Refuse a move that leaves an account on a key the new country does not know.
 
@@ -169,10 +205,9 @@ def _check_move(
     caught at projection.
     """
     _check_known_ids(session, AccountRow, household_id, move.retag, "retag")
-    rows = session.query(AccountRow).filter(AccountRow.household_id == household_id)
     after = [
-        SimpleNamespace(name=r.name, tax_treatment=move.retag.get(r.id, r.tax_treatment))
-        for r in rows
+        SimpleNamespace(name=a.name, tax_treatment=move.retag.get(a.id, a.tax_treatment))
+        for a in _accounts(session, household_id, plan)
     ]
     try:
         check_treatments(after, move.country)
@@ -192,6 +227,7 @@ def _validate_scenario(body: ScenarioIn, session: Session) -> None:
     _check_known_ids(
         session, CashFlowRow, body.household_id, body.overrides.cash_flows, "cash_flows"
     )
+    milestones: list[MilestoneIn] = []
     for i, added in enumerate(body.overrides.added_milestones):
         try:
             # The projection reads each entry as a domain.Milestone, id included.
@@ -202,7 +238,15 @@ def _validate_scenario(body: ScenarioIn, session: Session) -> None:
             where = ".".join(str(part) for part in error["loc"])
             detail = f"added_milestones[{i}]: {where}: {error['msg']}"
             raise HTTPException(status_code=422, detail=detail) from None
-        _validate_milestone(milestone, session)
+        milestones.append(milestone)
+    country = body.overrides.household.get("tax_country")
+    plan = _ScenarioPlan(
+        accounts=body.overrides.accounts,
+        moves=[m.params for m in milestones if isinstance(m.params, domain.ChangeTaxResidence)],
+        tax_country=country if isinstance(country, str) else None,
+    )
+    for milestone in milestones:
+        _validate_milestone(milestone, session, plan)
 
 
 def _check_known_ids(
@@ -216,7 +260,9 @@ def _check_known_ids(
         raise HTTPException(status_code=422, detail=f"{what} names unknown id(s) {unknown}")
 
 
-def _check_rebalance_accounts(session: Session, household_id: int, share: Decimal) -> None:
+def _check_rebalance_accounts(
+    session: Session, household_id: int, share: Decimal, plan: _ScenarioPlan | None = None
+) -> None:
     """Refuse a rebalance with no equity or no bond account to put its share into.
 
     An account counts toward its kind when its starting treatment is one the sweep may
@@ -224,7 +270,8 @@ def _check_rebalance_accounts(session: Session, household_id: int, share: Decima
     lijfrente bond account a move to Austria retags to `at.investment` is fair game after
     the move. Whether the move comes before the rebalance, and whether an account is
     liquid yet, depend on the month it fires, which the projection checks. A side whose
-    share is zero needs no account.
+    share is zero needs no account. A scenario's `plan` adds its account patches, its
+    country and its own moves.
     """
 
     def excluded(country: str) -> frozenset[str]:
@@ -234,17 +281,20 @@ def _check_rebalance_accounts(session: Session, household_id: int, share: Decima
             return frozenset()
 
     country = household_or_404(session, household_id).tax_country
-    accounts = session.query(AccountRow).filter(AccountRow.household_id == household_id).all()
-    usable = {row.id for row in accounts if row.tax_treatment not in excluded(country)}
-    for row in session.query(MilestoneRow).filter(MilestoneRow.household_id == household_id):
-        if row.params.get("type") == "change_tax_residence":
-            left_out = excluded(row.params["country"])
-            usable |= {
-                int(i)
-                for i, treatment in row.params.get("retag", {}).items()
-                if treatment not in left_out
-            }
-    kinds = {row.kind for row in accounts if row.id in usable}
+    if plan and plan.tax_country:
+        country = plan.tax_country
+    accounts = _accounts(session, household_id, plan)
+    usable = {a.id for a in accounts if a.tax_treatment not in excluded(country)}
+    moves = [
+        (row.params["country"], row.params.get("retag", {}))
+        for row in session.query(MilestoneRow).filter(MilestoneRow.household_id == household_id)
+        if row.params.get("type") == "change_tax_residence"
+    ]
+    moves += [(m.country, m.retag) for m in (plan.moves if plan else [])]
+    for move_country, retag in moves:
+        left_out = excluded(move_country)
+        usable |= {int(i) for i, treatment in retag.items() if treatment not in left_out}
+    kinds = {a.kind for a in accounts if a.id in usable}
     needed = {"an equity account": (domain.AccountKind.EQUITY, share > 0)}
     needed["a bond account"] = (domain.AccountKind.BOND, share < 1)
     missing = [name for name, (kind, wanted) in needed.items() if wanted and kind not in kinds]

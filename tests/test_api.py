@@ -3322,6 +3322,40 @@ def test_a_complete_move_and_an_added_milestone_still_save(client: TestClient) -
     assert client.post("/api/project", json=plan).status_code == 200
 
 
+@pytest.mark.parametrize("via", ["added-move-retags-a-pension-bond", "kind-override"])
+def test_a_scenario_rebalance_counts_the_scenarios_own_changes(
+    client: TestClient, via: str
+) -> None:
+    """The bond side may come from the scenario itself: its own move or an account override."""
+    hh_id = _seed_projectable_household(client)
+    person_id = client.get("/api/people").json()[0]["id"]
+    cash_id, equity_id = (a["id"] for a in client.get("/api/accounts").json())
+    bond = {"household_id": hh_id, "name": "Bonds", "manual_value": "5000.00"}
+    if via == "kind-override":
+        bond |= {"kind": "equity", "tax_treatment": "nl.box3_investment"}
+    else:
+        bond |= {"kind": "bond", "tax_treatment": "nl.box1_pension"}
+        bond |= {"owner_person_id": person_id, "liquid_from": "2026-01-01"}
+    bond_id = client.post("/api/accounts", json=bond).json()["id"]
+
+    def milestone(i: int, on: str, params: dict[str, Any]) -> dict[str, Any]:
+        return {"id": -i, "household_id": hh_id, "label": f"m{i}", "on_date": on, "params": params}
+
+    rebalance = milestone(2, "2031-01-01", {"type": "rebalance", "equity_share": "0.6"})
+    overrides: dict[str, Any] = {"added_milestones": [rebalance]}
+    if via == "kind-override":
+        overrides["accounts"] = {bond_id: {"kind": "bond"}}
+    else:
+        retag = {cash_id: "at.bank", equity_id: "at.investment", bond_id: "at.investment"}
+        move = {"type": "change_tax_residence", "country": "AT", "retag": retag}
+        overrides["added_milestones"] = [milestone(1, "2030-01-01", move), rebalance]
+    resp = client.post("/api/scenarios", json={"household_id": hh_id, "overrides": overrides})
+    assert resp.status_code == 201, resp.text
+    plan = {"start": "2026-01-01", "scenario_id": resp.json()["id"]}
+    projected = client.post("/api/project", json=plan)
+    assert projected.status_code == 200, projected.text
+
+
 @pytest.mark.parametrize("via", ["live-overrides", "scenario", "import"])
 def test_an_age_past_the_calendar_never_reaches_date_maths(client: TestClient, via: str) -> None:
     """An age of 10**12 overflowed `date()`, a 500, on every way a milestone gets in."""
