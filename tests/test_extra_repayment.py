@@ -26,7 +26,7 @@ from vuurtoren.engine import project
 from vuurtoren.scenarios import apply_scenario
 
 if TYPE_CHECKING:
-    from vuurtoren.engine import PlanInput
+    from vuurtoren.domain import PlanInput
 
 BUY = date(2026, 2, 1)
 

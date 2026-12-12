@@ -123,7 +123,7 @@ def test_equal_volatility_ties_break_on_id_not_list_order() -> None:
     """`plan.accounts` arrives from an unordered query.
 
     Two accounts at equal volatility must not sweep differently because a query
-    returned them swapped — the same hazard that makes engine.py pick min(cash_ids).
+    returned them swapped — the same hazard that makes the engine pick min(cash_ids).
     """
     a, b = acct(7, vol=0.1), acct(3, vol=0.1)
     assert [x.id for x in sellable_accounts([a, b], WHEN, "safest_first")] == [3, 7]

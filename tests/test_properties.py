@@ -20,6 +20,7 @@ from test_golden import ZeroRegime
 from vuurtoren.domain import (
     Account,
     AccountKind,
+    Assumptions,
     BuyProperty,
     CashFlow,
     CashFlowKind,
@@ -32,11 +33,12 @@ from vuurtoren.domain import (
     LumpSumOut,
     Milestone,
     Person,
+    PlanInput,
     Rebalance,
     Retire,
     SellProperty,
 )
-from vuurtoren.engine import Assumptions, PlanInput, project
+from vuurtoren.engine import project
 from vuurtoren.mortgage import annuity_payment
 
 if TYPE_CHECKING:

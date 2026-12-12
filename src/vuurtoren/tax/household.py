@@ -1,7 +1,7 @@
 """`HouseholdTax` — one residence regime plus any per-person citizenship overlays.
 
 Mirrors `TaxRegime`, minus the `cfg` arguments: it resolves each year's residence and
-overlay configs itself, so `engine.py` holds exactly one tax object and never resolves a
+overlay configs itself, so the engine holds exactly one tax object and never resolves a
 config. Invariant #1 holds: this module names no country.
 
 **It owns the ordering rule**, which is the reason it exists rather than the engine doing

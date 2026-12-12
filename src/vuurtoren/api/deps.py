@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from vuurtoren import domain
 from vuurtoren.db import Base, default_db_path, make_engine, upgrade_to_head
-from vuurtoren.engine import Assumptions, PlanInput
+from vuurtoren.domain import Assumptions, PlanInput
 from vuurtoren.scenarios import apply_scenario
 from vuurtoren.tables import (
     AccountRow,

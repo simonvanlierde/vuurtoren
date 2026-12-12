@@ -9,14 +9,16 @@ import pytest
 from vuurtoren.domain import (
     Account,
     AccountKind,
+    Assumptions,
     CashFlow,
     CashFlowKind,
     Household,
     Person,
+    PlanInput,
     Scenario,
     ScenarioOverrides,
 )
-from vuurtoren.engine import Assumptions, PlanInput, Projection, project
+from vuurtoren.engine import Projection, project
 from vuurtoren.scenarios import apply_scenario, check_assumption_overrides
 
 START = date(2026, 1, 1)

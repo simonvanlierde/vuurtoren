@@ -19,7 +19,7 @@ def test_a_person_slice_keeps_owned_and_joint_apart() -> None:
     """The engine states ownership; the overlay decides the share of a joint account.
 
     Splitting a jointly held account is a US tax fact — it follows from filing status —
-    and invariant #1 forbids `engine.py` knowing it. So the two arrive separately and the
+    and invariant #1 forbids the engine knowing it. So the two arrive separately and the
     overlay combines them as `owned + share * joint` under its own rule.
     """
     owned = TreatmentMaps(balances={"nl.box3_investment": np.array([100.0])})

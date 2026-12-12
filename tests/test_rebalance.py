@@ -13,15 +13,16 @@ from test_engine import simple_plan
 from vuurtoren.domain import (
     Account,
     AccountKind,
+    Assumptions,
     ChangeTaxResidence,
     Household,
     Milestone,
     Rebalance,
 )
-from vuurtoren.engine import Assumptions, project
+from vuurtoren.engine import project
 
 if TYPE_CHECKING:
-    from vuurtoren.engine import PlanInput
+    from vuurtoren.domain import PlanInput
 
 FIRE = date(2026, 3, 1)
 """Record index 3 is the closing position of the rebalance month."""

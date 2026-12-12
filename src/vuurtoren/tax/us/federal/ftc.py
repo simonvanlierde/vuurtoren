@@ -12,7 +12,7 @@ credit forward ten years, which is per-run state spanning years — the only suc
 this design, now that Task 6's PFIC pool takes the same shape. Three homes were possible
 and two are wrong:
 
-- *`PersonSlice`* would make the engine carry it, and `engine.py` may not know what a
+- *`PersonSlice`* would make the engine carry it, and the engine may not know what a
   foreign tax credit is (invariant #1).
 - *`HouseholdTax`* is the country-neutral composite; a US-shaped bank of vintages there
   would leak citizenship rules into the layer whose whole job is not to have any.

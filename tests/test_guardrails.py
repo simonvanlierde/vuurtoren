@@ -12,14 +12,16 @@ from test_engine import simple_plan
 from vuurtoren.domain import (
     Account,
     AccountKind,
+    Assumptions,
     CashFlow,
     CashFlowKind,
     Household,
     LumpSumIn,
     Milestone,
+    PlanInput,
     Rebalance,
 )
-from vuurtoren.engine import Assumptions, PlanInput, project
+from vuurtoren.engine import project
 from vuurtoren.scenarios import check_assumption_overrides
 from vuurtoren.tax.nl.regime import NLTaxRegime
 

@@ -107,7 +107,14 @@ src/vuurtoren/
   seed.py         loads a household from TOML
   mortgage.py     annuity maths (country-neutral)
   mortality.py    Dutch life table: the survival half of the projection
-  engine.py       month-by-month projection, FIRE metrics
+  engine/         month-by-month projection, FIRE metrics
+    run.py        `project`: opens the run and walks the months
+    month.py      monthly steps: flows, growth, housing, the cash sweep
+    milestones.py milestone scheduling and firing
+    tax_year.py   December tax close, cost basis, withdrawal tax
+    state.py      the run's mutable state
+    metrics.py    FIRE metrics from a finished run
+    calendar.py   month arithmetic
   returns.py      monthly-return providers: fixed, Gaussian, bootstrap, backtest
   returns_data.py historical global-equity returns for the bootstrap and backtest
   sweep.py        holds the cash account inside its buffer; sells to raise a shortfall
@@ -135,8 +142,8 @@ These keep the engine correct and portable. Breaking one is a correctness or por
 bug, not a matter of style, and tests in `tests/test_golden.py` enforce several of them.
 Code comments cite them by number.
 
-1. **The engine knows no country.** `engine.py` imports nothing from `tax/nl/`, and all tax
-   goes through the `TaxRegime` protocol. An AST test walks every module outside `tax/nl/`
+1. **The engine knows no country.** No module in `engine/` imports from `tax/nl/`, and all
+   tax goes through the `TaxRegime` protocol. An AST test walks every module outside `tax/nl/`
    (relative imports included) and fails the build otherwise; the regime registry in
    `tax/regime.py` is its one allowed exception. `tax/config.py` (schema and resolution)
    and `mortgage.py` (annuity maths) are country-neutral and fine to import; `tax/nl/`

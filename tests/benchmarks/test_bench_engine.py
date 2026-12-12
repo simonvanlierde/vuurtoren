@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 
     from pytest_codspeed import BenchmarkFixture
 
-    from vuurtoren.engine import PlanInput
+    from vuurtoren.domain import PlanInput
     from vuurtoren.returns import ReturnsProvider
 
 MC_RUNS = 1000

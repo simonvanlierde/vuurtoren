@@ -12,8 +12,7 @@ from pathlib import Path
 from sqlalchemy.orm import sessionmaker
 
 from vuurtoren.db import create_all, make_engine
-from vuurtoren.domain import BuyProperty, Milestone
-from vuurtoren.engine import Assumptions, PlanInput
+from vuurtoren.domain import Assumptions, BuyProperty, Milestone, PlanInput
 from vuurtoren.seed import load_household_spec, seed_household
 from vuurtoren.tables import AccountRow, CashFlowRow, HouseholdRow, MilestoneRow, PersonRow
 

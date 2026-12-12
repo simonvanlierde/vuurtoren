@@ -13,6 +13,7 @@ import pytest
 from tests.test_engine import simple_plan
 
 from vuurtoren.domain import (
+    Assumptions,
     BuyProperty,
     CashFlow,
     CashFlowKind,
@@ -21,7 +22,7 @@ from vuurtoren.domain import (
     LumpSumIn,
     Milestone,
 )
-from vuurtoren.engine import Assumptions, project, projection_months
+from vuurtoren.engine import project, projection_months
 from vuurtoren.solve import (
     FireBy,
     NetWorthAt,
@@ -39,8 +40,7 @@ from vuurtoren.solve import (
 )
 
 if TYPE_CHECKING:
-    from vuurtoren.domain import TaxOverrides
-    from vuurtoren.engine import PlanInput
+    from vuurtoren.domain import PlanInput, TaxOverrides
     from vuurtoren.solve import Knob
 
 _EXPENSE = CashFlow(

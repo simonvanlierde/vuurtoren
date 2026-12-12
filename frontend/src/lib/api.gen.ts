@@ -1646,8 +1646,8 @@ export interface components {
          * @description A one-off event that changes the plan, fired on a date or at a person's age.
          *
          *     Milestones of one month fire in a fixed order: a `SellProperty` first, so a sale and a
-         *     purchase in the same month move house whichever was created first; every other type in
-         *     id order.
+         *     purchase in the same month move house whichever was created first; a `Rebalance` last;
+         *     every other type in id order.
          */
         "Milestone-Input": {
             /** Id */
@@ -1670,8 +1670,8 @@ export interface components {
          * @description A one-off event that changes the plan, fired on a date or at a person's age.
          *
          *     Milestones of one month fire in a fixed order: a `SellProperty` first, so a sale and a
-         *     purchase in the same month move house whichever was created first; every other type in
-         *     id order.
+         *     purchase in the same month move house whichever was created first; a `Rebalance` last;
+         *     every other type in id order.
          */
         "Milestone-Output": {
             /** Id */

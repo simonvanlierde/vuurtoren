@@ -1,6 +1,6 @@
 """The country seam.
 
-engine.py imports this module and nothing under tax/<country>/. One protocol, two
+The engine imports this module and nothing under tax/<country>/. One protocol, two
 implementations (NL and AT). No registry, no plugin discovery, no rules DSL — adding a
 country means writing tax/<cc>/ and adding one dict entry below.
 
@@ -76,7 +76,7 @@ class YearState:
     Carries plain ownership facts and stops there — what a person owns outright and what
     the household owns jointly, kept apart. Deciding how much of a joint holding falls
     inside another country's net is that country's rule, so the overlay applies it and
-    invariant #1 keeps it out of `engine.py`.
+    invariant #1 keeps it out of the engine.
     """
 
     investment_gain: np.ndarray | None = None
@@ -180,7 +180,7 @@ class TaxRegime[ConfigT: TaxConfigBase](Protocol):
 
     The engine holds one of these and never looks inside it, so a country is added by
     writing an implementation and one registry entry in `regime_for` — nothing in
-    `engine.py` changes.
+    `engine/` changes.
 
     Parameterised by the country's config class, so `NLTaxRegime` reads `NLTaxConfig`'s
     fields with the type checker's help while the engine holds a `TaxRegime[Any]` and

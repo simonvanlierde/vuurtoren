@@ -14,6 +14,7 @@ from test_solve import _HEAVY_TAX
 from vuurtoren.domain import (
     Account,
     AccountKind,
+    Assumptions,
     CashFlow,
     CashFlowKind,
     Household,
@@ -21,11 +22,11 @@ from vuurtoren.domain import (
     Milestone,
     Person,
 )
-from vuurtoren.engine import Assumptions, project, projection_months
+from vuurtoren.engine import project, projection_months
 from vuurtoren.solve import _retirement_run, retire_at, retirement_success, solve_retirement
 
 if TYPE_CHECKING:
-    from vuurtoren.engine import PlanInput
+    from vuurtoren.domain import PlanInput
 
 
 def _plan(*, salary: str = "5000", spend: str = "2500", equity: str = "400000") -> PlanInput:
