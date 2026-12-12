@@ -68,13 +68,20 @@ uv tool install prek   # a drop-in pre-commit replacement, once per machine
 prek install
 ```
 
-Mutation testing is not a gate. `just mutation` runs mutmut over the Dutch tax code and
-`solve.py` (about 8 minutes with six workers) and lists functions with more surviving mutants
-than `tests/mutation-baseline.txt` records. A new survivor is a change the tests cannot
+Mutation testing is not a gate. `just mutation` runs mutmut over the modules `only_mutate`
+lists in `[tool.mutmut]` (the Dutch tax code, the engine package, `tax/household.py`,
+`returns.py` and `solve.py`; over an hour with eight workers, most of it engine mutants
+that survive the whole suite) and lists functions with more surviving mutants than
+`tests/mutation-baseline.txt` records. Narrow it with mutant globs while you work:
+`just mutation 'vuurtoren.engine.month*'`. A new survivor is a change the tests cannot
 see: add the test that kills it, or, if the mutant changes nothing a caller can observe,
 run `just mutation-baseline` to accept it. `just mutation-diff` runs only the functions your
-branch changed and fails above the baseline; a pull request that touches the tax code or
-`solve.py` gets that run in CI as an advisory check, not a required one.
+branch changed and fails above the baseline; a pull request that touches a mutated module
+gets that run in CI as an advisory check, not a required one. A function missing from the
+baseline counts as zero survivors, so when you widen `only_mutate`, run the new modules
+(`just mutation 'vuurtoren.<module>*'`) and add their counts to the baseline in the same
+pull request; `just mutation-baseline` rewrites the whole file, so use it only after a
+full run. Keep the paths in `.github/workflows/mutation.yml` in step with `only_mutate`.
 
 ## What to test
 

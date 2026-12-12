@@ -1,15 +1,19 @@
 name: mutation
 
-# A ready pull request that changes the Dutch tax code or solve.py gets the diff run:
-# only the functions it changed, compared with tests/mutation-baseline.txt. It is advisory:
-# it shows new survivors but is not a required check. The full run is `just mutation`, by
-# hand after you change the tests.
+# A ready pull request that changes a mutated module ([tool.mutmut] only_mutate) gets the
+# diff run: only the functions it changed, compared with tests/mutation-baseline.txt. It is
+# advisory: it shows new survivors but is not a required check. The full run is
+# `just mutation`, by hand after you change the tests. Keep these paths in step with
+# only_mutate.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
-      - "src/vuurtoren/tax/nl/**"
+      - "src/vuurtoren/engine/**"
+      - "src/vuurtoren/returns.py"
       - "src/vuurtoren/solve.py"
+      - "src/vuurtoren/tax/household.py"
+      - "src/vuurtoren/tax/nl/**"
       - "scripts/mutation_diff.py"
       - "Justfile"
       - "tests/mutation-baseline.txt"
@@ -26,7 +30,9 @@ jobs:
     name: "mutation: diff"
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # A surviving engine mutant runs most of the suite, so a pull request that touches
+    # several engine functions takes far longer than one in the tax code.
+    timeout-minutes: 60
     env:
       MUTMUT_JOBS: 4
     steps:
