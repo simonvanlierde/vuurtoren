@@ -91,6 +91,9 @@ msgstr "Alles in USD"
 msgid "settings.currency.quote"
 msgstr "Elke rekening in eigen notering"
 
+msgid "settings.version"
+msgstr "Versie '{'version'}'"
+
 msgid "settings.currency.noRate"
 msgstr "Nog geen ECB-koers opgeslagen — vernieuw eerst de koersen om USD te activeren."
 

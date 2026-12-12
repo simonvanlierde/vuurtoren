@@ -1013,9 +1013,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Fbar Worksheet Api Reporting Fbar Post"
+                  "$ref": "#/components/schemas/FbarOut"
                 }
               }
             }
@@ -1306,9 +1304,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Export Household Api Export Get"
+                  "$ref": "#/components/schemas/ExportDocument"
                 }
               }
             }
@@ -1347,9 +1343,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Import Household Api Import Post"
+                  "$ref": "#/components/schemas/ImportOut"
                 }
               }
             }
@@ -1565,9 +1559,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Get Meta Api Meta Get"
+                  "$ref": "#/components/schemas/MetaOut"
                 }
               }
             }
@@ -1670,8 +1662,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "type": "object",
-                    "additionalProperties": true
+                    "$ref": "#/components/schemas/RefreshOutcomeOut"
                   },
                   "title": "Response Refresh Prices Api Refresh Prices Post"
                 }
@@ -2486,6 +2477,7 @@
           "state_pension_growth_months_per_decade": {
             "type": "integer",
             "title": "State Pension Growth Months Per Decade",
+            "description": "Months the state pension age drifts later per decade of birth year. See `Assumptions`.",
             "default": 3
           },
           "index_tax_allowances": {
@@ -2503,6 +2495,7 @@
               }
             ],
             "title": "Usd To Eur",
+            "description": "Euros per dollar, the assumed yearly average — the rate the IRS mandates for\ntranslating income and creditable foreign taxes. Only a household with a US person\nreads it. See `Assumptions.usd_to_eur`.",
             "default": "0.851"
           },
           "spending_rule": {
@@ -2512,6 +2505,7 @@
               "guardrail"
             ],
             "title": "Spending Rule",
+            "description": "See `Assumptions.spending_rule`.",
             "default": "fixed"
           },
           "guardrail_band": {
@@ -3214,6 +3208,73 @@
         "title": "ExpenseChange",
         "description": "Milestone params: reset an expense cash flow's monthly amount."
       },
+      "ExportDocument": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "1, or 2 when a scenario stores a tax money override with its price year."
+          },
+          "household": {
+            "$ref": "#/components/schemas/Household-Output"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/Person-Output"
+            },
+            "type": "array",
+            "title": "People"
+          },
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/Account-Output"
+            },
+            "type": "array",
+            "title": "Accounts"
+          },
+          "price_points": {
+            "items": {
+              "$ref": "#/components/schemas/PricePointOut-Output"
+            },
+            "type": "array",
+            "title": "Price Points"
+          },
+          "cash_flows": {
+            "items": {
+              "$ref": "#/components/schemas/CashFlow-Output"
+            },
+            "type": "array",
+            "title": "Cash Flows"
+          },
+          "milestones": {
+            "items": {
+              "$ref": "#/components/schemas/Milestone-Output"
+            },
+            "type": "array",
+            "title": "Milestones"
+          },
+          "scenarios": {
+            "items": {
+              "$ref": "#/components/schemas/Scenario-Output"
+            },
+            "type": "array",
+            "title": "Scenarios"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "household",
+          "people",
+          "accounts",
+          "price_points",
+          "cash_flows",
+          "milestones",
+          "scenarios"
+        ],
+        "title": "ExportDocument",
+        "description": "One household and every row hanging off it, as `/api/export` writes it.\n\nUsers keep these files, so this is a stable format: a change to any model below\nmust leave the JSON of an existing export unchanged (`test_export_document_bytes`)."
+      },
       "ExtraRepayment-Input": {
         "properties": {
           "type": {
@@ -3262,6 +3323,102 @@
         "title": "ExtraRepayment",
         "description": "Milestone params: pay `monthly_amount` extra into the mortgage, every month.\n\nThe aflossen half of aflossen-vs-beleggen. It runs from the milestone\ndate until the mortgage is gone; the annuity payment is *not* recalculated, so the\nterm shortens rather than the monthly payment dropping — \"looptijd verkorten\", not\n\"maandlast verlagen\". The other choice is not modelled: re-amortising would lower the\npayment and save less interest, so this models the variant that favours repaying."
       },
+      "FbarAccountOut": {
+        "properties": {
+          "account_id": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": -9007199254740991.0,
+            "title": "Account Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "peak_local": {
+            "type": "string",
+            "title": "Peak Local"
+          },
+          "year_end_local": {
+            "type": "string",
+            "title": "Year End Local"
+          },
+          "peak_usd": {
+            "type": "string",
+            "title": "Peak Usd"
+          },
+          "year_end_usd": {
+            "type": "string",
+            "title": "Year End Usd"
+          }
+        },
+        "type": "object",
+        "required": [
+          "account_id",
+          "name",
+          "peak_local",
+          "year_end_local",
+          "peak_usd",
+          "year_end_usd"
+        ],
+        "title": "FbarAccountOut",
+        "description": "One account's line on a worksheet. Money is a decimal string."
+      },
+      "FbarOut": {
+        "properties": {
+          "year": {
+            "type": "integer",
+            "title": "Year"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FbarRateOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None when the household has no US person, and so no worksheet needed a rate."
+          },
+          "worksheets": {
+            "items": {
+              "$ref": "#/components/schemas/FbarWorksheetOut"
+            },
+            "type": "array",
+            "title": "Worksheets",
+            "description": "Empty for a household with no US person: a real answer, not an error."
+          }
+        },
+        "type": "object",
+        "required": [
+          "year",
+          "rate",
+          "worksheets"
+        ],
+        "title": "FbarOut",
+        "description": "/api/reporting/fbar, one worksheet per US person in the household."
+      },
+      "FbarRateOut": {
+        "properties": {
+          "record_date": {
+            "type": "string",
+            "title": "Record Date"
+          },
+          "exchange_rate": {
+            "type": "string",
+            "title": "Exchange Rate",
+            "description": "Foreign currency per one US dollar, Treasury's convention, as a decimal string."
+          }
+        },
+        "type": "object",
+        "required": [
+          "record_date",
+          "exchange_rate"
+        ],
+        "title": "FbarRateOut",
+        "description": "The Treasury year-end rate the worksheet used, or the override in its place."
+      },
       "FbarRequest": {
         "properties": {
           "household_id": {
@@ -3275,7 +3432,8 @@
                 "type": "null"
               }
             ],
-            "title": "Household Id"
+            "title": "Household Id",
+            "description": "None picks the sole household — there is exactly one in v1."
           },
           "scenario_id": {
             "anyOf": [
@@ -3293,7 +3451,8 @@
           "start": {
             "type": "string",
             "format": "date",
-            "title": "Start"
+            "title": "Start",
+            "description": "Wide on purpose: past it a projection runs for millennia, not a plan."
           },
           "assumptions": {
             "$ref": "#/components/schemas/AssumptionsIn",
@@ -3318,7 +3477,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "Inline scenario overrides, applied through `apply_scenario` and never persisted."
           },
           "n_runs": {
             "type": "integer",
@@ -3336,7 +3496,8 @@
                 "type": "null"
               }
             ],
-            "title": "Seed"
+            "title": "Seed",
+            "description": "Monte Carlo seed. None with n_runs > 1 gets one assigned and echoed back."
           },
           "mode": {
             "type": "string",
@@ -3346,6 +3507,7 @@
               "sequential"
             ],
             "title": "Mode",
+            "description": "Returns model for n_runs > 1. \"gaussian\" draws per-month shocks from\nthe account assumptions; \"historical\" bootstraps blocks of real global-equity years;\n\"sequential\" runs each real start year as its own path, so a run has a\ncalendar name. Ignored at n_runs == 1 — the deterministic path uses\nfixed returns — and \"historical\" there is rejected rather than silently ignored.\n\"sequential\" ignores `n_runs` and `seed` entirely: the dataset fixes the run count\nand there is no rng to seed. Both are echoed back as what actually ran.",
             "default": "gaussian"
           },
           "min_end_net_worth": {
@@ -3357,7 +3519,8 @@
                 "type": "null"
               }
             ],
-            "title": "Min End Net Worth"
+            "title": "Min End Net Worth",
+            "description": "Bequest floor / die-with-zero: a run counts as a success only if it ends with at\nleast this much net worth. None keeps plain solvency. Monte Carlo only — it shapes\n`success_probability`, which the deterministic run does not report."
           },
           "year": {
             "type": "integer",
@@ -3376,7 +3539,8 @@
                 "type": "null"
               }
             ],
-            "title": "Usd Per Eur Override"
+            "title": "Usd Per Eur Override",
+            "description": "Skip the Treasury fetch and use this rate instead — `exchange_rate` as Treasury\npublishes it, foreign currency per one US dollar. For a year Treasury has not published\nyet, which every projected year is."
           }
         },
         "additionalProperties": false,
@@ -3387,6 +3551,108 @@
         ],
         "title": "FbarRequest",
         "description": "A projection request plus the reporting year to read off it.\n\nSubclasses `ProjectRequest` rather than repeating it: the worksheet is a *reading* of\na projection, so it must be built from the same plan, the same assumptions and the\nsame start date the user is looking at. Monte Carlo fields are inherited and ignored —\na filing obligation is not a distribution, so run 0 is what gets read."
+      },
+      "FbarWorksheetOut": {
+        "properties": {
+          "person_id": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": -9007199254740991.0,
+            "title": "Person Id"
+          },
+          "person_name": {
+            "type": "string",
+            "title": "Person Name"
+          },
+          "filing_status": {
+            "type": "string",
+            "enum": [
+              "single",
+              "married_filing_separately",
+              "married_filing_jointly"
+            ],
+            "title": "Filing Status"
+          },
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/FbarAccountOut"
+            },
+            "type": "array",
+            "title": "Accounts"
+          },
+          "aggregate_peak_usd": {
+            "type": "string",
+            "title": "Aggregate Peak Usd"
+          },
+          "aggregate_year_end_usd": {
+            "type": "string",
+            "title": "Aggregate Year End Usd"
+          },
+          "fbar_triggered": {
+            "type": "boolean",
+            "title": "Fbar Triggered"
+          },
+          "fbar_threshold_usd": {
+            "type": "string",
+            "title": "Fbar Threshold Usd"
+          },
+          "fatca_aggregate_peak_usd": {
+            "type": "string",
+            "title": "Fatca Aggregate Peak Usd"
+          },
+          "fatca_aggregate_year_end_usd": {
+            "type": "string",
+            "title": "Fatca Aggregate Year End Usd"
+          },
+          "fatca_triggered": {
+            "type": "boolean",
+            "title": "Fatca Triggered"
+          },
+          "fatca_trigger_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "both",
+                  "last_day",
+                  "any_time"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fatca Trigger Reason",
+            "description": "Which of the two Form 8938 tests crossed: either alone is enough to trigger."
+          },
+          "fatca_last_day_threshold_usd": {
+            "type": "string",
+            "title": "Fatca Last Day Threshold Usd"
+          },
+          "fatca_any_time_threshold_usd": {
+            "type": "string",
+            "title": "Fatca Any Time Threshold Usd"
+          }
+        },
+        "type": "object",
+        "required": [
+          "person_id",
+          "person_name",
+          "filing_status",
+          "accounts",
+          "aggregate_peak_usd",
+          "aggregate_year_end_usd",
+          "fbar_triggered",
+          "fbar_threshold_usd",
+          "fatca_aggregate_peak_usd",
+          "fatca_aggregate_year_end_usd",
+          "fatca_triggered",
+          "fatca_trigger_reason",
+          "fatca_last_day_threshold_usd",
+          "fatca_any_time_threshold_usd"
+        ],
+        "title": "FbarWorksheetOut",
+        "description": "One US person's FBAR and Form 8938 figures for the year. Money is a decimal string."
       },
       "FireOut": {
         "properties": {
@@ -3407,7 +3673,8 @@
               ]
             },
             "type": "array",
-            "title": "Fi Dates"
+            "title": "Fi Dates",
+            "description": "None = that run never reached FI."
           },
           "coast_fire_dates": {
             "items": {
@@ -3436,11 +3703,13 @@
               "type": "array"
             },
             "type": "array",
-            "title": "Fire Usable"
+            "title": "Fire Usable",
+            "description": "(n_runs, n_months)."
           },
           "net_swr": {
             "type": "number",
-            "title": "Net Swr"
+            "title": "Net Swr",
+            "description": "Gross SWR minus the Box 3 drag on the investment portfolio: \"4% after Box 3\"."
           }
         },
         "type": "object",
@@ -3647,7 +3916,8 @@
         "properties": {
           "version": {
             "type": "integer",
-            "title": "Version"
+            "title": "Version",
+            "description": "1, or 2 when a scenario stores a tax money override with its price year."
           },
           "household": {
             "$ref": "#/components/schemas/Household-Input"
@@ -3707,7 +3977,66 @@
           "household"
         ],
         "title": "ImportDocument",
-        "description": "An export document read back for import.\n\nEach section is typed as the same model the export dumped, so a malformed document\nfails FastAPI validation with 422 before a single row is written."
+        "description": "An export document read back for import.\n\nEach section is typed as the same model the export dumped, so a malformed document\nfails FastAPI validation with 422 before a single row is written. A missing section\nreads as empty."
+      },
+      "ImportOut": {
+        "properties": {
+          "household_id": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": -9007199254740991.0,
+            "title": "Household Id"
+          },
+          "imported": {
+            "$ref": "#/components/schemas/ImportedCountsOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "household_id",
+          "imported"
+        ],
+        "title": "ImportOut",
+        "description": "/api/import: the household the document created, and what it held."
+      },
+      "ImportedCountsOut": {
+        "properties": {
+          "people": {
+            "type": "integer",
+            "title": "People"
+          },
+          "accounts": {
+            "type": "integer",
+            "title": "Accounts"
+          },
+          "price_points": {
+            "type": "integer",
+            "title": "Price Points"
+          },
+          "cash_flows": {
+            "type": "integer",
+            "title": "Cash Flows"
+          },
+          "milestones": {
+            "type": "integer",
+            "title": "Milestones"
+          },
+          "scenarios": {
+            "type": "integer",
+            "title": "Scenarios"
+          }
+        },
+        "type": "object",
+        "required": [
+          "people",
+          "accounts",
+          "price_points",
+          "cash_flows",
+          "milestones",
+          "scenarios"
+        ],
+        "title": "ImportedCountsOut",
+        "description": "Rows written per section."
       },
       "IncomeChange-Input": {
         "properties": {
@@ -3770,6 +4099,36 @@
         ],
         "title": "IncomeChange",
         "description": "Milestone params: reset an income cash flow's monthly amount."
+      },
+      "Limitation": {
+        "properties": {
+          "direction": {
+            "type": "string",
+            "enum": [
+              "understates",
+              "overstates",
+              "either"
+            ],
+            "title": "Direction",
+            "description": "Whether the omission makes the projection look better, worse, or could do either.\n\nFrom the *household's* point of view, not the tax authority's: `understates` means the\nplan reads better than reality — tax that is not charged, income that is not reduced."
+          },
+          "nl": {
+            "type": "string",
+            "title": "Nl"
+          },
+          "en": {
+            "type": "string",
+            "title": "En"
+          }
+        },
+        "type": "object",
+        "required": [
+          "direction",
+          "nl",
+          "en"
+        ],
+        "title": "Limitation",
+        "description": "One thing a regime does not model, and which way that bends the answer.\n\nEvery regime already carries this list in its module docstring, written for whoever\nedits the module. This is the same list written for whoever reads the *result* — the\nengineering record stays where it is and goes deeper; these are the three or four\nlines a user needs to judge a projection they are looking at, in both locales.\n\n`direction` is the honest part and the reason a bare sentence is not enough: a reader\nwho knows the model omits something still cannot tell whether it flatters them."
       },
       "LumpSumIn-Input": {
         "properties": {
@@ -3958,6 +4317,57 @@
         ],
         "title": "ManualPriceIn",
         "description": "Request body for /api/price-points/manual: the server does the FX."
+      },
+      "MetaOut": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version",
+            "description": "The server's package version."
+          },
+          "example_data": {
+            "type": "boolean",
+            "title": "Example Data",
+            "description": "The stored household is still the committed fictional one, matched on names."
+          },
+          "tax_country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax Country",
+            "description": "None when no household is stored."
+          },
+          "overlay_countries": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Overlay Countries",
+            "description": "Citizenship taxes that also reach the household, such as \"US\"."
+          },
+          "limitations": {
+            "items": {
+              "$ref": "#/components/schemas/Limitation"
+            },
+            "type": "array",
+            "title": "Limitations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "example_data",
+          "tax_country",
+          "overlay_countries",
+          "limitations"
+        ],
+        "title": "MetaOut",
+        "description": "/api/meta: what a first-time reader needs to judge the numbers in front of them."
       },
       "Milestone-Input": {
         "properties": {
@@ -4382,7 +4792,8 @@
                 "type": "null"
               }
             ],
-            "title": "Seed"
+            "title": "Seed",
+            "description": "None in sequential mode, which has no rng to seed."
           },
           "mode": {
             "type": "string",
@@ -4405,7 +4816,8 @@
                 "type": "null"
               }
             ],
-            "title": "Start Years"
+            "title": "Start Years",
+            "description": "Sequential mode only: run r is start year start_years[r]."
           },
           "bands": {
             "$ref": "#/components/schemas/BandsOut"
@@ -4419,14 +4831,16 @@
               "type": "number"
             },
             "type": "array",
-            "title": "Solvent Fraction"
+            "title": "Solvent Fraction",
+            "description": "Fraction of runs still solvent at each month."
           },
           "survival": {
             "items": {
               "type": "number"
             },
             "type": "array",
-            "title": "Survival"
+            "title": "Survival",
+            "description": "P(at least one person alive) per month, from the CBS life table."
           },
           "flow_totals": {
             "$ref": "#/components/schemas/FlowTotalsOut"
@@ -4963,7 +5377,8 @@
                 "type": "null"
               }
             ],
-            "title": "Household Id"
+            "title": "Household Id",
+            "description": "None picks the sole household — there is exactly one in v1."
           },
           "scenario_id": {
             "anyOf": [
@@ -4981,7 +5396,8 @@
           "start": {
             "type": "string",
             "format": "date",
-            "title": "Start"
+            "title": "Start",
+            "description": "Wide on purpose: past it a projection runs for millennia, not a plan."
           },
           "assumptions": {
             "$ref": "#/components/schemas/AssumptionsIn",
@@ -5006,7 +5422,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "Inline scenario overrides, applied through `apply_scenario` and never persisted."
           },
           "n_runs": {
             "type": "integer",
@@ -5024,7 +5441,8 @@
                 "type": "null"
               }
             ],
-            "title": "Seed"
+            "title": "Seed",
+            "description": "Monte Carlo seed. None with n_runs > 1 gets one assigned and echoed back."
           },
           "mode": {
             "type": "string",
@@ -5034,6 +5452,7 @@
               "sequential"
             ],
             "title": "Mode",
+            "description": "Returns model for n_runs > 1. \"gaussian\" draws per-month shocks from\nthe account assumptions; \"historical\" bootstraps blocks of real global-equity years;\n\"sequential\" runs each real start year as its own path, so a run has a\ncalendar name. Ignored at n_runs == 1 — the deterministic path uses\nfixed returns — and \"historical\" there is rejected rather than silently ignored.\n\"sequential\" ignores `n_runs` and `seed` entirely: the dataset fixes the run count\nand there is no rng to seed. Both are echoed back as what actually ran.",
             "default": "gaussian"
           },
           "min_end_net_worth": {
@@ -5045,7 +5464,8 @@
                 "type": "null"
               }
             ],
-            "title": "Min End Net Worth"
+            "title": "Min End Net Worth",
+            "description": "Bequest floor / die-with-zero: a run counts as a success only if it ends with at\nleast this much net worth. None keeps plain solvency. Monte Carlo only — it shapes\n`success_probability`, which the deterministic run does not report."
           }
         },
         "additionalProperties": false,
@@ -5071,7 +5491,8 @@
               "type": "number"
             },
             "type": "array",
-            "title": "Inflation Factor"
+            "title": "Inflation Factor",
+            "description": "Cumulative price level per month, 1.0 at the start: the real-terms deflator."
           },
           "flow_totals": {
             "$ref": "#/components/schemas/FlowTotalsOut"
@@ -5110,7 +5531,8 @@
               "type": "array"
             },
             "type": "object",
-            "title": "Tax Paid"
+            "title": "Tax Paid",
+            "description": "Per tax year, (n_runs, n_years): investment_tax, housing_adjustment, withdrawal_tax."
           },
           "one_off_costs": {
             "additionalProperties": {
@@ -5120,7 +5542,8 @@
               "type": "array"
             },
             "type": "object",
-            "title": "One Off Costs"
+            "title": "One Off Costs",
+            "description": "Per run: transfer_tax."
           },
           "investment_income": {
             "items": {
@@ -5148,7 +5571,8 @@
               ]
             },
             "type": "array",
-            "title": "Cash Shortfall"
+            "title": "Cash Shortfall",
+            "description": "Per run, the month cash first went negative; None if it never did."
           }
         },
         "type": "object",
@@ -5216,6 +5640,57 @@
         ],
         "title": "Rebalance",
         "description": "Milestone params: move money so equity is `equity_share` of the liquid investments.\n\nOver the liquid EQUITY and BOND accounts only: a pension, a locked account and a\nwrapper the regime keeps surplus cash out of stay as they are. Within each kind the\naccounts keep their relative weights. A sale is taxed as any other sale, so under a\nrealization tax it costs the tax on the gain. A glidepath is several of these."
+      },
+      "RefreshOutcomeOut": {
+        "properties": {
+          "account_id": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": -9007199254740991.0,
+            "title": "Account Id"
+          },
+          "account_name": {
+            "type": "string",
+            "title": "Account Name"
+          },
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "value_eur": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value Eur",
+            "description": "The new value as a decimal string; None when the refresh failed."
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "account_id",
+          "account_name",
+          "ok",
+          "value_eur",
+          "error"
+        ],
+        "title": "RefreshOutcomeOut",
+        "description": "One account's price refresh. A failure is an entry here, never an error response."
       },
       "Retire-Input": {
         "properties": {
@@ -5327,7 +5802,8 @@
                 "type": "null"
               }
             ],
-            "title": "Household Id"
+            "title": "Household Id",
+            "description": "None picks the sole household — there is exactly one in v1."
           },
           "scenario_id": {
             "anyOf": [
@@ -5345,7 +5821,8 @@
           "start": {
             "type": "string",
             "format": "date",
-            "title": "Start"
+            "title": "Start",
+            "description": "Wide on purpose: past it a projection runs for millennia, not a plan."
           },
           "assumptions": {
             "$ref": "#/components/schemas/AssumptionsIn",
@@ -5370,7 +5847,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "Inline scenario overrides, applied through `apply_scenario` and never persisted."
           },
           "person_ids": {
             "items": {
@@ -5380,7 +5858,8 @@
             },
             "type": "array",
             "minItems": 1,
-            "title": "Person Ids"
+            "title": "Person Ids",
+            "description": "Whose income stops. One id solves one person's date; several solve a shared one —\n\"retire together\" is a longer list, not a second mode."
           },
           "residual_monthly": {
             "anyOf": [
@@ -5394,6 +5873,7 @@
               }
             ],
             "title": "Residual Monthly",
+            "description": "What the named people still earn afterwards. 0 is full retirement; a positive\nfigure is baristaFIRE. The UI's %-of-salary / %-of-expenses toggles resolve to this\nabsolute amount before sending, so the server has no opinion about which produced it.",
             "default": "0"
           },
           "at_date": {
@@ -5794,7 +6274,8 @@
                 "type": "null"
               }
             ],
-            "title": "Household Id"
+            "title": "Household Id",
+            "description": "None picks the sole household — there is exactly one in v1."
           },
           "scenario_id": {
             "anyOf": [
@@ -5812,7 +6293,8 @@
           "start": {
             "type": "string",
             "format": "date",
-            "title": "Start"
+            "title": "Start",
+            "description": "Wide on purpose: past it a projection runs for millennia, not a plan."
           },
           "assumptions": {
             "$ref": "#/components/schemas/AssumptionsIn",
@@ -5837,7 +6319,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "Inline scenario overrides, applied through `apply_scenario` and never persisted."
           },
           "metric": {
             "type": "string",
@@ -5926,7 +6409,8 @@
                 "type": "null"
               }
             ],
-            "title": "Year"
+            "title": "Year",
+            "description": "fire_by / net_worth_at: reach the goal on or before December of this year."
           },
           "at_least": {
             "anyOf": [
@@ -5937,7 +6421,8 @@
                 "type": "null"
               }
             ],
-            "title": "At Least"
+            "title": "At Least",
+            "description": "net_worth_at: the end-year net worth to land on. 0 is die-with-zero."
           },
           "probability": {
             "anyOf": [
@@ -5950,13 +6435,15 @@
                 "type": "null"
               }
             ],
-            "title": "Probability"
+            "title": "Probability",
+            "description": "success_at_least: the Monte Carlo solvency fraction to hold."
           },
           "n_runs": {
             "type": "integer",
             "maximum": 2000.0,
             "minimum": 1.0,
             "title": "N Runs",
+            "description": "success_at_least: Monte Carlo runs per bisection step.",
             "default": 1000
           },
           "min_end_net_worth": {
@@ -5968,7 +6455,8 @@
                 "type": "null"
               }
             ],
-            "title": "Min End Net Worth"
+            "title": "Min End Net Worth",
+            "description": "success_at_least: the bequest floor, as on `ProjectRequest`. None keeps plain\nsolvency."
           }
         },
         "type": "object",
@@ -6043,7 +6531,8 @@
                 "type": "null"
               }
             ],
-            "title": "Household Id"
+            "title": "Household Id",
+            "description": "None picks the sole household — there is exactly one in v1."
           },
           "scenario_id": {
             "anyOf": [
@@ -6061,7 +6550,8 @@
           "start": {
             "type": "string",
             "format": "date",
-            "title": "Start"
+            "title": "Start",
+            "description": "Wide on purpose: past it a projection runs for millennia, not a plan."
           },
           "assumptions": {
             "$ref": "#/components/schemas/AssumptionsIn",
@@ -6086,7 +6576,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "Inline scenario overrides, applied through `apply_scenario` and never persisted."
           },
           "knob": {
             "type": "string",
@@ -6114,7 +6605,8 @@
         "properties": {
           "share_of_runs": {
             "type": "number",
-            "title": "Share Of Runs"
+            "title": "Share Of Runs",
+            "description": "Fraction of runs that cut spending in at least one month. 0 under the fixed rule."
           },
           "median_months": {
             "anyOf": [
@@ -6125,7 +6617,8 @@
                 "type": "null"
               }
             ],
-            "title": "Median Months"
+            "title": "Median Months",
+            "description": "Among the runs that cut, the median number of months spent cut. None if none did."
           }
         },
         "type": "object",
@@ -6204,7 +6697,8 @@
                 "type": "null"
               }
             ],
-            "title": "Household Id"
+            "title": "Household Id",
+            "description": "None picks the sole household — there is exactly one in v1."
           },
           "scenario_id": {
             "anyOf": [
@@ -6222,7 +6716,8 @@
           "start": {
             "type": "string",
             "format": "date",
-            "title": "Start"
+            "title": "Start",
+            "description": "Wide on purpose: past it a projection runs for millennia, not a plan."
           },
           "assumptions": {
             "$ref": "#/components/schemas/AssumptionsIn",
@@ -6247,7 +6742,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "Inline scenario overrides, applied through `apply_scenario` and never persisted."
           },
           "knob": {
             "type": "string",
@@ -6423,7 +6919,8 @@
                 "type": "null"
               }
             ],
-            "title": "Household Id"
+            "title": "Household Id",
+            "description": "None picks the sole household — there is exactly one in v1."
           },
           "scenario_id": {
             "anyOf": [
@@ -6441,7 +6938,8 @@
           "start": {
             "type": "string",
             "format": "date",
-            "title": "Start"
+            "title": "Start",
+            "description": "Wide on purpose: past it a projection runs for millennia, not a plan."
           },
           "assumptions": {
             "$ref": "#/components/schemas/AssumptionsIn",
@@ -6466,7 +6964,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "Inline scenario overrides, applied through `apply_scenario` and never persisted."
           },
           "year": {
             "type": "integer",

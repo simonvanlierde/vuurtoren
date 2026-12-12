@@ -1,12 +1,12 @@
 """Read-only reference routes: the resolved tax config, the meta facts, the country list."""
 
-from typing import Any
+from importlib.metadata import PackageNotFoundError, version
 
 from fastapi import APIRouter, HTTPException
 
 from vuurtoren import domain
 from vuurtoren.api.deps import SessionDep, get_or_404, household_or_404, scenario_from_row
-from vuurtoren.api.schemas import TaxConfigOut, TaxFieldOut
+from vuurtoren.api.schemas import MetaOut, TaxConfigOut, TaxFieldOut
 from vuurtoren.seed import is_example_household
 from vuurtoren.tables import HouseholdRow, PersonRow, ScenarioRow
 from vuurtoren.tax.config import Unit, resolve_tax_config
@@ -15,6 +15,11 @@ from vuurtoren.tax.overlay import overlays_for
 from vuurtoren.tax.regime import regime_for, registered_countries
 
 router = APIRouter()
+
+try:
+    VERSION = version("vuurtoren")
+except PackageNotFoundError:  # the Pyodide build can mount the source tree, not the wheel
+    VERSION = "0+unknown"
 
 
 @router.get("/api/tax-config")
@@ -71,7 +76,7 @@ def get_tax_config(
 
 
 @router.get("/api/meta")
-def get_meta(session: SessionDep) -> dict[str, Any]:
+def get_meta(session: SessionDep) -> MetaOut:
     """What a first-time reader needs in order to judge the numbers in front of them.
 
     Two facts that belong together because they answer the same question — "how much
@@ -99,15 +104,14 @@ def get_meta(session: SessionDep) -> dict[str, Any]:
             # An unregistered country is a real state (the field was free text until the
             # select shipped). Say nothing rather than 500 the surface that reads it.
             limitations = ()
-    return {
-        "example_data": is_example_household(session),
-        "tax_country": country,
+    return MetaOut(
+        version=VERSION,
+        example_data=is_example_household(session),
+        tax_country=country,
         # Whose citizenship taxes also reach the household, so the limits read "NL + US".
-        "overlay_countries": sorted({overlay.citizenship for _, overlay in overlays}),
-        "limitations": [
-            {"direction": lim.direction, "nl": lim.nl, "en": lim.en} for lim in limitations
-        ],
-    }
+        overlay_countries=sorted({overlay.citizenship for _, overlay in overlays}),
+        limitations=list(limitations),
+    )
 
 
 @router.get("/api/tax-countries")

@@ -91,6 +91,9 @@ msgstr "Everything in USD"
 msgid "settings.currency.quote"
 msgstr "Each account in its quote currency"
 
+msgid "settings.version"
+msgstr "Version '{'version'}'"
+
 msgid "settings.currency.noRate"
 msgstr "No ECB rate stored yet — refresh prices once to enable USD."
 

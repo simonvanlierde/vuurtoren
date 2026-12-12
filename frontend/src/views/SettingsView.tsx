@@ -13,6 +13,7 @@ import {
   useDeleteHouseholdAll,
   useHouseholds,
   useImportHousehold,
+  useMeta,
   usePeople,
   usePricePoints,
   useTaxCountries,
@@ -422,6 +423,7 @@ export function SettingsView() {
   const usdRate = useMemo(() => latestUsdRate(pricePoints.data ?? []), [pricePoints.data]);
   const households = useHouseholds();
   const people = usePeople();
+  const meta = useMeta();
   const household = households.data?.[0];
 
   return (
@@ -509,6 +511,12 @@ export function SettingsView() {
 
       <BackupSection household={household} />
       {household && <ImportBudgetSection household={household} />}
+
+      {meta.data && (
+        <footer className="text-xs text-ink-navy/70 dark:text-paper/60">
+          {t("settings.version", { version: meta.data.version })}
+        </footer>
+      )}
     </div>
   );
 }

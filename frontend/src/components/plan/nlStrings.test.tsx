@@ -32,6 +32,8 @@ describe("Dutch UI strings", () => {
       aggregate_year_end_usd: "0",
       fbar_triggered: false,
       fbar_threshold_usd: "10000",
+      fatca_aggregate_peak_usd: "0",
+      fatca_aggregate_year_end_usd: "0",
       fatca_triggered: false,
       fatca_trigger_reason: null,
       fatca_last_day_threshold_usd: "200000",

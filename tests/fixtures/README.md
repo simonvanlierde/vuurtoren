@@ -34,3 +34,12 @@ with no internet access:
 
 Both containers were removed afterwards. A regenerated file gets new ids and dates its
 starting balances on the day it was made; the tests read neither.
+
+## `export_demo.json`, `export_rich_v2.json`
+
+`GET /api/export` as the route wrote it before it had a response model, read by
+`test_export_document_bytes`. They were written by the test's own seeding run against
+that earlier commit: the demo document for 2026-01-01, and `_seed_rich_household` plus a
+version 2 tax override and an account with an expense ratio of 0.00001. Each has one
+newline appended, which the response does not have. Regenerate them
+only for a deliberate change to the export format, which also needs a new export version.

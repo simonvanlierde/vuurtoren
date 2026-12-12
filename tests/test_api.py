@@ -12,6 +12,7 @@ import json
 import operator
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
@@ -23,7 +24,7 @@ from sqlalchemy.orm import sessionmaker
 from vuurtoren import prices
 from vuurtoren.api import _engine, app, get_session
 from vuurtoren.api.export import import_document
-from vuurtoren.api.schemas import ImportDocument
+from vuurtoren.api.schemas import ExportDocument, ImportDocument
 from vuurtoren.db import create_all, make_engine
 from vuurtoren.demo import demo_document
 from vuurtoren.returns_data import START_YEARS
@@ -32,7 +33,6 @@ from vuurtoren.tables import ScenarioRow
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
-    from pathlib import Path
     from typing import Any
 
 
@@ -975,6 +975,40 @@ def test_export_shape(client: TestClient) -> None:
     assert data["accounts"][0]["manual_value"] == "10000.00"
     assert len(data["milestones"]) == 1
     assert len(data["scenarios"]) == 1
+
+
+_FIXTURES = Path(__file__).parent / "fixtures"
+
+
+@pytest.mark.parametrize("household", ["demo", "rich_v2"])
+def test_export_document_bytes(client: TestClient, household: str) -> None:
+    """An export is byte for byte what the untyped route wrote, and reads back losslessly.
+
+    Users keep export files, so the response model must not change their bytes. The
+    fixtures are that route's output for the same seeding; the demo's dates are pinned by
+    its `today`, the rest are literals. "Tracker"'s 0.00001 checks the float spelling:
+    pydantic writes `0.00001` where `json.dumps` writes `1e-05`.
+    """
+    if household == "demo":
+        assert client.post("/api/import", json=demo_document(date(2026, 1, 1))).status_code == 201
+    else:
+        hh_id = _seed_rich_household(client)
+        tax = {"NL": {"2027": {"box3_allowance_per_person": "60000"}}}
+        scenario = {"household_id": hh_id, "name": "Allowance", "overrides": {"tax": tax}}
+        assert client.post("/api/scenarios", json=scenario).status_code == 201
+        tracker = {
+            "household_id": hh_id,
+            "name": "Tracker",
+            "kind": "equity",
+            "tax_treatment": "nl.box3_investment",
+            "expense_ratio": 0.00001,
+        }
+        assert client.post("/api/accounts", json=tracker).status_code == 201
+
+    raw = client.get("/api/export").content
+    # The fixture ends in a newline, which the end-of-file hook would add anyway.
+    assert raw + b"\n" == (_FIXTURES / f"export_{household}.json").read_bytes()
+    assert ExportDocument.model_validate_json(raw).model_dump_json().encode() == raw
 
 
 def test_export_with_no_household_is_a_404(client: TestClient) -> None:
