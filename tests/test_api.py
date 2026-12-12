@@ -2897,9 +2897,9 @@ def test_milestone_with_an_unknown_person_is_422(client: TestClient) -> None:
 def test_the_api_refuses_a_rebalance_without_a_bond_account(client: TestClient) -> None:
     """Refused on save (422) and, for a scenario's added milestone, on projection (400)."""
     hh_id = client.post("/api/households", json={"name": "T"}).json()["id"]
-    client.post(
+    person = client.post(
         "/api/people", json={"household_id": hh_id, "name": "A", "birth_date": "1990-01-01"}
-    )
+    ).json()["id"]
     for kind, treatment in (("cash", "nl.box3_bank"), ("equity", "nl.box3_investment")):
         account = {
             "household_id": hh_id,
@@ -2916,9 +2916,25 @@ def test_the_api_refuses_a_rebalance_without_a_bond_account(client: TestClient) 
     }
     saved = client.post("/api/milestones", json=milestone)
     assert saved.status_code == 422
-    assert saved.json()["detail"] == "a rebalance to 0.6 equity needs a bond account"
+    assert (
+        saved.json()["detail"] == "a rebalance to 0.6 equity needs a bond account outside a pension"
+    )
     all_in = {**milestone, "params": {"type": "rebalance", "equity_share": "1"}}
     assert client.post("/api/milestones", json=all_in).status_code == 201
+
+    # A bond account in a lijfrente is outside the sweep, so it is no bond to rebalance into.
+    lijfrente = {
+        "household_id": hh_id,
+        "owner_person_id": person,
+        "name": "lijfrente",
+        "kind": "bond",
+        "tax_treatment": "nl.box1_pension",
+        "manual_value": "10000",
+    }
+    assert client.post("/api/accounts", json=lijfrente).status_code == 201
+    in_pension = client.post("/api/milestones", json=milestone)
+    assert in_pension.status_code == 422
+    assert in_pension.json()["detail"].endswith("needs a bond account outside a pension")
 
     other = client.post("/api/households", json={"name": "U"}).json()["id"]
     bond = {
@@ -2929,7 +2945,9 @@ def test_the_api_refuses_a_rebalance_without_a_bond_account(client: TestClient) 
     }
     assert client.post("/api/accounts", json={**bond, "manual_value": "1"}).status_code == 201
     bonds_only = client.post("/api/milestones", json={**milestone, "household_id": other})
-    assert bonds_only.json()["detail"] == "a rebalance to 0.6 equity needs an equity account"
+    assert bonds_only.json()["detail"] == (
+        "a rebalance to 0.6 equity needs an equity account outside a pension"
+    )
 
     added = {"added_milestones": [{"id": 0, "label": "glide", **milestone}]}
     resp = client.post("/api/project", json={"start": "2026-01-01", "overrides": added})
