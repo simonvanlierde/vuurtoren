@@ -91,6 +91,11 @@ def _schedule_milestones(run: _Run) -> list[tuple[date, Milestone]]:
     Fails loudly, up front, on anything the engine cannot model or that references
     something that does not exist: nothing silently no-ops. Age-based timing resolves to
     the month the person turns `age_years`. Also checks every flow's target account.
+
+    The one exception is a rebalance before `plan.start`, which is skipped: today's
+    balances already reflect it, and a stored glidepath would otherwise stop projecting
+    once its first step's month had passed. Any other past milestone is refused, since
+    nothing says today's balances include it.
     """
     plan, calc_months = run.plan, run.calc_months
     flows_by_id = {f.id: f for f in plan.cash_flows}
@@ -110,6 +115,8 @@ def _schedule_milestones(run: _Run) -> list[tuple[date, Milestone]]:
         else:
             msg = f"milestone {milestone.label!r} has neither on_date nor age-based timing"
             raise ValueError(msg)
+        if fire < plan.start.replace(day=1) and isinstance(milestone.params, Rebalance):
+            continue
         if fire < plan.start.replace(day=1) or fire > calc_months[-1]:
             msg = (
                 f"milestone {milestone.label!r} fires {fire}, outside the "

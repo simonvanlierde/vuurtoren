@@ -16,6 +16,7 @@ from vuurtoren.domain import (
     Assumptions,
     ChangeTaxResidence,
     Household,
+    LumpSumIn,
     Milestone,
     Rebalance,
 )
@@ -216,6 +217,36 @@ def test_a_move_in_the_rebalance_month_comes_first_whatever_was_created_first() 
     # 30k of the 50k sold is gain over cost: 27.5% KESt.
     assert first.tax_paid["withdrawal_tax"][0, 0] == pytest.approx(8_250.0, abs=0.005)
     np.testing.assert_array_equal(first.net_worth, second.net_worth)
+
+
+def test_a_glidepath_step_before_the_start_is_skipped_and_the_rest_still_fire() -> None:
+    """A stored glidepath keeps projecting once its first step's month has passed.
+
+    Today's balances already reflect a past rebalance, so it is skipped; the next step,
+    inside the window, still moves the money.
+    """
+    accounts = [
+        _account(2, AccountKind.EQUITY, 100_000, "nl.box3_investment"),
+        _account(3, AccountKind.BOND, 0, "nl.box3_investment"),
+    ]
+    past = _rebalance("0.2", on=date(2025, 6, 1), milestone_id=2)
+    p = project(_plan(accounts, [past, _rebalance("0.6")]))
+    assert p.account_balances[2][0, 2] == pytest.approx(100_000.0, abs=0.005)
+    assert p.account_balances[2][0, 3] == pytest.approx(60_000.0, abs=0.005)
+
+
+def test_any_other_milestone_before_the_start_is_still_refused() -> None:
+    """Only a rebalance is safe to skip: a past inflow or move is not in today's balances."""
+    gift = Milestone(
+        id=2,
+        household_id=1,
+        label="windfall",
+        on_date=date(2025, 6, 1),
+        params=LumpSumIn(amount=Decimal(1000)),
+    )
+    plan = _plan([_account(2, AccountKind.EQUITY, 100_000, "nl.box3_investment")], [gift])
+    with pytest.raises(ValueError, match="outside the projection window"):
+        project(plan)
 
 
 def test_equity_share_outside_zero_to_one_is_a_validation_error() -> None:
