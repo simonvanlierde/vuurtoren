@@ -1,8 +1,11 @@
 """Generic CRUD over the household tables."""
 
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
 from fastapi import APIRouter, HTTPException
+from pydantic import ValidationError
+from sqlalchemy import text
 
 from vuurtoren import domain
 from vuurtoren.api.deps import SessionDep, get_or_404, household_or_404, scenario_from_row
@@ -61,13 +64,21 @@ def _register_crud(
     """
     to_kwargs = to_kwargs or (lambda body: body.model_dump())
 
+    def checked(body: BaseModel, session: Session) -> None:
+        if validate is None:
+            return
+        # Take the write lock before `validate` reads: the session's BEGIN is deferred, and
+        # a read snapshot that another request writes past cannot become a write. Two
+        # scenarios the client saves at once failed with "database is locked".
+        session.execute(text(f"DELETE FROM {row_cls.__tablename__} WHERE 0"))  # noqa: S608 -- a table name
+        validate(body, session)
+
     # `in_schema`/`out_schema` are runtime variables holding a Pydantic model class, not
     # literal types, so ty cannot follow them into a parameter annotation or a
     # `list[...]` type-form. FastAPI only needs the runtime class to build the route.
     @router.post(f"/api/{path}", response_model=out_schema, status_code=201, name=f"create_{name}")
     def create(body: in_schema, session: SessionDep) -> BaseModel:  # ty: ignore[invalid-type-form]
-        if validate is not None:
-            validate(body, session)
+        checked(body, session)
         row = row_cls(**to_kwargs(body))
         session.add(row)
         session.commit()
@@ -85,9 +96,8 @@ def _register_crud(
         body: in_schema,  # ty: ignore[invalid-type-form]
         session: SessionDep,
     ) -> BaseModel:
+        checked(body, session)
         row = get_or_404(session, row_cls, item_id)
-        if validate is not None:
-            validate(body, session)
         for k, v in to_kwargs(body).items():
             setattr(row, k, v)
         session.commit()
@@ -145,20 +155,54 @@ def _validate_milestone(body: MilestoneIn, session: Session) -> None:
     if unknown:
         raise HTTPException(status_code=422, detail=f"unknown person id(s) {unknown}")
     if isinstance(body.params, domain.ChangeTaxResidence):
-        _check_known_ids(session, AccountRow, body.household_id, body.params.retag, "retag")
+        _check_move(session, body.household_id, body.label, body.params)
     if isinstance(body.params, domain.Rebalance):
         _check_rebalance_accounts(session, body.household_id, body.params.equity_share)
 
 
-def _validate_scenario(body: ScenarioIn, session: Session) -> None:
-    """Refuse an override aimed at an account or cash flow outside the household.
+def _check_move(
+    session: Session, household_id: int, label: str, move: domain.ChangeTaxResidence
+) -> None:
+    """Refuse a move that leaves an account on a key the new country does not know.
 
-    Saved unchecked, every projection of the scenario answered 400.
+    A retag naming an unknown account is refused too. An account added after the move is
+    caught at projection.
+    """
+    _check_known_ids(session, AccountRow, household_id, move.retag, "retag")
+    rows = session.query(AccountRow).filter(AccountRow.household_id == household_id)
+    after = [
+        SimpleNamespace(name=r.name, tax_treatment=move.retag.get(r.id, r.tax_treatment))
+        for r in rows
+    ]
+    try:
+        check_treatments(after, move.country)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=f"milestone {label!r}: {e}") from None
+
+
+def _validate_scenario(body: ScenarioIn, session: Session) -> None:
+    """Refuse overrides no projection could apply.
+
+    That is an override aimed at a row outside the household, or an added milestone a
+    milestone save would refuse.
+
+    Saved unchecked, every projection of the scenario answered 400 or 500.
     """
     _check_known_ids(session, AccountRow, body.household_id, body.overrides.accounts, "accounts")
     _check_known_ids(
         session, CashFlowRow, body.household_id, body.overrides.cash_flows, "cash_flows"
     )
+    for i, added in enumerate(body.overrides.added_milestones):
+        try:
+            # The projection reads each entry as a domain.Milestone, id included.
+            domain.Milestone.model_validate(added)
+            milestone = MilestoneIn.model_validate({**added, "household_id": body.household_id})
+        except ValidationError as e:
+            error = e.errors()[0]
+            where = ".".join(str(part) for part in error["loc"])
+            detail = f"added_milestones[{i}]: {where}: {error['msg']}"
+            raise HTTPException(status_code=422, detail=detail) from None
+        _validate_milestone(milestone, session)
 
 
 def _check_known_ids(

@@ -1,8 +1,9 @@
 """Read-only reference routes: the resolved tax config, the meta facts, the country list."""
 
 from importlib.metadata import PackageNotFoundError, version
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 
 from vuurtoren import domain
 from vuurtoren.api.deps import SessionDep, get_or_404, household_or_404, scenario_from_row
@@ -24,7 +25,7 @@ except PackageNotFoundError:  # the Pyodide build can mount the source tree, not
 @router.get("/api/tax-config")
 def get_tax_config(
     session: SessionDep,
-    year: int,
+    year: Annotated[int, Query(ge=1, le=9999)],
     country: str | None = None,
     scenario_id: domain.Id | None = None,
 ) -> TaxConfigOut:

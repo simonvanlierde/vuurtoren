@@ -3212,7 +3212,10 @@ _INTS_CHECKED_ELSEWHERE = {
     "ScenarioOverrides.accounts{key}": "an id: checked against the plan's rows",
     "ScenarioOverrides.cash_flows{key}": "an id: checked against the plan's rows",
     "ChangeTaxResidence.retag{key}": "an id: checked against the household at save",
-    "Milestone.age_years": "the stored shape; MilestoneIn bounds a new row",
+    "Milestone.age_years": (
+        "loose so an old export imports; MilestoneIn bounds a save, the engine refuses a year"
+        " outside the calendar"
+    ),
     "BuyProperty.term_months": "MilestoneIn bounds it at save, so a stored row reads back",
 }
 
@@ -3224,46 +3227,157 @@ def test_every_request_int_is_bounded(model: type[Any]) -> None:
     assert unchecked == set()
 
 
-def _refused_writes(hh_id: int, person_id: int) -> list[tuple[str, dict[str, Any]]]:
+def test_every_path_and_query_int_is_bounded() -> None:
+    """`/api/tax-config?year=10**12` answered 200 with a config for no real year."""
+    unbounded = [
+        f"{method} {path} {param['name']}"
+        for path, ops in app.openapi()["paths"].items()
+        for method, op in ops.items()
+        for param in op.get("parameters", [])
+        for schema in param["schema"].get("anyOf", [param["schema"]])
+        if schema.get("type") == "integer" and not ("minimum" in schema and "maximum" in schema)
+    ]
+    assert unbounded == []
+
+
+def _refused_writes(
+    hh_id: int, person_id: int, cash_id: int, equity_id: int
+) -> dict[str, tuple[str, dict[str, Any]]]:
     retire = {"type": "retire", "person_id": person_id}
     buy = {"type": "buy_property", "price": "300000", "mortgage": "200000", "annual_rate": "0.04"}
     on = {"household_id": hh_id, "label": "m", "on_date": "2027-01-01"}
     age = {"household_id": hh_id, "label": "m", "age_person_id": person_id, "params": retire}
-    move = {"type": "change_tax_residence", "country": "AT", "retag": {"999": "at.bank"}}
-    return [
-        ("/api/milestones", {**age, "age_years": 10**12}),
-        ("/api/milestones", {**age, "age_years": 10_000}),
-        ("/api/milestones", {**age, "age_years": -1}),
-        ("/api/milestones", {**on, "params": {**buy, "term_months": 0}}),
-        ("/api/milestones", {**on, "params": {**buy, "term_months": 10**12}}),
-        ("/api/milestones", {**on, "params": move}),
-        ("/api/scenarios", {"household_id": hh_id, "overrides": {"accounts": {"999": {}}}}),
-        ("/api/scenarios", {"household_id": hh_id, "overrides": {"cash_flows": {"999": {}}}}),
-        ("/api/import/actual/apply", {"updates": [{"account_id": 2**63, "manual_value": "1"}]}),
-    ]
+
+    def move(retag: dict[int, str]) -> dict[str, Any]:
+        return {"type": "change_tax_residence", "country": "AT", "retag": retag}
+
+    def added(milestone: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+        overrides = {"added_milestones": [{"id": 0, **milestone}]}
+        return ("/api/scenarios", {"household_id": hh_id, "overrides": overrides})
+
+    return {
+        "age-1e12": ("/api/milestones", {**age, "age_years": 10**12}),
+        "age-10000": ("/api/milestones", {**age, "age_years": 10_000}),
+        "age-negative": ("/api/milestones", {**age, "age_years": -1}),
+        "term-0": ("/api/milestones", {**on, "params": {**buy, "term_months": 0}}),
+        "term-1e12": ("/api/milestones", {**on, "params": {**buy, "term_months": 10**12}}),
+        "retag-unknown-account": ("/api/milestones", {**on, "params": move({999: "at.bank"})}),
+        "retag-unknown-treatment": (
+            "/api/milestones",
+            {**on, "params": move({cash_id: "at.nonsense", equity_id: "at.investment"})},
+        ),
+        "move-leaves-an-account-untagged": (
+            "/api/milestones",
+            {**on, "params": move({cash_id: "at.bank"})},
+        ),
+        "scenario-unknown-account": (
+            "/api/scenarios",
+            {"household_id": hh_id, "overrides": {"accounts": {"999": {}}}},
+        ),
+        "scenario-unknown-cash-flow": (
+            "/api/scenarios",
+            {"household_id": hh_id, "overrides": {"cash_flows": {"999": {}}}},
+        ),
+        "added-age-1e12": added({**age, "age_years": 10**12}),
+        "added-term-0": added({**on, "params": {**buy, "term_months": 0}}),
+        "added-retag-unknown-account": added({**on, "params": move({999: "at.bank"})}),
+        "added-without-an-id": (
+            "/api/scenarios",
+            {"household_id": hh_id, "overrides": {"added_milestones": [age | {"age_years": 60}]}},
+        ),
+        "apply-account-id-2-63": (
+            "/api/import/actual/apply",
+            {"updates": [{"account_id": 2**63, "manual_value": "1"}]},
+        ),
+    }
 
 
-_REFUSED_WRITE_IDS = [
-    "age-1e12",
-    "age-10000",
-    "age-negative",
-    "term-0",
-    "term-1e12",
-    "retag-unknown-account",
-    "scenario-unknown-account",
-    "scenario-unknown-cash-flow",
-    "apply-account-id-2-63",
-]
-
-
-@pytest.mark.parametrize("case", range(len(_REFUSED_WRITE_IDS)), ids=_REFUSED_WRITE_IDS)
-def test_a_write_no_projection_could_run_is_a_422(client: TestClient, case: int) -> None:
+@pytest.mark.parametrize("case", list(_refused_writes(1, 1, 1, 2)))
+def test_a_write_no_projection_could_run_is_a_422(client: TestClient, case: str) -> None:
     """Each once saved with a 201 and then made every projection a 400 or a 500."""
     hh_id = _seed_projectable_household(client)
     person_id = client.get("/api/people").json()[0]["id"]
-    url, body = _refused_writes(hh_id, person_id)[case]
-    assert client.post(url, json=body).status_code == 422
+    cash_id, equity_id = (a["id"] for a in client.get("/api/accounts").json())
+    url, body = _refused_writes(hh_id, person_id, cash_id, equity_id)[case]
+    resp = client.post(url, json=body)
+    assert resp.status_code == 422, resp.text
     assert client.post("/api/project", json={"start": "2026-01-01"}).status_code == 200
+
+
+def test_a_complete_move_and_an_added_milestone_still_save(client: TestClient) -> None:
+    """The control for the refusals above: the same writes, valid, save and project."""
+    hh_id = _seed_projectable_household(client)
+    person_id = client.get("/api/people").json()[0]["id"]
+    cash_id, equity_id = (a["id"] for a in client.get("/api/accounts").json())
+    retag = {cash_id: "at.bank", equity_id: "at.investment"}
+    params = {"type": "change_tax_residence", "country": "AT", "retag": retag}
+    move = {"household_id": hh_id, "label": "move", "on_date": "2030-01-01", "params": params}
+    retire = {"type": "retire", "person_id": person_id}
+    added = {"id": 0, "household_id": hh_id, "label": "stop", "age_person_id": person_id}
+    overrides = {"added_milestones": [added | {"age_years": 60, "params": retire}]}
+    scenario = client.post("/api/scenarios", json={"household_id": hh_id, "overrides": overrides})
+    assert scenario.status_code == 201, scenario.text
+    assert client.post("/api/milestones", json=move).status_code == 201
+    plan = {"start": "2026-01-01", "scenario_id": scenario.json()["id"]}
+    assert client.post("/api/project", json=plan).status_code == 200
+
+
+@pytest.mark.parametrize("via", ["live-overrides", "scenario", "import"])
+def test_an_age_past_the_calendar_never_reaches_date_maths(client: TestClient, via: str) -> None:
+    """An age of 10**12 overflowed `date()`, a 500, on every way a milestone gets in."""
+    hh_id = _seed_projectable_household(client)
+    person_id = client.get("/api/people").json()[0]["id"]
+    milestone = {
+        "id": 0,
+        "household_id": hh_id,
+        "label": "far",
+        "age_person_id": person_id,
+        "age_years": 10**12,
+        "params": {"type": "retire", "person_id": person_id},
+    }
+    plan: dict[str, Any] = {"start": "2026-01-01"}
+    if via == "live-overrides":
+        plan["overrides"] = {"added_milestones": [milestone]}
+    elif via == "scenario":
+        body = {"household_id": hh_id, "overrides": {"added_milestones": [milestone]}}
+        assert client.post("/api/scenarios", json=body).status_code == 422
+        return
+    else:
+        # Import stays loose so an older export loads; the projection names the milestone.
+        doc = client.get("/api/export").json()
+        doc["milestones"] = [{**milestone, "id": 1}]
+        assert client.delete(f"/api/households/{hh_id}/all").status_code == 204
+        assert client.post("/api/import", json=doc).status_code == 201
+    resp = client.post("/api/project", json=plan)
+    assert resp.status_code == 400, resp.text
+    assert "'far' fires at age" in resp.json()["detail"]
+
+
+def test_a_checked_save_takes_the_write_lock_before_it_reads(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A save whose check reads first could not write once another save committed.
+
+    Two scenarios the client posts at once failed with "database is locked".
+    """
+    from vuurtoren.api import crud  # noqa: PLC0415
+
+    hh_id = _seed_projectable_household(client)
+    original = crud._check_known_ids  # noqa: SLF001 -- wraps the check the save runs
+    with make_engine(tmp_path / "test.db").connect() as other:
+        other.exec_driver_sql("PRAGMA busy_timeout=0")
+        other.commit()
+
+        def check_then_write(*args: Any) -> None:  # noqa: ANN401 -- passed through
+            original(*args)
+            # The save holds the write lock by now, so a second writer is refused.
+            with pytest.raises(OperationalError, match="locked"):
+                other.exec_driver_sql("DELETE FROM household WHERE 0")
+            other.rollback()
+
+        monkeypatch.setattr(crud, "_check_known_ids", check_then_write)
+        resp = client.post("/api/scenarios", json={"household_id": hh_id, "name": "s"})
+    assert resp.status_code == 201, resp.text
 
 
 def test_a_missing_row_is_named_in_plain_words(client: TestClient) -> None:

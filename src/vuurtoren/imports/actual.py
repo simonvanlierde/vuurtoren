@@ -97,7 +97,7 @@ class ActualPreview:
 def _members(data: bytes) -> dict[str, bytearray]:
     """The two files by bare name, after every limit has held."""
     if len(data) > MAX_COMPRESSED:
-        msg = "The file is larger than 20 MB."
+        msg = "The file is larger than 20 MiB."
         raise ActualImportError(msg)
     try:
         zf = zipfile.ZipFile(BytesIO(data))
@@ -128,7 +128,7 @@ def _members(data: bytes) -> dict[str, bytearray]:
                     while chunk := f.read(1 << 20):
                         buf += chunk
                         if len(buf) > budget:
-                            msg = "The zip unpacks to more than 100 MB uncompressed."
+                            msg = "The zip unpacks to more than 100 MiB uncompressed."
                             raise ActualImportError(msg)
             except (zipfile.BadZipFile, NotImplementedError, RuntimeError, EOFError, OSError) as e:
                 msg = f"The zip member {info.filename} cannot be read: {e}"
@@ -141,8 +141,8 @@ def _members(data: bytes) -> dict[str, bytearray]:
 def _budget_name(raw: bytearray) -> str | None:
     try:
         meta = json.loads(raw)
-    except (ValueError, UnicodeDecodeError) as e:
-        msg = "metadata.json is not valid JSON."
+    except (ValueError, UnicodeDecodeError, RecursionError) as e:
+        msg = "metadata.json is not valid JSON, or nests too deeply."
         raise ActualImportError(msg) from e
     name = meta.get("budgetName") if isinstance(meta, dict) else None
     return name if isinstance(name, str) else None
@@ -195,17 +195,6 @@ def read_actual_export(data: bytes, today: date | None = None) -> ActualPreview:
     partly covers is dropped. Each average is the window's total over its months,
     rounded to the cent.
     """
-    try:
-        return _read_export(data, today)
-    except ActualImportError:
-        raise
-    except (ValueError, RecursionError) as e:
-        # A date at the calendar's edge, or JSON nested past the recursion limit.
-        msg = f"The file holds a value Actual does not write ({e})."
-        raise ActualImportError(msg) from e
-
-
-def _read_export(data: bytes, today: date | None) -> ActualPreview:
     members = _members(data)
     budget_name = _budget_name(members["metadata.json"])
     deadline = time.monotonic() + QUERY_SECONDS
@@ -243,7 +232,11 @@ def _day(yyyymmdd: int) -> date:
 
 def _month_start(d: date, shift: int = 0) -> date:
     index = d.year * 12 + d.month - 1 + shift
-    return date(index // 12, index % 12 + 1, 1)
+    try:
+        return date(index // 12, index % 12 + 1, 1)
+    except ValueError as e:
+        msg = f"A transaction date is too close to the calendar's edge ({d})."
+        raise ActualImportError(msg) from e
 
 
 def _foreign_currency(db: sqlite3.Connection) -> str | None:

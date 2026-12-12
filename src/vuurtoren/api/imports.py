@@ -101,7 +101,11 @@ def apply_actual(body: ActualApplyIn, session: SessionDep) -> ActualApplied:
                 {**row.to_domain().model_dump(), "manual_value": update.manual_value}
             )
         except ValidationError as e:
-            raise HTTPException(status_code=422, detail=str(e.errors()[0]["msg"])) from e
+            error = e.errors()[0]
+            where = ".".join(str(part) for part in error["loc"])
+            raise HTTPException(
+                status_code=422, detail=f"account {row.name!r}: {where}: {error['msg']}"
+            ) from e
         validate_account(checked, session)
         row.manual_value = update.manual_value
     for flow in body.cash_flows:

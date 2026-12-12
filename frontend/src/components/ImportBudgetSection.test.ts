@@ -99,7 +99,7 @@ test("two Actual accounts mapped to one account are both sent, for the server to
   ]);
 });
 
-test("a file over 20 MB is refused before it is read", () => {
+test("a file over 20 MiB is refused before it is read", () => {
   expect(fileProblem(MAX_FILE_BYTES)).toBeNull();
   expect(fileProblem(MAX_FILE_BYTES + 1)).toBe("import.actual.tooLarge");
 });

@@ -183,7 +183,7 @@ def test_a_bad_file_is_a_422(data: bytes, message: str) -> None:
 
 def test_a_file_over_the_compressed_limit_is_refused() -> None:
     """The size check runs before the zip is opened."""
-    with pytest.raises(ActualImportError, match="20 MB"):
+    with pytest.raises(ActualImportError, match="20 MiB"):
         read_actual_export(b"\0" * (MAX_COMPRESSED + 1))
 
 
@@ -382,3 +382,16 @@ def test_an_odd_value_is_never_a_500(data: bytes, status: int) -> None:
     """A value Actual would not write is read the way Actual's views read it, or refused."""
     r = _preview(data)
     assert r.status_code == status, r.text
+
+
+def test_a_programming_slip_is_not_reported_as_a_bad_file(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Only the file's own faults become an ActualImportError; a bug stays a loud error."""
+
+    def slip(_db: sqlite3.Connection) -> None:
+        msg = "a bug, not the file"
+        raise ValueError(msg)
+
+    monkeypatch.setattr(actual, "_foreign_currency", slip)
+    with pytest.raises(ValueError, match="a bug") as caught:
+        read_actual_export(FIXTURE.read_bytes(), TODAY)
+    assert not isinstance(caught.value, ActualImportError)

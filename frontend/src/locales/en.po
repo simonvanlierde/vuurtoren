@@ -2060,7 +2060,7 @@ msgid "import.actual.readError"
 msgstr "The file could not be read."
 
 msgid "import.actual.tooLarge"
-msgstr "The file is larger than 20 MB."
+msgstr "The file is larger than 20 MiB."
 
 msgid "import.actual.unreadable"
 msgstr "This file could not be read:"

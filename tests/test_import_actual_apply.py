@@ -18,6 +18,7 @@ from sqlalchemy.orm import sessionmaker
 from vuurtoren import domain
 from vuurtoren.api import app, get_session
 from vuurtoren.db import create_all, make_engine
+from vuurtoren.tax.registry import regime_for, registered_countries
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -174,3 +175,28 @@ def test_the_client_knows_every_owner_taxed_treatment() -> None:
     block = re.search(r"OWNER_TAXED_TREATMENTS[^=]*= \[(.*?)\]", source, re.DOTALL)
     assert block, "OWNER_TAXED_TREATMENTS not found in api.ts"
     assert set(re.findall(r'"([^"]+)"', block.group(1))) == domain.OWNER_TAXED_TREATMENTS
+
+
+def test_a_refused_stored_value_names_the_account_and_field(client: TestClient) -> None:
+    """An imported account may hold a quote symbol past 32 characters; say which one."""
+    hh = _household(client)
+    _account(client, hh, name="Old broker", manual_value="100.00")
+    doc = client.get("/api/export").json()
+    doc["accounts"][0]["isin"] = "X" * 33
+    assert client.delete(f"/api/households/{hh}/all").status_code == 204
+    assert client.post("/api/import", json=doc).status_code == 201
+    account_id = client.get("/api/accounts").json()[0]["id"]
+    r = client.post(APPLY, json={"updates": [{"account_id": account_id, "manual_value": "1"}]})
+    assert r.status_code == 422
+    assert r.json()["detail"].startswith("account 'Old broker': isin: ")
+
+
+def test_every_regime_keeps_the_owner_taxed_treatments_out_of_the_sweep() -> None:
+    """The owner-taxed list is the sweep exclusions, which the client's filter relies on.
+
+    `rebalances` in scenarioCompare.ts leaves these out as the accounts no rebalance moves.
+    """
+    excluded = set().union(
+        *(regime_for(c).sweep_excluded_treatments() for c in registered_countries())
+    )
+    assert excluded == domain.OWNER_TAXED_TREATMENTS

@@ -2060,7 +2060,7 @@ msgid "import.actual.readError"
 msgstr "Het bestand kan niet worden gelezen."
 
 msgid "import.actual.tooLarge"
-msgstr "Het bestand is groter dan 20 MB."
+msgstr "Het bestand is groter dan 20 MiB."
 
 msgid "import.actual.unreadable"
 msgstr "Dit bestand kon niet worden gelezen:"

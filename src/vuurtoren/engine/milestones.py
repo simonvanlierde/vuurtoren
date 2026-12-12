@@ -1,7 +1,7 @@
 """Milestones: resolved and checked before the first month, applied in step 4."""
 
 from dataclasses import replace
-from datetime import date
+from datetime import MAXYEAR, MINYEAR, date
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
@@ -111,7 +111,15 @@ def _schedule_milestones(run: _Run) -> list[tuple[date, Milestone]]:
                     f"person {milestone.age_person_id}"
                 )
                 raise ValueError(msg)
-            fire = date(person.birth_date.year + milestone.age_years, person.birth_date.month, 1)
+            year = person.birth_date.year + milestone.age_years
+            if not MINYEAR <= year <= MAXYEAR:
+                # date() would raise OverflowError past a C long, which is no plan error.
+                msg = (
+                    f"milestone {milestone.label!r} fires at age {milestone.age_years}, "
+                    f"outside the projection window {plan.start} to {calc_months[-1]}"
+                )
+                raise ValueError(msg)
+            fire = date(year, person.birth_date.month, 1)
         else:
             msg = f"milestone {milestone.label!r} has neither on_date nor age-based timing"
             raise ValueError(msg)
