@@ -6,6 +6,61 @@ All notable changes to vuurtoren are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-12
+
+### Upgrading
+
+- **Austrian pension payouts are now taxed.** An `at.pension` account paid out untaxed in
+  0.3.0, so an Austrian plan's numbers change. Such an account now needs an owner: without
+  one it is refused at save and no longer projects. See
+  [tax coverage](docs/tax-coverage.md#tax-on-an-austrian-pension-withdrawal).
+- **v0.3.0 cannot import an export that holds a Rebalance milestone.** Import it into 0.4.0
+  instead, or remove the milestone before you export.
+- **An account on a household whose tax country has no regime is refused.** Saving one is a
+  422 and projecting the household a 400, where it used to save silently or fail with a 500.
+  Only a database edited by hand can hold such a household.
+- **The API refuses more bad input with a 422:** an id outside ±(2^53 − 1), a NaN or
+  infinite number, a projection start outside 1900–2200, a random seed outside 0 to
+  2^53 − 1, and a report, goal or tax-config year outside 1–9999. Some of these used to
+  answer a 500 or a wrong 200.
+- **Some assumptions have ranges now:** pension-age drift 0–24 months a decade, Coast-FIRE age
+  0–130, cash buffer 0–1200 months. A saved scenario outside them no longer projects, and a
+  share link drops a slider value outside its range.
+- **Milestones and scenarios are checked when you save them.** A milestone or scenario
+  that names a missing account or cash flow, retags onto a treatment the new country does
+  not know, or has an age outside 0–130 is refused with a 422. It used to save and then
+  make every projection fail. A household that already holds such a row cannot save a new
+  milestone or scenario until that row is fixed or deleted; the 422 names it.
+- **Price fetching is capped** at 2 MB and 30 seconds per answer, and follows a redirect only
+  to https on the same host.
+
+### Added
+
+- A Rebalance milestone moves your liquid investments to a chosen equity share, on a date
+  or at an age. Pensions and locked accounts stay put.
+- A Glidepath scenario template lowers your equity share a step a year and compares it with
+  holding today's mix.
+- Settings imports accounts and average monthly spending from an Actual Budget export. A
+  preview shows what the export holds, and you choose what each account becomes before
+  anything is written.
+- Austrian pension payouts are taxed: Pensionskasse pensions with their own-contribution
+  share (§ 25 EStG) and private annuities (§ 29 Z 1 EStG). See
+  [tax coverage](docs/tax-coverage.md#tax-on-an-austrian-pension-withdrawal).
+- Settings shows the app version, and `/api/meta` reports it.
+
+### Changed
+
+- The Dutch interface translates the remaining English labels, and the tax status chips no
+  longer use amber. Error details from the server are still in English.
+- The browser version no longer asks you to refresh prices it cannot fetch.
+
+### Fixed
+
+- The browser version no longer hangs when its Python worker throws an error: that request
+  fails and the next one runs. A failed start can be retried without reloading the page.
+- Two saves at the same moment no longer fail with "database is locked".
+- Error text is readable in dark mode: it now meets the WCAG contrast minimum.
+
 ## [0.3.0] - 2026-12-11
 
 ### Upgrading
@@ -290,7 +345,8 @@ The first public release, and a beta: the export format and the API may still ch
   import. The browser build runs the same engine in WebAssembly, so nothing leaves the page;
   it cannot refresh prices.
 
-[Unreleased]: https://github.com/simonvanlierde/vuurtoren/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/simonvanlierde/vuurtoren/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/simonvanlierde/vuurtoren/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/simonvanlierde/vuurtoren/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/simonvanlierde/vuurtoren/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/simonvanlierde/vuurtoren/compare/v0.1.0...v0.1.1

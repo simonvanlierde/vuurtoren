@@ -141,6 +141,7 @@ src/vuurtoren/
   solve.py        solves for the input that hits a goal
   api/            the FastAPI app, one module per route group
   reporting/      read-only reports (US FBAR filing check)
+  imports/        readers for other apps' exports (Actual Budget)
   mcp_server.py   MCP server that reads your plan through the API (`mcp` extra)
   tax/
     regime.py     the TaxRegime protocol — the residence-country seam
@@ -272,7 +273,7 @@ engine changes. Austria (`tax/at/`) is the smaller worked example; the Dutch pac
 4. **Limits.** List what the regime does not model, and which way each gap bends the
    answer, in the module docstring and in `limitations` (Dutch and English). The app
    shows the second list next to the projection. `docs/tax-coverage.md` covers the
-   Netherlands only.
+   Netherlands and Austrian pension payouts.
 5. **Register it.** Add the regime to `_registry()` in `tax/registry.py`. That one entry
    makes the country a valid household tax country and a Move abroad target:
    `/api/tax-countries` and the frontend read the list from it, and every account save,
