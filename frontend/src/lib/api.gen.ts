@@ -2295,7 +2295,8 @@ export interface components {
             };
             /**
              * Tax Paid
-             * @description Per tax year, (n_runs, n_years): investment_tax, housing_adjustment, withdrawal_tax.
+             * @description Per tax year, (n_runs, n_years): investment_tax, housing_adjustment, withdrawal_tax,
+             *     contribution_relief. The adjustment and the relief are refunds: positive lowers the tax.
              */
             tax_paid: {
                 [key: string]: number[][];
@@ -2315,6 +2316,14 @@ export interface components {
              * @description Per run, the month cash first went negative; None if it never did.
              */
             cash_shortfall: (string | null)[];
+            /**
+             * Contribution Room
+             * @description Per person id and tax year, (n_runs, n_years): how much of their pension premiums
+             *     that year may deduct, in that year's euros. Zero under a regime that deducts none.
+             */
+            contribution_room: {
+                [key: string]: number[][];
+            };
         };
         /**
          * Rebalance

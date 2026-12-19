@@ -654,13 +654,17 @@ class ProjectionOut(ApiModel):
     net_worth: list[list[float]]
     components: dict[str, list[list[float]]]
     tax_paid: dict[str, list[list[float]]]
-    """Per tax year, (n_runs, n_years): investment_tax, housing_adjustment, withdrawal_tax."""
+    """Per tax year, (n_runs, n_years): investment_tax, housing_adjustment, withdrawal_tax,
+    contribution_relief. The adjustment and the relief are refunds: positive lowers the tax."""
     one_off_costs: dict[str, list[float]]
     """Per run: transfer_tax."""
     investment_income: list[list[float]]
     fire: FireOut
     cash_shortfall: list[date | None]
     """Per run, the month cash first went negative; None if it never did."""
+    contribution_room: dict[int, list[list[float]]]
+    """Per person id and tax year, (n_runs, n_years): how much of their pension premiums
+    that year may deduct, in that year's euros. Zero under a regime that deducts none."""
 
 
 class BandsOut(ApiModel):

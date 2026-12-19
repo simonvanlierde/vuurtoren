@@ -252,3 +252,35 @@ def _charge_pool(run: _Run, key: _SaleKey, year: int) -> None:
     charge = run.tax_year.charge_withdrawal(key, due)
     run.balances[run.cash_id] -= charge
     run.tax_paid["withdrawal_tax"][:, run.year_index[year]] += charge
+
+
+def _settle_contribution_relief(run: _Run, year: int) -> None:
+    """Record each person's room for `year`, and pay back what their premiums save in tax.
+
+    Settled once, at the December true-up, on the year's whole income, like the payout
+    tax. A joint account's deposits have no one person to deduct them, so they save
+    nothing.
+    """
+    yi = run.year_index[year]
+    n_people = len(run.plan.people)
+    for person in run.plan.people:
+        run.contribution_room[person.id][:, yi] = run.regime.contribution_room(
+            prior_income=run.tax_year.income_of(person.id, n_people, prior=True),
+            owner_state_pension_date=run.state_pension_dates.get(person.id),
+            year=year,
+        )
+    zero = np.zeros(run.n_runs)
+    for (treatment, owner), contributed in run.tax_year.contributed.items():
+        if owner is None:
+            continue
+        relief = run.regime.contribution_relief(
+            contributed,
+            treatment=treatment,
+            room=run.contribution_room[owner][:, yi],
+            withdrawn=run.tax_year.withdrawn.get((treatment, owner), zero),
+            owner_income=run.tax_year.income_of(owner, n_people),
+            owner_state_pension_date=run.state_pension_dates.get(owner),
+            year=year,
+        )
+        run.balances[run.cash_id] += relief
+        run.tax_paid["contribution_relief"][:, yi] += relief

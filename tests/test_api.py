@@ -3638,3 +3638,37 @@ def test_a_quote_symbol_past_32_characters_is_refused_on_save_only(client: TestC
     doc["accounts"][0]["isin"] = "X" * 33
     assert client.delete(f"/api/households/{hh_id}/all").status_code == 204
     assert client.post("/api/import", json=doc).status_code == 201
+
+
+def test_the_projection_returns_each_persons_jaarruimte(client: TestClient) -> None:
+    """`contribution_room` is keyed by person id, one row per run, one column per tax year."""
+    household = client.post("/api/households", json={"name": "T"}).json()
+    person = client.post(
+        "/api/people",
+        json={"household_id": household["id"], "name": "A", "birth_date": "1990-01-01"},
+    ).json()
+    client.post(
+        "/api/accounts",
+        json={
+            "household_id": household["id"],
+            "name": "Cash",
+            "kind": "cash",
+            "tax_treatment": "nl.box3_bank",
+            "manual_value": "1000",
+        },
+    )
+    client.post(
+        "/api/cash-flows",
+        json={
+            "household_id": household["id"],
+            "label": "salary",
+            "kind": "income",
+            "amount_monthly": "4000",
+            "owner_person_id": person["id"],
+            "inflation_linked": False,
+        },
+    )
+    body = client.post("/api/project", json={"start": "2026-01-01"}).json()
+    room = body["contribution_room"][str(person["id"])][0]
+    # 30% of the grossed-up salary above the 2026 AOW-franchise of 19,172.
+    assert 12_000.0 < room[0] < 18_000.0

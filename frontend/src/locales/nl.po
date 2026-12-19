@@ -622,6 +622,9 @@ msgstr "Belastingvoordeel eigen woning (+ is teruggave)"
 msgid "plan.checkTax.total.withdrawal_tax"
 msgstr "Belasting op opnames"
 
+msgid "plan.checkTax.total.contribution_relief"
+msgstr "Aftrek lijfrentepremie (+ is een teruggave)"
+
 msgid "plan.solve.tab"
 msgstr "Oplossen"
 
@@ -1134,6 +1137,15 @@ msgstr "Ouderenkorting afbouwpunt"
 
 msgid "plan.tax.label.elderly_credit_phaseout_rate"
 msgstr "Ouderenkorting afbouw"
+
+msgid "plan.tax.label.jaarruimte_rate"
+msgstr "Jaarruimte als deel van de premiegrondslag"
+
+msgid "plan.tax.label.jaarruimte_income_cap"
+msgstr "Jaarruimte maximaal inkomen"
+
+msgid "plan.tax.label.jaarruimte_franchise"
+msgstr "Jaarruimte AOW-franchise"
 
 msgid "plan.tax.label.transfer_tax_own_home_rate"
 msgstr "Overdrachtsbelasting eigen woning"
@@ -1845,6 +1857,12 @@ msgstr "Doelrekening"
 
 msgid "editor.flow.targetHint"
 msgstr "Waar een inleg terechtkomt."
+
+msgid "editor.flow.jaarruimte"
+msgstr "Jaarruimte van de eigenaar van deze lijfrente (euro's van elk jaar)"
+
+msgid "editor.flow.jaarruimteNote"
+msgstr "Een premie boven de jaarruimte van dat jaar wordt niet afgetrokken. Het plan telt geen pensioenopbouw bij je werkgever en geen reserveringsruimte uit eerdere jaren mee."
 
 msgid "editor.flow.start"
 msgstr "Startdatum"

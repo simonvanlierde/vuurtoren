@@ -133,7 +133,8 @@ const GROUPS: { id: string; fields: string[] }[] = [
     ],
   },
   {
-    // What a lijfrente uitkering is taxed through (`tax/nl/box1.py`).
+    // What a lijfrente uitkering is taxed through, and what caps a premium's deduction
+    // (`tax/nl/box1.py`).
     id: "box1-income",
     fields: [
       "box1_rate_1",
@@ -160,6 +161,9 @@ const GROUPS: { id: string; fields: string[] }[] = [
       "elderly_credit_max",
       "elderly_credit_phaseout_from",
       "elderly_credit_phaseout_rate",
+      "jaarruimte_rate",
+      "jaarruimte_income_cap",
+      "jaarruimte_franchise",
     ],
   },
   {

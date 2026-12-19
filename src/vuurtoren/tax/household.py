@@ -207,6 +207,40 @@ class HouseholdTax:
         """Delegated. An overlay's own step-up lands with its own charge, in phase 3."""
         return self.residence.annual_basis_step_up(s, self.cfg(s.year))
 
+    def contribution_room(
+        self, *, prior_income: np.ndarray, owner_state_pension_date: date | None, year: int
+    ) -> np.ndarray:
+        """Delegated: what a premium may deduct is a residence question."""
+        return self.residence.contribution_room(
+            prior_income=prior_income,
+            owner_state_pension_date=owner_state_pension_date,
+            year=year,
+            cfg=self.cfg(year),
+        )
+
+    def contribution_relief(
+        self,
+        contributed: np.ndarray,
+        *,
+        treatment: str,
+        room: np.ndarray,
+        withdrawn: np.ndarray,
+        owner_income: np.ndarray,
+        owner_state_pension_date: date | None,
+        year: int,
+    ) -> np.ndarray:
+        """Delegated: no overlay models a deduction for a pension premium."""
+        return self.residence.contribution_relief(
+            contributed,
+            treatment=treatment,
+            room=room,
+            withdrawn=withdrawn,
+            owner_income=owner_income,
+            owner_state_pension_date=owner_state_pension_date,
+            year=year,
+            cfg=self.cfg(year),
+        )
+
     def purchase_costs(
         self,
         price: Decimal,

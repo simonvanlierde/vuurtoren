@@ -346,6 +346,45 @@ class TaxRegime[ConfigT: TaxConfigBase](Protocol):
         """
         ...
 
+    def contribution_room(
+        self,
+        *,
+        prior_income: np.ndarray,
+        owner_state_pension_date: date | None,
+        year: int,
+        cfg: ConfigT,
+    ) -> np.ndarray:
+        """How much of a person's pension premiums this `year` may deduct, per run.
+
+        `prior_income` is their income flows the year before, as entered (take-home pay),
+        the same way `withdrawal_tax` reads `owner_income`. One room per person, shared by
+        every treatment `contribution_relief` deducts. Zero under a regime that deducts no
+        premium. An NL-only seam member today, like `actual_return_treatments`.
+        """
+        ...
+
+    def contribution_relief(
+        self,
+        contributed: np.ndarray,
+        *,
+        treatment: str,
+        room: np.ndarray,
+        withdrawn: np.ndarray,
+        owner_income: np.ndarray,
+        owner_state_pension_date: date | None,
+        year: int,
+        cfg: ConfigT,
+    ) -> np.ndarray:
+        """Tax saved, per run, by deducting what the owner paid into `treatment` this year.
+
+        `contributed` is the year's deposits into the owner's accounts of that treatment,
+        and `room` is `contribution_room`'s answer for them; the regime decides what part
+        is deductible. `withdrawn` is the year's sum taken out of the same pool, for a
+        regime whose payout tax and deduction meet in one progressive schedule. The
+        engine settles this once a year, at the December true-up, and pays it into cash.
+        """
+        ...
+
     def annual_basis_step_up(self, s: YearState, cfg: ConfigT) -> dict[str, np.ndarray]:
         """How much the year's annual tax charge adds to cost basis, per treatment, per run.
 

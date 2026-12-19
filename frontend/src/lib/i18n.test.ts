@@ -39,6 +39,7 @@ describe("catalogs", () => {
     "plan.tax.group.box1-home",
     "plan.tax.label.aow_premium_rate",
     "plan.tax.label.wwr_loss_threshold",
+    "plan.tax.label.jaarruimte_franchise",
     "plan.scenarios.table.scenario",
     "plan.scenarios.incomeShock.preset.sabbatical",
     "plan.scenarios.smile.heading",

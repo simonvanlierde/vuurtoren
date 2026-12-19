@@ -622,6 +622,9 @@ msgstr "Housing tax benefit (+ is a refund)"
 msgid "plan.checkTax.total.withdrawal_tax"
 msgstr "Tax on withdrawals"
 
+msgid "plan.checkTax.total.contribution_relief"
+msgstr "Lijfrente premium deduction (+ is a refund)"
+
 msgid "plan.solve.tab"
 msgstr "Solve"
 
@@ -1134,6 +1137,15 @@ msgstr "Ouderenkorting phase-out threshold"
 
 msgid "plan.tax.label.elderly_credit_phaseout_rate"
 msgstr "Ouderenkorting phase-out rate"
+
+msgid "plan.tax.label.jaarruimte_rate"
+msgstr "Jaarruimte share of the premiegrondslag"
+
+msgid "plan.tax.label.jaarruimte_income_cap"
+msgstr "Jaarruimte income cap"
+
+msgid "plan.tax.label.jaarruimte_franchise"
+msgstr "Jaarruimte AOW-franchise"
 
 msgid "plan.tax.label.transfer_tax_own_home_rate"
 msgstr "Overdrachtsbelasting, own home"
@@ -1845,6 +1857,12 @@ msgstr "Target account"
 
 msgid "editor.flow.targetHint"
 msgstr "Where a contribution lands."
+
+msgid "editor.flow.jaarruimte"
+msgstr "Jaarruimte for this lijfrente's owner (euros of each year)"
+
+msgid "editor.flow.jaarruimteNote"
+msgstr "A premium above the year's jaarruimte is not deducted. The plan leaves out any pension you build up at work and reserveringsruimte from earlier years."
 
 msgid "editor.flow.start"
 msgstr "Start date"

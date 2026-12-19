@@ -116,6 +116,10 @@ export function CashFlowView() {
     return <p className="p-8">{t("today.loading")}</p>;
   }
 
+  // Tax years are the years of the simulated months: every label but the last.
+  const taxYears = [
+    ...new Set((projection.data?.months ?? []).slice(0, -1).map((m) => Number(m.slice(0, 4)))),
+  ];
   const yearly = projection.data
     ? aggregateFlowsByYear(projection.data.months, projection.data.flow_totals)
     : [];
@@ -425,6 +429,8 @@ export function CashFlowView() {
           people={people.data ?? []}
           accounts={(accounts.data ?? []).filter((a) => a.household_id === household.id)}
           onPreview={setPreview}
+          roomYears={taxYears}
+          contributionRoom={projection.data?.contribution_room}
         />
       )}
     </div>

@@ -24,9 +24,12 @@ import { TaxExplanationPanel } from "./TaxExplanationPanel";
 
 const WEALTH_TAX = "investment_tax";
 
+// The keys whose positive value is a refund, not a charge.
+const REFUNDS = new Set(["housing_adjustment", "contribution_relief"]);
+
 export function annualTaxTotal(taxes: ProjectionResponse["tax_paid"], index: number): number {
   return Object.entries(taxes).reduce(
-    (sum, [key, values]) => sum + (key === "housing_adjustment" ? -1 : 1) * (values[0][index] ?? 0),
+    (sum, [key, values]) => sum + (REFUNDS.has(key) ? -1 : 1) * (values[0][index] ?? 0),
     0,
   );
 }

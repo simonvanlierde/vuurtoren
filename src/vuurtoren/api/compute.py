@@ -165,6 +165,7 @@ def _serialize_projection(
             "net_swr": p.fire.net_swr,
         },
         "cash_shortfall": [d.isoformat() if d else None for d in p.cash_shortfall],
+        "contribution_room": {k: v.tolist() for k, v in p.contribution_room.items()},
     }
 
 
