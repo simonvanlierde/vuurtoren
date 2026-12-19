@@ -12,6 +12,7 @@ const READ_ONLY = new Set([
   "tax-explanation",
   "reporting/fbar",
   "import/actual/preview",
+  "import/sure/preview",
 ]);
 
 let dirty = false;

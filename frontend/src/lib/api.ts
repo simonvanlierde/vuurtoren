@@ -323,10 +323,12 @@ export function useImportHousehold() {
   });
 }
 
-/** What an Actual Budget export holds: balances, average monthly spending per category
+/** What a budgeting app's export holds: balances, average monthly spending per category
  * group, and the months averaged. */
-export type ActualPreview = Schemas["ActualPreview"];
-export type ActualApplyIn = Schemas["ActualApplyIn"];
+export type BudgetPreview = Schemas["BudgetPreview"];
+export type ImportApplyIn = Schemas["ImportApplyIn"];
+/** The apps whose exports `/api/import/<source>/preview` reads. */
+export type ImportSource = "actual" | "sure";
 
 /** `domain.OWNER_TAXED_TREATMENTS`: an account on one needs an owner, because its payout
  * is taxed on the owner's income. A test keeps this list equal to the Python one. */
@@ -337,22 +339,21 @@ export const OWNER_TAXED_TREATMENTS: readonly string[] = [
   "at.annuity",
 ];
 
-/** POST /api/import/actual/preview: reads the file (base64) and writes nothing. A
+/** POST /api/import/<source>/preview: reads the file (base64) and writes nothing. A
  * mutation, not a query: the user starts it by picking a file. */
-export function useActualPreview() {
+export function useBudgetPreview(source: ImportSource) {
   return useMutation({
     mutationFn: (fileB64: string) =>
-      apiPost<ActualPreview>("import/actual/preview", { file_b64: fileB64 }),
+      apiPost<BudgetPreview>(`import/${source}/preview`, { file_b64: fileB64 }),
   });
 }
 
-/** POST /api/import/actual/apply: writes the mapped rows in one transaction, so a refused
- * row writes nothing. */
-export function useApplyActual() {
+/** POST /api/import/apply: writes the mapped rows in one transaction, so a refused row
+ * writes nothing. */
+export function useApplyImport() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: ActualApplyIn) =>
-      apiPost<Schemas["ActualApplied"]>("import/actual/apply", body),
+    mutationFn: (body: ImportApplyIn) => apiPost<Schemas["ImportApplied"]>("import/apply", body),
     onSettled: () => queryClient.invalidateQueries(),
   });
 }

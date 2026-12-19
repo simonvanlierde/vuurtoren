@@ -1941,7 +1941,7 @@ def _import_typo_account(client: TestClient, _hh_id: int, _db: Path) -> Response
 
 def _apply_actual_typo_account(client: TestClient, hh_id: int, _db: Path) -> Response:
     new = {"household_id": hh_id, "name": "Typo", "tax_treatment": "nl.box3_investmnet"}
-    return client.post("/api/import/actual/apply", json={"new_accounts": [new]})
+    return client.post("/api/import/apply", json={"new_accounts": [new]})
 
 
 def _project_typo_override(client: TestClient, hh_id: int, _db: Path) -> Response:
@@ -3296,7 +3296,7 @@ def _refused_writes(
             {"household_id": hh_id, "overrides": {"added_milestones": [age | {"age_years": 60}]}},
         ),
         "apply-account-id-2-63": (
-            "/api/import/actual/apply",
+            "/api/import/apply",
             {"updates": [{"account_id": 2**63, "manual_value": "1"}]},
         ),
         # A return trip is checked against the treatments its first leg set.
@@ -3461,7 +3461,7 @@ def _mutating_request(  # noqa: PLR0911 -- one return per case
         return ("put" if verb == "update" else "delete"), f"/api/{table}/{row_id}", kwargs
     if case == "actual-apply":
         update = {"account_id": cash_id, "manual_value": "1"}
-        return "post", "/api/import/actual/apply", {"json": {"updates": [update]}}
+        return "post", "/api/import/apply", {"json": {"updates": [update]}}
     if case == "manual-price":
         body = {"account_id": cash_id, "date": "2026-02-01", "value": "1"}
         return "post", "/api/price-points/manual", {"json": body}

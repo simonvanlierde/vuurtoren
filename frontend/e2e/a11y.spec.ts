@@ -7,6 +7,10 @@ const ACTUAL_EXPORT = fileURLToPath(
   new URL("../../tests/fixtures/actual-lighthouse-keepers.zip", import.meta.url),
 );
 
+const SURE_EXPORT = fileURLToPath(
+  new URL("../../tests/fixtures/sure-lighthouse-keepers.zip", import.meta.url),
+);
+
 const figure = (page: Page, selector: string) =>
   expect(page.locator(selector).first()).toHaveText(/[1-9]/, { timeout: 20_000 });
 const selectedTab = (page: Page, name: string) =>
@@ -103,6 +107,18 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(
         page.getByRole("alert").filter({ hasText: "This file could not be read:" }),
       ).toBeVisible();
+      await expectNoViolations(page);
+    });
+
+    test("the Sure import preview has no WCAG A/AA violations", async ({ page }) => {
+      await open(page, "settings");
+      await page.getByLabel("Choose a Sure export…").setInputFiles(SURE_EXPORT);
+      await expect(page.getByRole("table", { name: "Accounts in the Sure export" })).toBeAttached();
+      const action = (name: string) =>
+        page.getByRole("combobox", { name: `Import as: ${name}`, exact: true });
+      // A vehicle fits no kind, so it is skipped; a credit card comes in as a debt.
+      await expect(action("Rowing Boat")).toHaveValue("skip");
+      await expect(page.getByRole("combobox", { name: "Kind: Gull Card" })).toHaveValue("debt");
       await expectNoViolations(page);
     });
 

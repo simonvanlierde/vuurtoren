@@ -510,7 +510,12 @@ export function SettingsView() {
       )}
 
       <BackupSection household={household} />
-      {household && <ImportBudgetSection household={household} />}
+      {household && (
+        <>
+          <ImportBudgetSection household={household} source="actual" />
+          <ImportBudgetSection household={household} source="sure" />
+        </>
+      )}
 
       {meta.data && (
         <footer className="text-xs text-ink-navy/70 dark:text-paper/60">

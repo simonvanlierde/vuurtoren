@@ -9,12 +9,12 @@ import inspect
 import re
 from pathlib import Path
 
-from vuurtoren.api.imports import preview_actual
+from vuurtoren.api.imports import preview_actual, preview_sure
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULES = [ROOT / "src/vuurtoren/api/compute.py", ROOT / "src/vuurtoren/api/reporting.py"]
-# The one read-only POST outside those modules, beside the import's apply, which writes.
-PREVIEW = "import/actual/preview"
+# The read-only POSTs outside those modules, beside the import's apply, which writes.
+PREVIEWS = {"import/actual/preview", "import/sure/preview"}
 
 
 def test_compute_and_reporting_routes_never_write() -> None:
@@ -25,7 +25,7 @@ def test_compute_and_reporting_routes_never_write() -> None:
 
 
 def test_unsaved_read_only_list_matches_their_post_routes() -> None:
-    """READ_ONLY names exactly the POST routes of the two modules, and the Actual preview."""
+    """READ_ONLY names exactly the POST routes of the two modules, and the import previews."""
     routes = {
         path
         for module in MODULES
@@ -34,9 +34,10 @@ def test_unsaved_read_only_list_matches_their_post_routes() -> None:
     source = (ROOT / "frontend/src/pyodide/unsaved.ts").read_text()
     block = re.search(r"const READ_ONLY = new Set\(\[(.*?)\]\)", source, re.DOTALL)
     assert block, "READ_ONLY not found in unsaved.ts"
-    assert set(re.findall(r'"([^"]+)"', block.group(1))) == routes | {PREVIEW}
+    assert set(re.findall(r'"([^"]+)"', block.group(1))) == routes | PREVIEWS
 
 
-def test_the_actual_preview_has_no_session() -> None:
-    """The preview gets the file and nothing it could write to."""
-    assert list(inspect.signature(preview_actual).parameters) == ["body"]
+def test_the_import_previews_have_no_session() -> None:
+    """Each preview gets the file and nothing it could write to."""
+    for preview in (preview_actual, preview_sure):
+        assert list(inspect.signature(preview).parameters) == ["body"]

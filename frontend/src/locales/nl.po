@@ -2053,77 +2053,101 @@ msgstr "Kies de zip die Actual opslaat onder Settings, Export data. Je ziet wat 
 msgid "import.actual.pick"
 msgstr "Kies een Actual-export…"
 
-msgid "import.actual.reading"
+msgid "import.reading"
 msgstr "Lezen…"
 
-msgid "import.actual.readError"
+msgid "import.readError"
 msgstr "Het bestand kan niet worden gelezen."
 
-msgid "import.actual.tooLarge"
+msgid "import.tooLarge"
 msgstr "Het bestand is groter dan 20 MiB."
 
-msgid "import.actual.unreadable"
+msgid "import.unreadable"
 msgstr "Dit bestand kon niet worden gelezen:"
 
 msgid "import.actual.accounts"
 msgstr "Rekeningen in de Actual-export"
 
-msgid "import.actual.account"
+msgid "import.account"
 msgstr "Rekening"
 
-msgid "import.actual.balance"
+msgid "import.balance"
 msgstr "Saldo"
 
-msgid "import.actual.action"
+msgid "import.action"
 msgstr "Importeren als"
 
-msgid "import.actual.skip"
+msgid "import.skip"
 msgstr "Overslaan"
 
-msgid "import.actual.new"
+msgid "import.new"
 msgstr "Nieuwe rekening"
 
-msgid "import.actual.update"
+msgid "import.update"
 msgstr "'{'name'}' bijwerken"
 
-msgid "import.actual.spending"
+msgid "import.spending"
 msgstr "Uitgaven"
 
-msgid "import.actual.window"
+msgid "import.window"
 msgstr "Gemiddelde over '{'months'}' volledige maanden, '{'from'}' tot en met '{'to'}'."
 
-msgid "import.actual.noWindow"
+msgid "import.noWindow"
 msgstr "De export heeft nog geen volledige maand aan uitgaven."
 
 msgid "import.actual.mode.groups"
 msgstr "Eén uitgavenstroom per categoriegroep"
 
-msgid "import.actual.mode.total"
+msgid "import.mode.total"
 msgstr "Eén uitgavenstroom voor het totaal ({amount} per maand)"
 
-msgid "import.actual.perMonth"
+msgid "import.perMonth"
 msgstr "per maand"
 
 msgid "import.actual.spendingTotal"
 msgstr "Uitgaven (Actual Budget)"
 
-msgid "import.actual.uncategorized"
+msgid "import.uncategorized"
 msgstr "Zonder categorie"
 
 msgid "import.actual.notImported"
 msgstr "Niet geïmporteerd: losse transacties, budgetten, overboekingen naar rekeningen buiten het budget, en ontvangsten zonder categorie ('{'inflow'}' per maand). Inkomen ook niet: voeg dat per persoon toe onder Kasstromen, zodat het stopt als die persoon met pensioen gaat."
 
-msgid "import.actual.apply"
+msgid "import.apply"
 msgstr "Importeren"
 
-msgid "import.actual.chooseTreatment"
+msgid "import.chooseTreatment"
 msgstr "Kies eerst voor elke nieuwe rekening een fiscale behandeling."
 
-msgid "import.actual.done"
+msgid "import.done"
 msgstr "Geïmporteerd: {created, plural, one {# nieuwe rekening} other {# nieuwe rekeningen}}, {updated} bijgewerkt, {flows, plural, one {# uitgavenstroom} other {# uitgavenstromen}}."
 
 msgid "import.actual.currency"
 msgstr "De valuta van het budget is {code}, niet EUR. Bedragen worden niet omgerekend."
 
-msgid "import.actual.existingFlows"
+msgid "import.existingFlows"
 msgstr "Je hebt al {count, plural, one {# uitgavenstroom} other {# uitgavenstromen}}; deze komen erbij."
+msgid "import.sure.title"
+msgstr "Importeren uit Sure"
+
+msgid "import.sure.intro"
+msgstr "Kies de zip die Sure opslaat onder Settings, Exports. Je ziet wat erin staat voordat er iets wordt opgeslagen, en je kiest per rekening wat ermee gebeurt."
+
+msgid "import.sure.pick"
+msgstr "Kies een Sure-export…"
+
+msgid "import.sure.accounts"
+msgstr "Rekeningen in de Sure-export"
+
+msgid "import.sure.mode.groups"
+msgstr "Eén uitgavenstroom per hoofdcategorie"
+
+msgid "import.sure.spendingTotal"
+msgstr "Uitgaven (Sure)"
+
+msgid "import.sure.notImported"
+msgstr "Niet geïmporteerd: losse transacties, effectentransacties, budgetten, en ontvangsten zonder categorie ('{'inflow'}' per maand). De export markeert geen overboekingen, dus rijen zonder categorie worden tegen elkaar weggestreept: een overboeking tussen twee geëxporteerde rekeningen valt weg. Inkomen ook niet: voeg dat per persoon toe onder Kasstromen, zodat het stopt als die persoon met pensioen gaat."
+
+msgid "import.sure.currency"
+msgstr "Een deel van de bedragen is in {code}, niet in EUR. Bedragen worden niet omgerekend."
+

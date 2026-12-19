@@ -1,4 +1,4 @@
-"""`POST /api/import/actual/apply`: a mapped Actual import, written in one transaction.
+"""`POST /api/import/apply`: a mapped Actual import, written in one transaction.
 
 The mapping is the client's: new accounts, new values for existing ones, and expense
 flows. Each row passes the checks its CRUD route makes, and one refused row leaves the
@@ -23,7 +23,7 @@ from vuurtoren.tax.registry import regime_for, registered_countries
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-APPLY = "/api/import/actual/apply"
+APPLY = "/api/import/apply"
 
 
 @pytest.fixture

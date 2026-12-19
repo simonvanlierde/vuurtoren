@@ -6,6 +6,17 @@ All notable changes to vuurtoren are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Settings imports accounts and average monthly spending from a Sure export, with the same
+  preview and mapping as the Actual Budget import. A liability comes in as a debt, and
+  transfers, which the export does not mark, cancel out.
+
+### Changed
+
+- The import's apply route is now `POST /api/import/apply`, shared by both imports; it was
+  `POST /api/import/actual/apply`.
+
 ## [0.4.0] - 2026-12-12
 
 ### Upgrading

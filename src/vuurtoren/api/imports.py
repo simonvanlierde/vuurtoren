@@ -6,6 +6,7 @@ built from the preview, not the file.
 
 import base64
 import binascii
+from typing import TYPE_CHECKING
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, ValidationError
@@ -14,35 +15,48 @@ from vuurtoren import domain
 from vuurtoren.api.crud import validate_account
 from vuurtoren.api.deps import SessionDep, get_or_404, household_or_404, lock_for_write
 from vuurtoren.api.schemas import AccountIn, CashFlowIn
-from vuurtoren.imports.actual import (
-    MAX_COMPRESSED,
-    ActualImportError,
-    ActualPreview,
-    read_actual_export,
-)
+from vuurtoren.imports.actual import read_actual_export
+from vuurtoren.imports.common import MAX_COMPRESSED, BudgetPreview, ExportFileError
+from vuurtoren.imports.sure import read_sure_export
 from vuurtoren.tables import AccountRow, CashFlowRow, PricePointRow
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 router = APIRouter()
 
 
-class ActualFileIn(BaseModel):
-    """An Actual Budget export zip, as Actual's "Export data" saves it."""
+class ExportFileIn(BaseModel):
+    """A budgeting app's export zip, as the app saves it."""
 
     # Base64 in JSON, so one body works the same over HTTP and the Pyodide worker message.
     file_b64: str = Field(max_length=-(-MAX_COMPRESSED // 3) * 4)
 
 
+def _preview(body: ExportFileIn, read: Callable[[bytes], BudgetPreview]) -> BudgetPreview:
+    try:
+        return read(base64.b64decode(body.file_b64, validate=True))
+    except (binascii.Error, ExportFileError) as e:
+        detail = "The file is not valid base64." if isinstance(e, binascii.Error) else str(e)
+        raise HTTPException(status_code=422, detail=detail) from e
+
+
 @router.post("/api/import/actual/preview")
-def preview_actual(body: ActualFileIn) -> ActualPreview:
+def preview_actual(body: ExportFileIn) -> BudgetPreview:
     """Accounts with balances, 12-month spending per category group, and income.
 
     Anything that is not a readable Actual Budget export is a 422 that says why.
     """
-    try:
-        return read_actual_export(base64.b64decode(body.file_b64, validate=True))
-    except (binascii.Error, ActualImportError) as e:
-        detail = "The file is not valid base64." if isinstance(e, binascii.Error) else str(e)
-        raise HTTPException(status_code=422, detail=detail) from e
+    return _preview(body, read_actual_export)
+
+
+@router.post("/api/import/sure/preview")
+def preview_sure(body: ExportFileIn) -> BudgetPreview:
+    """Accounts with balances, 12-month spending per top-level category, and income.
+
+    Anything that is not a readable Sure export is a 422 that says why.
+    """
+    return _preview(body, read_sure_export)
 
 
 class AccountValueIn(BaseModel):
@@ -52,7 +66,7 @@ class AccountValueIn(BaseModel):
     manual_value: domain.Amount
 
 
-class ActualApplyIn(BaseModel):
+class ImportApplyIn(BaseModel):
     """The rows a mapped import writes. An account the user skipped is in no list."""
 
     new_accounts: list[AccountIn] = []
@@ -60,7 +74,7 @@ class ActualApplyIn(BaseModel):
     cash_flows: list[CashFlowIn] = []
 
 
-class ActualApplied(BaseModel):
+class ImportApplied(BaseModel):
     """How many rows the import wrote."""
 
     accounts_created: int
@@ -68,8 +82,8 @@ class ActualApplied(BaseModel):
     cash_flows_created: int
 
 
-@router.post("/api/import/actual/apply", status_code=201)
-def apply_actual(body: ActualApplyIn, session: SessionDep) -> ActualApplied:
+@router.post("/api/import/apply", status_code=201)
+def apply_import(body: ImportApplyIn, session: SessionDep) -> ImportApplied:
     """Write the mapped rows in one transaction.
 
     Each row passes the checks its CRUD route makes. One refused row is a 404 or 422
@@ -114,7 +128,7 @@ def apply_actual(body: ActualApplyIn, session: SessionDep) -> ActualApplied:
         session.add(CashFlowRow(**flow.model_dump()))
     # The only commit: a refused row above raises first, and the session rolls back on close.
     session.commit()
-    return ActualApplied(
+    return ImportApplied(
         accounts_created=len(body.new_accounts),
         accounts_updated=len(body.updates),
         cash_flows_created=len(body.cash_flows),

@@ -492,7 +492,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/import/actual/apply": {
+    "/api/import/sure/preview": {
         parameters: {
             query?: never;
             header?: never;
@@ -502,13 +502,35 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Apply Actual
+         * Preview Sure
+         * @description Accounts with balances, 12-month spending per top-level category, and income.
+         *
+         *     Anything that is not a readable Sure export is a 422 that says why.
+         */
+        post: operations["preview_sure_api_import_sure_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/import/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply Import
          * @description Write the mapped rows in one transaction.
          *
          *     Each row passes the checks its CRUD route makes. One refused row is a 404 or 422
          *     that names it, and nothing is written.
          */
-        post: operations["apply_actual_api_import_actual_apply_post"];
+        post: operations["apply_import_api_import_apply_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -848,87 +870,6 @@ export interface components {
             manual_value: number | string;
         };
         /**
-         * ActualAccount
-         * @description One account and its balance, over every live transaction including future ones.
-         */
-        ActualAccount: {
-            /** Id */
-            id: string;
-            /** Name */
-            name: string;
-            /** Balance */
-            balance: string;
-            /** Offbudget */
-            offbudget: boolean;
-            /** Closed */
-            closed: boolean;
-        };
-        /**
-         * ActualApplied
-         * @description How many rows the import wrote.
-         */
-        ActualApplied: {
-            /** Accounts Created */
-            accounts_created: number;
-            /** Accounts Updated */
-            accounts_updated: number;
-            /** Cash Flows Created */
-            cash_flows_created: number;
-        };
-        /**
-         * ActualApplyIn
-         * @description The rows a mapped import writes. An account the user skipped is in no list.
-         */
-        ActualApplyIn: {
-            /**
-             * New Accounts
-             * @default []
-             */
-            new_accounts?: components["schemas"]["AccountIn"][];
-            /**
-             * Updates
-             * @default []
-             */
-            updates?: components["schemas"]["AccountValueIn"][];
-            /**
-             * Cash Flows
-             * @default []
-             */
-            cash_flows?: components["schemas"]["CashFlowIn"][];
-        };
-        /**
-         * ActualFileIn
-         * @description An Actual Budget export zip, as Actual's "Export data" saves it.
-         */
-        ActualFileIn: {
-            /** File B64 */
-            file_b64: string;
-        };
-        /**
-         * ActualPreview
-         * @description What an export would bring in. Amounts are in the budget's own currency.
-         */
-        ActualPreview: {
-            /** Budget Name */
-            budget_name: string | null;
-            /** First Month */
-            first_month: string | null;
-            /** Last Month */
-            last_month: string | null;
-            /** Months */
-            months: number;
-            /** Accounts */
-            accounts: components["schemas"]["ActualAccount"][];
-            /** Spending */
-            spending: components["schemas"]["GroupSpending"][];
-            /** Income Monthly Average */
-            income_monthly_average: string;
-            /** Uncategorized Inflow Monthly Average */
-            uncategorized_inflow_monthly_average: string;
-            /** Currency */
-            currency?: string | null;
-        };
-        /**
          * AssumptionsIn
          * @description Economy-wide assumptions for one projection run.
          */
@@ -1001,6 +942,47 @@ export interface components {
             p50: number[];
             /** P90 */
             p90: number[];
+        };
+        /**
+         * BudgetAccount
+         * @description One account and its balance, in vuurtoren's sign: a debt is negative.
+         */
+        BudgetAccount: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Balance */
+            balance: string;
+            /** Offbudget */
+            offbudget: boolean;
+            /** Closed */
+            closed: boolean;
+            kind: components["schemas"]["AccountKind"] | null;
+        };
+        /**
+         * BudgetPreview
+         * @description What an export would bring in. Amounts are in the export's own currency.
+         */
+        BudgetPreview: {
+            /** Budget Name */
+            budget_name: string | null;
+            /** First Month */
+            first_month: string | null;
+            /** Last Month */
+            last_month: string | null;
+            /** Months */
+            months: number;
+            /** Accounts */
+            accounts: components["schemas"]["BudgetAccount"][];
+            /** Spending */
+            spending: components["schemas"]["GroupSpending"][];
+            /** Income Monthly Average */
+            income_monthly_average: string;
+            /** Uncategorized Inflow Monthly Average */
+            uncategorized_inflow_monthly_average: string;
+            /** Currency */
+            currency?: string | null;
         };
         /**
          * BuyProperty
@@ -1301,6 +1283,14 @@ export interface components {
             milestones: components["schemas"]["Milestone-Output"][];
             /** Scenarios */
             scenarios: components["schemas"]["Scenario-Output"][];
+        };
+        /**
+         * ExportFileIn
+         * @description A budgeting app's export zip, as the app saves it.
+         */
+        ExportFileIn: {
+            /** File B64 */
+            file_b64: string;
         };
         /**
          * ExtraRepayment
@@ -1637,6 +1627,39 @@ export interface components {
              * @default 95
              */
             life_expectancy_age?: number;
+        };
+        /**
+         * ImportApplied
+         * @description How many rows the import wrote.
+         */
+        ImportApplied: {
+            /** Accounts Created */
+            accounts_created: number;
+            /** Accounts Updated */
+            accounts_updated: number;
+            /** Cash Flows Created */
+            cash_flows_created: number;
+        };
+        /**
+         * ImportApplyIn
+         * @description The rows a mapped import writes. An account the user skipped is in no list.
+         */
+        ImportApplyIn: {
+            /**
+             * New Accounts
+             * @default []
+             */
+            new_accounts?: components["schemas"]["AccountIn"][];
+            /**
+             * Updates
+             * @default []
+             */
+            updates?: components["schemas"]["AccountValueIn"][];
+            /**
+             * Cash Flows
+             * @default []
+             */
+            cash_flows?: components["schemas"]["CashFlowIn"][];
         };
         /**
          * ImportDocument
@@ -4336,7 +4359,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ActualFileIn"];
+                "application/json": components["schemas"]["ExportFileIn"];
             };
         };
         responses: {
@@ -4346,7 +4369,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ActualPreview"];
+                    "application/json": components["schemas"]["BudgetPreview"];
                 };
             };
             /** @description Validation Error */
@@ -4360,7 +4383,7 @@ export interface operations {
             };
         };
     };
-    apply_actual_api_import_actual_apply_post: {
+    preview_sure_api_import_sure_preview_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -4369,7 +4392,40 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ActualApplyIn"];
+                "application/json": components["schemas"]["ExportFileIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apply_import_api_import_apply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportApplyIn"];
             };
         };
         responses: {
@@ -4379,7 +4435,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ActualApplied"];
+                    "application/json": components["schemas"]["ImportApplied"];
                 };
             };
             /** @description Validation Error */
