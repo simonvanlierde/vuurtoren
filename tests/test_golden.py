@@ -289,9 +289,9 @@ class ZeroRegime:
         owner_state_pension_date: date | None,
         year: int,
         cfg: object,
-    ) -> np.ndarray:
+    ) -> tuple[np.ndarray, np.ndarray]:
         """So no premium saves tax."""
-        return np.zeros_like(contributed)
+        return np.zeros_like(contributed), np.zeros_like(contributed)
 
     def annual_basis_step_up(self, s: YearState, cfg: object) -> dict[str, np.ndarray]:
         """Nothing was taxed while held, so no basis is created."""

@@ -97,8 +97,8 @@ Box 1 income up to the jaarruimte of [Wet IB 2001 art. 3.127](https://wetten.ove
 30% of the premiegrondslag, which is last year's income counted up to €137,800, less an
 AOW-franchise of €19,172 (2026). Last year's income is what you entered as income flows,
 grossed up on last year's schedule. The projection's first year has no year before, so
-its own income, scaled to twelve months, stands in for it, and its premiums save tax at
-the rate of that scaled income. The 2027 franchise of €19,892 comes from the
+its own income, scaled to twelve months, stands in for it, and the months before the
+start count at the same rate when the year's premiums are priced. The 2027 franchise of €19,892 comes from the
 Belastingdienst's provisional Indexatiebestand. Belastingplan 2027 keeps the cap at
 €137,800 through 2032. A premium above the jaarruimte is not deducted. From the year that
 starts five years or more past AOW age there is no jaarruimte.
@@ -106,7 +106,7 @@ starts five years or more past AOW age there is no jaarruimte.
 The plan charges the tax on the year's income with the premium taken off, so a premium
 and a withdrawal in the same year meet in one schedule. The refund is paid into cash in
 December, at the last month of a plan that ends earlier, and at a move abroad for the
-premiums paid before it.
+premiums paid before it. A year settled more than once deducts against one jaarruimte.
 
 Left out, and which way each bends the answer:
 

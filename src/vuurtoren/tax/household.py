@@ -230,7 +230,7 @@ class HouseholdTax:
         owner_income: np.ndarray,
         owner_state_pension_date: date | None,
         year: int,
-    ) -> np.ndarray:
+    ) -> tuple[np.ndarray, np.ndarray]:
         """Delegated: no overlay models a deduction for a pension premium."""
         return self.residence.contribution_relief(
             contributed,

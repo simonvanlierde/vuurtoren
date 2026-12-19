@@ -548,9 +548,9 @@ class ATTaxRegime:
         owner_state_pension_date: date | None,  # noqa: ARG002  # same
         year: int,  # noqa: ARG002  # same
         cfg: ATTaxConfig,  # noqa: ARG002  # same
-    ) -> np.ndarray:
+    ) -> tuple[np.ndarray, np.ndarray]:
         """None, as `contribution_room` says."""
-        return np.zeros_like(contributed)
+        return np.zeros_like(contributed), np.zeros_like(contributed)
 
     def withdrawal_taxed_treatments(self) -> frozenset[str]:
         """Investments and pensions — see `_WITHDRAWAL_TAXED`."""

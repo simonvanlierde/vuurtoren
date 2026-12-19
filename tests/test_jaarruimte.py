@@ -7,6 +7,7 @@ from decimal import Decimal
 import numpy as np
 import pytest
 
+import vuurtoren.engine.milestones
 from vuurtoren.domain import (
     Account,
     AccountKind,
@@ -17,7 +18,7 @@ from vuurtoren.domain import (
     Milestone,
     PlanInput,
 )
-from vuurtoren.engine import project
+from vuurtoren.engine import Projection, project
 from vuurtoren.tax.at.config import ATTaxConfig
 from vuurtoren.tax.at.regime import ATTaxRegime
 from vuurtoren.tax.config import defaults_for
@@ -93,7 +94,7 @@ def _relief(contributed: float, *, net_income: float, withdrawn: float = 0.0, ro
         year=2026,
         cfg=CFG_2026,
     )
-    return float(out[0])
+    return float(out[0][0])
 
 
 def _tax(gross: float, labour: float) -> float:
@@ -154,7 +155,7 @@ def test_a_deposit_outside_the_lijfrente_deducts_nothing(treatment: str) -> None
         year=2026,
         cfg=CFG_2026,
     )
-    assert out[0] == 0.0
+    assert out[0][0] == 0.0
 
 
 def test_austria_gives_no_room_and_no_relief() -> None:
@@ -168,7 +169,7 @@ def test_austria_gives_no_room_and_no_relief() -> None:
         cfg=cfg,
         prior_cfg=cfg,
     )
-    relief = at.contribution_relief(
+    relief, _ = at.contribution_relief(
         np.array([5_000.0]),
         treatment="at.pension",
         owner_person_id=1,
@@ -303,10 +304,10 @@ def test_a_move_abroad_settles_the_dutch_months_premiums() -> None:
     plan = replace(_lijfrente_plan(500.0), milestones=[move])
     p = project(plan)
     relief = p.tax_paid["contribution_relief"][0, 0]
-    # January to July: the move month's flows run before the move, so seven premiums.
-    # The projection's first year prices them on its income scaled to a year.
+    # January to July: the move month's flows run before the move, so seven of each,
+    # priced on the income so far.
     assert relief == pytest.approx(
-        _relief(3_500.0, net_income=48_000.0, room=p.contribution_room[1][0, 0]), abs=0.05
+        _relief(3_500.0, net_income=28_000.0, room=p.contribution_room[1][0, 0]), abs=0.05
     )
     assert relief > 0.0
 
@@ -333,3 +334,80 @@ def test_a_last_year_that_ends_before_december_still_has_its_room() -> None:
     p = project(plan)
     assert p.contribution_room[1][0, -1] > 10_000.0
     assert p.tax_paid["contribution_relief"][0, -1] > 0.0
+
+
+def _moves(*moves: tuple[date, str]) -> list[Milestone]:
+    retag = {
+        "AT": {1: "at.bank", 2: "at.investment", 3: "at.pension"},
+        "NL": {1: "nl.box3_bank", 2: "nl.box3_investment", 3: "nl.box1_pension"},
+    }
+    return [
+        Milestone(
+            id=i,
+            household_id=1,
+            label=f"to {country}",
+            on_date=on,
+            params=ChangeTaxResidence(country=country, retag=retag[country]),
+        )
+        for i, (on, country) in enumerate(moves, start=1)
+    ]
+
+
+def _recorded(
+    plan: PlanInput, monkeypatch: pytest.MonkeyPatch
+) -> tuple[NLTaxExplanation, Projection]:
+    """Run `plan` with one recorder standing in for NL, before and after every move."""
+    recorder = NLTaxExplanation(2026)
+    real = vuurtoren.engine.milestones.regime_for
+    monkeypatch.setattr(
+        vuurtoren.engine.milestones, "regime_for", lambda c: recorder if c == "NL" else real(c)
+    )
+    return recorder, project(plan, regime=recorder)
+
+
+@pytest.mark.parametrize(
+    "moves",
+    [
+        ((date(2026, 4, 1), "AT"), (date(2026, 9, 1), "NL")),
+        ((date(2026, 6, 1), "NL"),),
+    ],
+    ids=["nl-at-nl", "nl-nl"],
+)
+def test_a_year_settled_twice_deducts_one_jaarruimte(
+    moves: tuple[tuple[date, str], ...], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every Dutch settlement in a year draws on the same room, never a fresh one."""
+    plan = replace(_lijfrente_plan(4000.0), milestones=_moves(*moves))
+    recorder, p = _recorded(plan, monkeypatch)
+    room = p.contribution_room[1][0, 0]
+    (calc,) = [c for c in recorder.calculations if "lijfrentepremie" in c.label]
+    values = {step.rule: Decimal(step.value) for step in calc.steps}
+    assert float(values["Aftrekbare premie, tot de jaarruimte"]) == pytest.approx(room, abs=0.02)
+    relief = p.tax_paid["contribution_relief"][0, 0]
+    assert float(values["Belastingvoordeel van de aftrek"]) == pytest.approx(relief, abs=0.02)
+    # One room at most: no more than the whole room taken off the whole year's income.
+    single = project(_lijfrente_plan(4000.0)).tax_paid["contribution_relief"][0, 0]
+    assert relief <= single + 0.01
+
+
+def test_a_move_prices_a_premium_on_the_income_so_far_in_any_year() -> None:
+    """A March move deducts three premiums against three months' salary, year 1 or 2.
+
+    The first year's income is scaled to a whole year for its room only: pricing the
+    relief on it once made a first-year premium save three times what it would a year on.
+    """
+    for on, yi, cfg in ((date(2026, 3, 1), 0, CFG_2026), (date(2027, 3, 1), 1, CFG_2027)):
+        plan = replace(_lijfrente_plan(500.0), milestones=_moves((on, "AT")))
+        relief = project(plan).tax_paid["contribution_relief"][0, yi]
+        expected, _ = NLTaxRegime().contribution_relief(
+            np.array([1_500.0]),
+            treatment="nl.box1_pension",
+            owner_person_id=1,
+            room=np.array([20_000.0]),
+            withdrawn=np.zeros(1),
+            owner_income=np.array([12_000.0]),
+            owner_state_pension_date=AOW,
+            year=on.year,
+            cfg=cfg,
+        )
+        assert relief == pytest.approx(float(expected[0]), abs=0.05), on

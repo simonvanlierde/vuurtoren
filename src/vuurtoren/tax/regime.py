@@ -377,15 +377,20 @@ class TaxRegime[ConfigT: TaxConfigBase](Protocol):
         owner_state_pension_date: date | None,
         year: int,
         cfg: ConfigT,
-    ) -> np.ndarray:
-        """Tax saved, per run, by deducting what the owner paid into `treatment` this year.
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Tax saved, and the part of `room` used, by deducting what the owner paid in.
 
-        `contributed` is the year's deposits into `owner_person_id`'s accounts of that
-        treatment, and `owner_person_id` is there for a recorder, as in `withdrawal_tax`;
-        and `room` is `contribution_room`'s answer for them; the regime decides what part
-        is deductible. `withdrawn` is the year's sum taken out of the same pool, for a
-        regime whose payout tax and deduction meet in one progressive schedule. The
-        engine settles this once a year, at the December true-up, and pays it into cash.
+        Both per run. The engine passes the room left this year and takes the part used
+        off it, so a year settled more than once (a move abroad and back) deducts against
+        one room.
+
+        `contributed` is the deposits into `owner_person_id`'s accounts of that treatment
+        since the last settlement (the owner is there for a recorder, as in
+        `withdrawal_tax`), and `room` is what is left of `contribution_room`'s answer for
+        them; the regime decides what part is deductible. `withdrawn` is the year's sum
+        taken out of the same pool, for a regime whose payout tax and deduction meet in one
+        progressive schedule. The engine settles in December, at a plan's last month and
+        before a change of residence, and pays the relief into cash.
         """
         ...
 

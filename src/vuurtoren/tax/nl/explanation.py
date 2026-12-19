@@ -70,6 +70,7 @@ class NLTaxExplanation(NLTaxRegime):
         self.housing: list[TaxCalculation] = []
         self.payouts: dict[int | None, list[TaxCalculation]] = {}
         self.premiums: dict[int, TaxCalculation] = {}
+        self._premium_sums: dict[int, tuple[np.ndarray, ...]] = {}
         self.totals: dict[str, str] = {}
 
     @property
@@ -261,9 +262,9 @@ class NLTaxExplanation(NLTaxRegime):
         owner_state_pension_date: date | None,
         year: int,
         cfg: NLTaxConfig,
-    ) -> np.ndarray:
-        """Keep the owner's last premium settlement of the year: the December one."""
-        relief = super().contribution_relief(
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Add up the owner's premium settlements of the year (more than one after a move)."""
+        relief, deducted = super().contribution_relief(
             contributed,
             treatment=treatment,
             owner_person_id=owner_person_id,
@@ -275,25 +276,25 @@ class NLTaxExplanation(NLTaxRegime):
             cfg=cfg,
         )
         if year != self.year or treatment != PENSION:
-            return relief
+            return relief, deducted
+        # The first settlement sees the whole room; later ones see what it left.
+        start = self._premium_sums.get(owner_person_id, (room, 0.0, 0.0, 0.0))
+        whole, paid, used, saved = start
+        paid, used, saved = paid + contributed, used + deducted, saved + relief
+        self._premium_sums[owner_person_id] = (whole, paid, used, saved)
         jaarruimte = ("jaarruimte_rate", "jaarruimte_income_cap", "jaarruimte_franchise")
         rates = ("box1_rate_1", "box1_rate_2", "box1_rate_3")
         self.premiums[owner_person_id] = TaxCalculation(
             label="Box 1 — aftrek lijfrentepremie",
             person_id=owner_person_id,
             steps=[
-                self._step(cfg, "Ingelegde lijfrentepremie", contributed, ("jaarruimte_rate",)),
-                self._step(cfg, "Jaarruimte (uit het inkomen van vorig jaar)", room, jaarruimte),
-                self._step(
-                    cfg,
-                    "Aftrekbare premie, tot de jaarruimte",
-                    np.minimum(contributed, room),
-                    jaarruimte,
-                ),
-                self._step(cfg, "Belastingvoordeel van de aftrek", relief, rates),
+                self._step(cfg, "Ingelegde lijfrentepremie", paid, ("jaarruimte_rate",)),
+                self._step(cfg, "Jaarruimte (uit het inkomen van vorig jaar)", whole, jaarruimte),
+                self._step(cfg, "Aftrekbare premie, tot de jaarruimte", used, jaarruimte),
+                self._step(cfg, "Belastingvoordeel van de aftrek", saved, rates),
             ],
         )
-        return relief
+        return relief, deducted
 
 
 def _income_rule(

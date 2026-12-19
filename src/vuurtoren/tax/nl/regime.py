@@ -502,7 +502,7 @@ class NLTaxRegime:
         owner_state_pension_date: date | None,
         year: int,
         cfg: NLTaxConfig,
-    ) -> np.ndarray:
+    ) -> tuple[np.ndarray, np.ndarray]:
         """Box 1 tax saved by a lijfrente premium, deducted up to the jaarruimte.
 
         Only a premium into the lijfrente (`PENSION`) is deductible, and only up to
@@ -511,16 +511,14 @@ class NLTaxRegime:
         (`box1.premium_relief_array`).
         """
         if treatment != PENSION:
-            return np.zeros_like(contributed)
+            return np.zeros_like(contributed), np.zeros_like(contributed)
         share = aow_year_share(owner_state_pension_date, year)
         other = gross_from_net_array(owner_income, aow_share=share, cfg=cfg)
-        return premium_relief_array(
-            np.minimum(contributed, room),
-            other_income=other,
-            withdrawn=withdrawn,
-            aow_share=share,
-            cfg=cfg,
+        deducted = np.minimum(contributed, np.maximum(room, 0.0))
+        relief = premium_relief_array(
+            deducted, other_income=other, withdrawn=withdrawn, aow_share=share, cfg=cfg
         )
+        return relief, deducted
 
     def annual_basis_step_up(self, s: YearState, cfg: NLTaxConfig) -> dict[str, np.ndarray]:
         """None: Box 3 is charged on the wealth itself, so it creates no acquisition cost.
