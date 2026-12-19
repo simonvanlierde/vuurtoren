@@ -78,15 +78,10 @@ export function CumulativeTaxPanel({
     );
   }
 
-  // A net total below zero is a refund (Austria's Regelbesteuerungsoption can hand back
-  // more KESt than a year charges), whatever country the household ends up in.
-  const sentence =
-    cumulativeBox3 < 0
-      ? t("plan.cumtax.sentenceRefund").replace("{box3}", formatEuros(-cumulativeBox3))
-      : t(nl ? "plan.cumtax.sentence" : "plan.cumtax.sentenceOther").replace(
-          "{box3}",
-          formatEuros(cumulativeBox3),
-        );
+  const sentence = t(nl ? "plan.cumtax.sentence" : "plan.cumtax.sentenceOther").replace(
+    "{box3}",
+    formatEuros(cumulativeBox3),
+  );
   const netSwr = data.fire.net_swr;
   const drag = Math.max(0, grossSwr - netSwr);
   const swrSentence = t(nl ? "plan.cumtax.netSwr" : "plan.cumtax.netSwrOther")

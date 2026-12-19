@@ -571,9 +571,6 @@ msgstr "Box 3 kost je '{'box3'}' over dit plan."
 msgid "plan.cumtax.sentenceOther"
 msgstr "Beleggingsbelasting kost je '{'box3'}' over dit plan."
 
-msgid "plan.cumtax.sentenceRefund"
-msgstr "Beleggingsbelasting levert je over dit plan per saldo '{'box3'}' terug."
-
 msgid "plan.cumtax.empty"
 msgstr "Nog geen belastinggegevens voor dit plan."
 

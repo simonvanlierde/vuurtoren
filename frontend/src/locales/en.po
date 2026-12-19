@@ -571,9 +571,6 @@ msgstr "Box 3 costs you '{'box3'}' over this plan."
 msgid "plan.cumtax.sentenceOther"
 msgstr "Investment tax costs you '{'box3'}' over this plan."
 
-msgid "plan.cumtax.sentenceRefund"
-msgstr "Investment tax comes back to you as a net refund of '{'box3'}' over this plan."
-
 msgid "plan.cumtax.empty"
 msgstr "No tax data for this plan yet."
 
