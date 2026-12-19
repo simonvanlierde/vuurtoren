@@ -715,7 +715,7 @@
     "import.sure.accounts": "Accounts in the Sure export",
     "import.sure.mode.groups": "One expense flow per top-level category",
     "import.sure.spendingTotal": "Spending (Sure)",
-    "import.sure.notImported": "Not imported: single transactions, trades, budgets, and money in with no category ({inflow} per month). The export does not mark transfers, so rows with no category are netted: a transfer between two exported accounts cancels out. Income is left out too: add it per person under Flows, so it stops when they retire.",
+    "import.sure.notImported": "Not imported: single transactions, trades, budgets, and money in with no category ({inflow} per month). Spending leaves out transfers, card payments, one-off rows, rows you excluded, investment contributions and disabled accounts, as Sure's budget does, except that saving is not counted as spending. Income is left out too: add it per person under Flows, so it stops when they retire.",
     "import.sure.currency": "Some amounts are in , not EUR. Amounts are not converted."
   },
   "nl": {
@@ -1434,7 +1434,7 @@
     "import.sure.accounts": "Rekeningen in de Sure-export",
     "import.sure.mode.groups": "Eén uitgavenstroom per hoofdcategorie",
     "import.sure.spendingTotal": "Uitgaven (Sure)",
-    "import.sure.notImported": "Niet geïmporteerd: losse transacties, effectentransacties, budgetten, en ontvangsten zonder categorie ({inflow} per maand). De export markeert geen overboekingen, dus rijen zonder categorie worden tegen elkaar weggestreept: een overboeking tussen twee geëxporteerde rekeningen valt weg. Inkomen ook niet: voeg dat per persoon toe onder Kasstromen, zodat het stopt als die persoon met pensioen gaat.",
+    "import.sure.notImported": "Niet geïmporteerd: losse transacties, effectentransacties, budgetten, en ontvangsten zonder categorie ({inflow} per maand). Uitgaven laten overboekingen, creditcardbetalingen, eenmalige posten, uitgesloten posten, beleggingsinleg en uitgeschakelde rekeningen weg, net als het budget van Sure, behalve dat sparen hier niet als uitgave telt. Inkomen ook niet: voeg dat per persoon toe onder Kasstromen, zodat het stopt als die persoon met pensioen gaat.",
     "import.sure.currency": "Een deel van de bedragen is in , niet in EUR. Bedragen worden niet omgerekend."
   }
 }

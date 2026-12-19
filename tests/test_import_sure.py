@@ -1,12 +1,14 @@
 """Reading a Sure export: the parser and `POST /api/import/sure/preview`.
 
-The export is built here, in the shape Sure's `Family::DataExporter` writes (every cell
-quoted, positive amounts are outflows, liabilities carry a positive balance). Every name in
-it is made up.
+The export is built here, in the shape Sure's `Family::DataExporter` writes: `all.ndjson`
+holds one `{"type": ..., "data": ...}` record per line, with decimals as strings, positive
+amounts as outflows, and liabilities at a positive balance. Every name in it is made up.
 """
 
 import base64
 import io
+import json
+import types
 import zipfile
 from datetime import date
 from decimal import Decimal
@@ -17,66 +19,137 @@ import pytest
 from fastapi.testclient import TestClient
 
 from vuurtoren.api import app
+from vuurtoren.imports import common
 from vuurtoren.imports.common import MAX_COMPRESSED, MAX_UNCOMPRESSED, ExportFileError
 from vuurtoren.imports.sure import read_sure_export
 
 FIXTURE = Path(__file__).parent / "fixtures" / "sure-lighthouse-keepers.zip"
-"""`_members()` zipped, for the browser tests; `tests/fixtures/README.md` says how."""
+"""`_zip(_members())` with fixed timestamps, for the browser tests; see `_write_fixture`."""
 client = TestClient(app, raise_server_exceptions=False)
 TODAY = date(2027, 1, 15)
 """A day after the export's last complete month, December 2026."""
 
-ACCOUNTS = """\
-"id","name","type","subtype","balance","currency","created_at"
-"a1","Harbour Current","Depository","checking","2150.75","EUR","2025-11-02T09:00:00Z"
-"a2","Tidewater Index Fund","Investment","brokerage","25750.5","EUR","2025-11-02T09:00:00Z"
-"a3","Gull Card","CreditCard","","450.0","EUR","2025-11-02T09:00:00Z"
-"a4","Rowing Boat","Vehicle","","3000","EUR","2025-11-02T09:00:00Z"
-"""
-CATEGORIES = """\
-"name","color","parent_category","lucide_icon"
-"Food","#6172F3","","utensils"
-"Groceries","#6172F3","Food","shopping-cart"
-"Housing","#6172F3","","house"
-"Salary","#6172F3","","briefcase"
-"""
+
+def _account(id_: str, name: str, type_: str, balance: str | None, **extra: Any) -> dict:  # noqa: ANN401
+    return {
+        "id": id_,
+        "name": name,
+        "accountable_type": type_,
+        "balance": balance,
+        "currency": "EUR",
+        "status": "active",
+        "exclude_from_reports": False,
+        "accountable": {"id": f"x-{id_}"},
+    } | extra
 
 
-def _transactions() -> str:
-    rows = ['"date","account_name","amount","name","category","tags","notes","currency"']
+ACCOUNTS = [
+    _account("a1", "Harbour Current", "Depository", "2150.75"),
+    _account("a2", "Tidewater Index Fund", "Investment", "25750.5"),
+    _account("a3", "Gull Card", "CreditCard", "450.0"),
+    _account("a4", "Rowing Boat", "Vehicle", "3000.0"),
+    _account("a5", "Old Rowing Club", "Depository", "0.0", status="disabled"),
+    _account("a6", "Gull Savings", "Depository", "10500.0"),
+]
+CATEGORIES = [
+    {"id": "c1", "name": "Food", "parent_id": None},
+    {"id": "c2", "name": "Groceries", "parent_id": "c1"},
+    {"id": "c3", "name": "Housing", "parent_id": None},
+    {"id": "c4", "name": "Salary", "parent_id": None},
+    {"id": "c5", "name": "Investment Contributions", "parent_id": None},
+]
+
+
+def _tx(
+    day: str,
+    account: str,
+    amount: str,
+    category: str | None,
+    kind: str = "standard",
+    **extra: Any,  # noqa: ANN401
+) -> dict:
+    return {
+        "id": f"t-{day}-{account}-{amount}",
+        "account_id": account,
+        "date": day,
+        "amount": amount,
+        "currency": "EUR",
+        "excluded": False,
+        "category_id": category,
+        "kind": kind,
+    } | extra
+
+
+def _transactions() -> list[dict]:
+    rows = []
     for month in range(1, 13):
-        day = f"2026-{month:02d}"
+        d = f"2026-{month:02d}"
         rows += [
-            f'"{day}-01","Harbour Current","-3123.45","Pay","Salary","","","EUR"',
-            f'"{day}-02","Harbour Current","1250","Rent","Housing","","","EUR"',
-            f'"{day}-05","Gull Card","412.34","Shop","Groceries","","","EUR"',
-            # A transfer: one row per side, no category, so the two cancel.
-            f'"{day}-10","Harbour Current","500","To fund","","","","EUR"',
-            f'"{day}-10","Tidewater Index Fund","-500","From current","","","","EUR"',
+            _tx(f"{d}-01", "a1", "-3123.45", "c4"),
+            _tx(f"{d}-02", "a1", "1250.0", "c3"),
+            _tx(f"{d}-05", "a3", "412.34", "c2"),
+            # Saving into the fund: Sure files the outflow leg as an investment
+            # contribution, in its own category.
+            _tx(f"{d}-10", "a1", "500.0", "c5", "investment_contribution"),
+            _tx(f"{d}-10", "a2", "-500.0", None, "funds_movement"),
+            _tx(f"{d}-11", "a1", "200.0", None, "funds_movement"),
+            _tx(f"{d}-11", "a6", "-200.0", None, "funds_movement"),
+            _tx(f"{d}-20", "a1", "412.34", None, "cc_payment"),
+            _tx(f"{d}-20", "a3", "-412.34", None, "funds_movement"),
         ]
-    rows += [
-        '"2026-03-08","Gull Card","-20.5","Refund","Food","","","EUR"',
-        '"2026-06-20","Harbour Current","120","Cash","","","","EUR"',
-        # Before the window: 12 complete months end in December 2026.
-        '"2025-12-02","Harbour Current","9999","Old","Housing","","","EUR"',
-        # After today: ignored.
-        '"2027-02-02","Harbour Current","9999","Later","Housing","","","EUR"',
+    return [
+        *rows,
+        _tx("2026-03-08", "a3", "-20.5", "c1"),
+        _tx("2026-06-20", "a1", "120.0", None),
+        _tx("2026-04-01", "a1", "-360.0", None),
+        _tx("2026-05-02", "a1", "9999.0", "c3", excluded=True),
+        _tx("2026-07-02", "a1", "5000.0", "c3", "one_time"),
+        _tx("2026-05-03", "a5", "777.0", "c3"),
+        # A split: the parent is excluded, its lines carry the amounts.
+        _tx(
+            "2026-09-10",
+            "a1",
+            "300.0",
+            None,
+            excluded=True,
+            split_lines=[
+                {"amount": "200.0", "category_id": "c2", "kind": "standard", "excluded": False},
+                {"amount": "100.0", "category_id": "c3", "kind": "standard", "excluded": False},
+            ],
+        ),
+        # Outside the window: 12 complete months end in December 2026.
+        _tx("2025-12-02", "a1", "9999.0", "c3"),
+        _tx("2027-02-02", "a1", "9999.0", "c3"),
     ]
-    return "\n".join(rows) + "\n"
+
+
+def _ndjson(
+    accounts: list[dict] | None = None,
+    categories: list[dict] | None = None,
+    transactions: list[dict] | None = None,
+) -> str:
+    records = [
+        *({"type": "Account", "data": a} for a in accounts or ACCOUNTS),
+        {"type": "Balance", "data": {"account_id": "a1", "date": "2026-01-01", "balance": "1"}},
+        *({"type": "Category", "data": c} for c in categories or CATEGORIES),
+        {"type": "Tag", "data": {"id": "g1", "name": "Holiday"}},
+        *({"type": "Transaction", "data": t} for t in transactions or _transactions()),
+        {"type": "Transfer", "data": {"id": "f1", "status": "confirmed"}},
+    ]
+    return "".join(json.dumps(r, separators=(",", ":")) + "\n" for r in records)
 
 
 def _members(**override: str | bytes | None) -> dict[str, str | bytes]:
     members: dict[str, str | bytes | None] = {
         "version.txt": "export_version: 2\n",
-        "accounts.csv": ACCOUNTS,
-        "transactions.csv": _transactions(),
+        "accounts.csv": '"id","name","type","subtype","balance","currency","created_at"\n',
+        "transactions.csv": '"date","account_name","amount","name","category","tags","notes"\n',
         "trades.csv": '"date","account_name","ticker","quantity","price","amount","currency"\n',
-        "categories.csv": CATEGORIES,
+        "categories.csv": '"name","color","parent_category","lucide_icon"\n',
         "merchants.csv": '"name","color","website_url"\n',
-        "rules.csv": '"name","resource_type","active","effective_date","conditions","actions"'
-        ',"group"\n',
+        "rules.csv": '"name","resource_type","active","effective_date","conditions"\n',
         "attachments.json": '{"version":1,"binary_included":false,"attachments":[]}',
-        "all.ndjson": "",
+        "all.ndjson": _ndjson(),
     }
     members.update(override)
     return {k: v for k, v in members.items() if v is not None}
@@ -86,8 +159,17 @@ def _zip(members: dict[str, str | bytes]) -> bytes:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         for name, data in members.items():
-            zf.writestr(name, data)
+            zf.writestr(zipfile.ZipInfo(name, date_time=(2027, 1, 15, 0, 0, 0)), data, 8)
     return buf.getvalue()
+
+
+def _write_fixture() -> None:
+    """Rewrite FIXTURE after changing `_members()`."""
+    FIXTURE.write_bytes(_zip(_members()))
+
+
+def _read(**override: str | bytes | None) -> Any:  # noqa: ANN401
+    return read_sure_export(_zip(_members(**override)), TODAY)
 
 
 def _preview(data: bytes) -> Any:  # noqa: ANN401 -- httpx is not a direct dependency
@@ -96,65 +178,19 @@ def _preview(data: bytes) -> Any:  # noqa: ANN401 -- httpx is not a direct depen
     )
 
 
-def test_balances_and_kinds() -> None:
-    """A liability's positive balance becomes a negative debt; a vehicle has no kind."""
-    r = _preview(_zip(_members()))
+def test_balances_kinds_and_status() -> None:
+    """A liability's positive balance becomes a negative debt; a disabled account is closed."""
+    r = _preview(FIXTURE.read_bytes())
     assert r.status_code == 200, r.text
-    accounts = {a["name"]: (a["balance"], a["kind"]) for a in r.json()["accounts"]}
+    accounts = {a["name"]: (a["balance"], a["kind"], a["closed"]) for a in r.json()["accounts"]}
     assert accounts == {
-        "Harbour Current": ("2150.75", "cash"),
-        "Tidewater Index Fund": ("25750.50", "equity"),
-        "Gull Card": ("-450.00", "debt"),
-        "Rowing Boat": ("3000.00", None),
+        "Harbour Current": ("2150.75", "cash", False),
+        "Tidewater Index Fund": ("25750.50", "equity", False),
+        "Gull Card": ("-450.00", "debt", False),
+        "Rowing Boat": ("3000.00", None, False),
+        "Old Rowing Club": ("0.00", "cash", True),
+        "Gull Savings": ("10500.00", "cash", False),
     }
-
-
-def test_spending_per_parent_category_and_income() -> None:
-    """Twelve complete months; children roll up to their parent, refunds net, transfers cancel."""
-    p = read_sure_export(_zip(_members()), TODAY)
-    assert (p.first_month, p.last_month, p.months) == (date(2026, 1, 1), date(2026, 12, 1), 12)
-    spending = {g.group: g.monthly_average for g in p.spending}
-    # Food: 12 x 412.34 - 20.50 = 4927.58, over 12 months.
-    assert spending == {
-        "Food": Decimal("410.63"),
-        "Housing": Decimal("1250.00"),
-        None: Decimal("10.00"),
-    }
-    assert p.income_monthly_average == Decimal("3123.45")
-    assert p.uncategorized_inflow_monthly_average == Decimal(0)
-    assert p.currency is None
-
-
-def test_uncategorized_net_inflow_is_reported_not_spent() -> None:
-    """Net uncategorized money in is neither spending nor income: the user decides."""
-    extra = '"2026-04-01","Harbour Current","-360","Gift","","","","EUR"\n'
-    p = read_sure_export(_zip(_members(**{"transactions.csv": _transactions() + extra})), TODAY)
-    assert None not in {g.group for g in p.spending}
-    assert p.uncategorized_inflow_monthly_average == Decimal("20.00")
-
-
-def test_without_categories_csv_each_category_is_its_own_group() -> None:
-    """An older export may lack categories.csv; Groceries then stands alone.
-
-    Food is then only its refund: it brought money in, so it counts as income.
-    """
-    p = read_sure_export(_zip(_members(**{"categories.csv": None})), TODAY)
-    assert {g.group for g in p.spending} == {"Groceries", "Housing", None}
-    assert p.income_monthly_average == Decimal("3125.16")
-
-
-def test_foreign_currencies_are_named() -> None:
-    """Amounts are not converted, so a currency other than EUR is reported."""
-    accounts = ACCOUNTS.replace('"3000","EUR"', '"3000","USD"')
-    p = read_sure_export(_zip(_members(**{"accounts.csv": accounts})), TODAY)
-    assert p.currency == "USD"
-
-
-def test_an_unread_member_is_not_decompressed() -> None:
-    """all.ndjson can be far larger than the CSVs; only the members read count."""
-    huge = b" " * (MAX_UNCOMPRESSED + 1)
-    p = read_sure_export(_zip(_members(**{"all.ndjson": huge})), TODAY)
-    assert p.months == 12
 
 
 def test_the_committed_fixture_is_this_export() -> None:
@@ -165,6 +201,85 @@ def test_the_committed_fixture_is_this_export() -> None:
     assert committed == built
 
 
+def test_spending_follows_sures_budget_rules() -> None:
+    """Transfers, card payments, one-off and excluded rows stay out; saving is not spending.
+
+    Food: 12 x 412.34 - 20.50 refund + 200.00 split line = 5127.58, over 12 months.
+    Housing: 12 x 1250.00 + 100.00 split line. The disabled account's row is left out.
+    """
+    p = _read()
+    assert (p.first_month, p.last_month, p.months) == (date(2026, 1, 1), date(2026, 12, 1), 12)
+    assert {g.group: g.monthly_average for g in p.spending} == {
+        "Food": Decimal("427.30"),
+        "Housing": Decimal("1258.33"),
+        None: Decimal("10.00"),
+    }
+    assert p.income_monthly_average == Decimal("3123.45")
+    # Uncategorized money in is not netted against uncategorized spending.
+    assert p.uncategorized_inflow_monthly_average == Decimal("30.00")
+    assert p.currency is None
+
+
+def test_uncategorized_pay_does_not_hide_uncategorized_spending() -> None:
+    """Money in and money out with no category are reported apart, never netted."""
+    month = [_tx("2026-01-01", "a1", "-3000.0", None), _tx("2026-01-02", "a1", "800.0", None)]
+    p = _read(**{"all.ndjson": _ndjson(transactions=month)})
+    assert {g.group: g.monthly_average for g in p.spending} == {None: Decimal("800.00")}
+    assert p.uncategorized_inflow_monthly_average == Decimal("3000.00")
+
+
+def test_an_account_excluded_from_reports_adds_no_spending() -> None:
+    """Sure leaves such an account out of its budget, and so does the import."""
+    accounts = [a | {"exclude_from_reports": a["id"] == "a3"} for a in ACCOUNTS]
+    p = _read(**{"all.ndjson": _ndjson(accounts=accounts)})
+    # Food was the card's groceries and refund; only the split line on a1 is left.
+    assert {g.group: g.monthly_average for g in p.spending}["Food"] == Decimal("16.67")
+
+
+def test_a_group_that_nets_to_zero_is_dropped() -> None:
+    """A group with no net spending adds no flow and no income."""
+    month = [_tx("2026-01-03", "a1", "10.0", "c3"), _tx("2026-01-04", "a1", "-10.0", "c3")]
+    p = _read(**{"all.ndjson": _ndjson(transactions=month)})
+    assert p.spending == []
+    assert p.income_monthly_average == Decimal(0)
+
+
+@pytest.mark.parametrize(
+    ("type_", "balance", "expected"),
+    [
+        ("CreditCard", "-50.0", ("50.00", "cash")),
+        ("Depository", "-20.0", ("-20.00", "debt")),
+    ],
+)
+def test_a_balance_of_the_other_sign_changes_the_kind(
+    type_: str, balance: str, expected: tuple[str, str]
+) -> None:
+    """An overpaid card is money held and an overdrawn account a debt, so Apply can save each."""
+    accounts = [_account("a1", "Odd One", type_, balance)]
+    r = _preview(_zip(_members(**{"all.ndjson": _ndjson(accounts=accounts)})))
+    assert [(a["balance"], a["kind"]) for a in r.json()["accounts"]] == [expected]
+
+
+def test_foreign_currencies_are_named() -> None:
+    """Amounts are not converted, so a currency other than EUR is reported."""
+    accounts = [a | {"currency": "USD"} if a["id"] == "a4" else a for a in ACCOUNTS]
+    assert _read(**{"all.ndjson": _ndjson(accounts=accounts)}).currency == "USD"
+
+
+def test_an_unread_member_is_not_decompressed() -> None:
+    """Only all.ndjson is read; the CSVs can be any size within the zip limits."""
+    assert _read(**{"transactions.csv": b" " * (MAX_UNCOMPRESSED + 1)}).months == 12
+
+
+def test_a_slow_read_is_cut_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A large file stops at the deadline with a reason, not after a minute of work."""
+    clock = iter(range(0, 10**9, 1))
+    monkeypatch.setattr(common, "time", types.SimpleNamespace(monotonic=lambda: next(clock)))
+    rows = [_tx("2026-01-02", "a1", "1.0", "c3")] * 20
+    with pytest.raises(ExportFileError, match="longer than 5 s"):
+        _read(**{"all.ndjson": _ndjson(transactions=rows)})
+
+
 def test_the_actual_fixture_is_not_a_sure_export() -> None:
     """Picking the other app's export names the app it was picked for."""
     fixture = Path(__file__).parent / "fixtures" / "actual-lighthouse-keepers.zip"
@@ -173,41 +288,57 @@ def test_the_actual_fixture_is_not_a_sure_export() -> None:
     assert "Sure" in r.json()["detail"]
 
 
+def _with_tx(**fields: Any) -> str:  # noqa: ANN401
+    return _ndjson(transactions=[_tx("2026-01-02", "a1", "1.0", "c3") | fields])
+
+
 @pytest.mark.parametrize(
-    ("members", "reason"),
+    ("override", "reason"),
     [
-        (_members(**{"transactions.csv": None}), "transactions.csv"),
-        (_members(**{"evil.sh": "x"}), "member"),
-        (_members(**{"version.txt": None, "../accounts.csv": "x"}), "outside"),
-        (_members(**{"accounts.csv": '"id","name"\n"a1","x"\n'}), "column"),
-        (_members(**{"accounts.csv": ACCOUNTS.replace("2150.75", "NaN")}), "amount"),
-        (_members(**{"accounts.csv": ACCOUNTS.replace("2150.75", "1e400")}), "amount"),
-        (_members(**{"accounts.csv": ACCOUNTS.replace('"a2"', '"a1"')}), "twice"),
-        (
-            _members(**{"accounts.csv": ACCOUNTS.replace('"EUR"', '"€€€"')}),
-            "currency",
-        ),
-        (
-            _members(**{"transactions.csv": _transactions().replace("2026-03-08", "2026-02-30")}),
-            "date",
-        ),
-        (_members(**{"transactions.csv": _transactions() + '"2026-04-01","x"\n'}), "column"),
-        (_members(**{"transactions.csv": b"\xff\xfe" + b"\x00garbage"}), "UTF-8"),
-        (_members(**{"transactions.csv": '"a\n' + "b" * 200_000}), "CSV"),
+        ({"all.ndjson": None}, "all.ndjson"),
+        ({"evil.sh": "x"}, "member"),
+        ({"version.txt": None, "../all.ndjson": "x"}, "outside"),
+        ({"all.ndjson": _with_tx(amount="1_000")}, "amount"),
+        ({"all.ndjson": _with_tx(amount="1e3")}, "amount"),
+        ({"all.ndjson": _with_tx(amount="NaN")}, "amount"),
+        ({"all.ndjson": _with_tx(amount=12.5)}, "amount"),
+        ({"all.ndjson": _with_tx(amount="1" + "0" * 20)}, "amount"),
+        ({"all.ndjson": _with_tx(date="20260101")}, "date"),
+        ({"all.ndjson": _with_tx(date="2026-W01-1")}, "date"),
+        ({"all.ndjson": _with_tx(date="2026-02-30")}, "date"),
+        ({"all.ndjson": _with_tx(kind=["standard"])}, "kind"),
+        ({"all.ndjson": _ndjson(accounts=[*ACCOUNTS, ACCOUNTS[0]])}, "twice"),
+        ({"all.ndjson": _ndjson(accounts=[ACCOUNTS[0] | {"currency": "€€€"}])}, "currency"),
+        ({"all.ndjson": _ndjson(accounts=[ACCOUNTS[0] | {"name": 7}])}, "name"),
+        ({"all.ndjson": _ndjson() + "{not json\n"}, "JSON"),
+        ({"all.ndjson": _ndjson() + '{"type":"Transaction","data":[]}\n'}, "record"),
+        ({"all.ndjson": _ndjson() + "[" * 100_000 + "\n"}, "JSON"),
+        ({"all.ndjson": _ndjson() + "x" * (common.MAX_LINE + 1)}, "1 MiB"),
+        ({"all.ndjson": b"\xff\xfe" + b"\x00garbage\n"}, "JSON"),
     ],
 )
-def test_bad_exports_are_a_422_that_says_why(members: dict[str, str | bytes], reason: str) -> None:
+def test_bad_exports_are_a_422_that_says_why(
+    override: dict[str, str | bytes | None], reason: str
+) -> None:
     """Each fault the reader checks for is refused with a reason, never a 500."""
-    r = _preview(_zip(members))
+    r = _preview(_zip(_members(**override)))
     assert r.status_code == 422, r.text
     assert reason in r.json()["detail"]
+
+
+def test_an_average_past_the_amount_bound_is_refused() -> None:
+    """Each row may be in range while their sum is not."""
+    rows = [_tx(f"2026-01-{d:02d}", "a1", "9000000000000.0", "c3") for d in range(1, 29)]
+    with pytest.raises(ExportFileError, match="amount"):
+        _read(**{"all.ndjson": _ndjson(transactions=rows)})
 
 
 def test_size_limits() -> None:
     """The compressed and uncompressed limits hold, as for the Actual import."""
     with pytest.raises(ExportFileError, match="20 MiB"):
         read_sure_export(b"\0" * (MAX_COMPRESSED + 1), TODAY)
-    bomb = _members(**{"transactions.csv": "x" * (MAX_UNCOMPRESSED + 1)})
+    line = '{"type":"Tag","data":{"name":"' + "x" * 4000 + '"}}\n'
+    lines = (line * (MAX_UNCOMPRESSED // 4000 + 1)).encode()
     with pytest.raises(ExportFileError, match="100 MiB"):
-        read_sure_export(_zip(bomb), TODAY)
+        _read(**{"all.ndjson": lines})
     assert _preview(b"not a zip").status_code == 422

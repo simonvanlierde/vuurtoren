@@ -2127,6 +2127,7 @@ msgstr "The budget''s currency is {code}, not EUR. Amounts are not converted."
 
 msgid "import.existingFlows"
 msgstr "You already have {count, plural, one {# expense flow} other {# expense flows}}; these are added alongside."
+
 msgid "import.sure.title"
 msgstr "Import from Sure"
 
@@ -2146,7 +2147,7 @@ msgid "import.sure.spendingTotal"
 msgstr "Spending (Sure)"
 
 msgid "import.sure.notImported"
-msgstr "Not imported: single transactions, trades, budgets, and money in with no category ('{'inflow'}' per month). The export does not mark transfers, so rows with no category are netted: a transfer between two exported accounts cancels out. Income is left out too: add it per person under Flows, so it stops when they retire."
+msgstr "Not imported: single transactions, trades, budgets, and money in with no category ('{'inflow'}' per month). Spending leaves out transfers, card payments, one-off rows, rows you excluded, investment contributions and disabled accounts, as Sure's budget does, except that saving is not counted as spending. Income is left out too: add it per person under Flows, so it stops when they retire."
 
 msgid "import.sure.currency"
 msgstr "Some amounts are in {code}, not EUR. Amounts are not converted."

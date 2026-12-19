@@ -22,6 +22,7 @@ from datetime import date
 from decimal import Decimal
 
 from vuurtoren.domain import AccountKind
+from vuurtoren.imports import common
 from vuurtoren.imports.common import (
     CENT,
     BudgetAccount,
@@ -30,10 +31,10 @@ from vuurtoren.imports.common import (
     GroupSpending,
     month_start,
     read_members,
+    suggested_kind,
     window,
 )
 
-QUERY_SECONDS = 5
 _NAMES = frozenset({"db.sqlite", "metadata.json"})
 _TABLES = ("accounts", "transactions", "category_mapping", "categories", "category_groups")
 _SQLITE_HEADER = b"SQLite format 3\x00"
@@ -113,7 +114,7 @@ def read_actual_export(data: bytes, today: date | None = None) -> BudgetPreview:
     """
     members = read_members(data, _NAMES, _NAMES, "Actual")
     budget_name = _budget_name(members["metadata.json"])
-    deadline = time.monotonic() + QUERY_SECONDS
+    deadline = time.monotonic() + common.READ_SECONDS
     try:
         db = _open(members.pop("db.sqlite"), deadline)
     except (sqlite3.Error, MemoryError) as e:
@@ -123,7 +124,7 @@ def read_actual_export(data: bytes, today: date | None = None) -> BudgetPreview:
         return _read(db, budget_name, today or date.today())  # noqa: DTZ011 -- a calendar day
     except sqlite3.Error as e:
         if time.monotonic() > deadline:
-            msg = f"Reading db.sqlite took longer than {QUERY_SECONDS} s."
+            msg = f"Reading db.sqlite took longer than {common.READ_SECONDS} s."
         else:
             msg = f"db.sqlite is not an Actual Budget database ({e})."
         raise ExportFileError(msg) from e
@@ -168,7 +169,9 @@ def _read(db: sqlite3.Connection, budget_name: str | None, today: date) -> Budge
             offbudget=bool(off),
             closed=bool(closed),
             # Off budget is most often investments.
-            kind=AccountKind.EQUITY if off else AccountKind.CASH,
+            kind=suggested_kind(
+                AccountKind.EQUITY if off else AccountKind.CASH, _from_cents(balance)
+            ),
         )
         for id_, name, balance, off, closed in db.execute(
             f"""SELECT CAST(a.id AS TEXT), IFNULL(CAST(a.name AS TEXT), ''),

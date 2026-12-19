@@ -19,7 +19,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from vuurtoren.api import app
-from vuurtoren.imports import actual
+from vuurtoren.domain import AccountKind
+from vuurtoren.imports import actual, common
 from vuurtoren.imports.actual import read_actual_export
 from vuurtoren.imports.common import MAX_COMPRESSED, MAX_UNCOMPRESSED, ExportFileError
 
@@ -74,6 +75,21 @@ def test_balances_to_the_cent() -> None:
     assert accounts["Tidewater Index Fund"]["offbudget"] is True
     assert accounts["Old Rowing Club"]["closed"] is True
     assert body["budget_name"] == "Lighthouse Keepers"
+
+
+def test_an_overdrawn_account_is_suggested_as_a_debt() -> None:
+    """A negative balance saves only as a debt, so that is the kind the preview suggests."""
+    data = _with_sql(
+        """UPDATE transactions SET amount = amount - 2000000
+           WHERE starting_balance_flag = 1
+             AND acct = (SELECT id FROM accounts WHERE name = 'Gull Savings')"""
+    )
+    accounts = {a.name: a for a in read_actual_export(data, TODAY).accounts}
+    assert (accounts["Gull Savings"].balance, accounts["Gull Savings"].kind) == (
+        Decimal("-9500.00"),
+        AccountKind.DEBT,
+    )
+    assert accounts["Harbour Current"].kind is AccountKind.CASH
 
 
 def test_twelve_month_averages() -> None:
@@ -310,7 +326,7 @@ def test_the_files_own_sql_never_runs(sql: str, message: str | None) -> None:
 
 def test_a_slow_query_is_cut_off(monkeypatch: pytest.MonkeyPatch) -> None:
     """A database big enough to read slowly stops at the deadline with a 422, not a hang."""
-    monkeypatch.setattr(actual, "QUERY_SECONDS", -1)
+    monkeypatch.setattr(common, "READ_SECONDS", -1)
     with pytest.raises(ExportFileError, match="longer than"):
         read_actual_export(FIXTURE.read_bytes(), TODAY)
 

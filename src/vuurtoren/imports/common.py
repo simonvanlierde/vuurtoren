@@ -5,6 +5,7 @@ before a byte is decompressed, and the uncompressed limit is counted while readi
 taken from the zip's headers.
 """
 
+import time
 import zipfile
 from dataclasses import dataclass
 from datetime import date
@@ -13,13 +14,17 @@ from io import BytesIO
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
-from vuurtoren.domain import AccountKind  # noqa: TC001 -- FastAPI reads the dataclass fields
+from vuurtoren.domain import AccountKind
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Iterable, Iterator
 
 MAX_COMPRESSED = 20 * 1024 * 1024
 MAX_UNCOMPRESSED = 100 * 1024 * 1024
+MAX_LINE = 1024 * 1024
+"""Bytes in one line of a line-based member; a real record is far shorter."""
+READ_SECONDS = 5
+"""How long reading one export may take before it is refused."""
 CENT = Decimal("0.01")
 
 
@@ -70,33 +75,34 @@ class BudgetPreview:
     """The currency codes other than EUR, comma-separated: amounts are not converted."""
 
 
-def read_members(
-    data: bytes,
-    allowed: frozenset[str],
-    required: frozenset[str],
-    app: str,
-    optional: frozenset[str] = frozenset(),
-) -> dict[str, bytearray]:
-    """The `required` members, and those of `optional` it holds, by bare name.
-
-    The zip may hold only `allowed` names, at its root or inside one folder, and must hold
-    every name in `required`. Only the members returned are decompressed, after every
-    limit has held.
-    """
+def _open(data: bytes) -> zipfile.ZipFile:
     if len(data) > MAX_COMPRESSED:
         msg = "The file is larger than 20 MiB."
         raise ExportFileError(msg)
     try:
-        zf = zipfile.ZipFile(BytesIO(data))
+        return zipfile.ZipFile(BytesIO(data))
     except (zipfile.BadZipFile, ValueError, OSError) as e:
         msg = "The file is not a zip archive, or its directory is damaged."
         raise ExportFileError(msg) from e
-    with zf:
+
+
+_UNREADABLE = (zipfile.BadZipFile, NotImplementedError, RuntimeError, EOFError, OSError)
+
+
+def read_members(
+    data: bytes, allowed: frozenset[str], required: frozenset[str], app: str
+) -> dict[str, bytearray]:
+    """The `required` members by bare name, after every limit has held.
+
+    The zip may hold only `allowed` names, at its root or inside one folder, and must hold
+    every name in `required`. Only the members returned are decompressed.
+    """
+    with _open(data) as zf:
         infos = _checked(zf, allowed, required, app)
         out: dict[str, bytearray] = {}
         budget = MAX_UNCOMPRESSED
         for info in infos:
-            if PurePosixPath(info.filename).name not in required | optional:
+            if PurePosixPath(info.filename).name not in required:
                 continue
             buf = bytearray()
             try:
@@ -106,12 +112,60 @@ def read_members(
                         if len(buf) > budget:
                             msg = "The zip unpacks to more than 100 MiB uncompressed."
                             raise ExportFileError(msg)
-            except (zipfile.BadZipFile, NotImplementedError, RuntimeError, EOFError, OSError) as e:
+            except _UNREADABLE as e:
                 msg = f"The zip member {info.filename} cannot be read: {e}"
                 raise ExportFileError(msg) from e
             budget -= len(buf)
             out[PurePosixPath(info.filename).name] = buf
     return out
+
+
+def member_lines(data: bytes, allowed: frozenset[str], name: str, app: str) -> Iterator[bytes]:
+    """The lines of member `name`, decompressed one at a time.
+
+    The zip limits of `read_members` hold, each line is at most `MAX_LINE` bytes, and the
+    whole read stops at `READ_SECONDS`.
+    """
+    deadline = time.monotonic() + READ_SECONDS
+    with _open(data) as zf:
+        info = next(
+            i
+            for i in _checked(zf, allowed, frozenset({name}), app)
+            if PurePosixPath(i.filename).name == name
+        )
+        budget = MAX_UNCOMPRESSED
+        try:
+            with zf.open(info) as f:
+                while line := f.readline(MAX_LINE + 1):
+                    budget -= len(line)
+                    if budget < 0:
+                        msg = "The zip unpacks to more than 100 MiB uncompressed."
+                        raise ExportFileError(msg)
+                    if len(line) > MAX_LINE:
+                        msg = f"{name} has a line longer than 1 MiB."
+                        raise ExportFileError(msg)
+                    if time.monotonic() > deadline:
+                        msg = f"Reading {name} took longer than {READ_SECONDS} s."
+                        raise ExportFileError(msg)
+                    yield line
+        except _UNREADABLE as e:
+            msg = f"The zip member {info.filename} cannot be read: {e}"
+            raise ExportFileError(msg) from e
+
+
+def suggested_kind(kind: AccountKind | None, balance: Decimal) -> AccountKind | None:
+    """The kind a balance of this sign can be saved as: a debt is negative, nothing else is.
+
+    An overdrawn bank account is then a debt and an overpaid credit card cash, which is
+    what each is today, rather than a row the apply refuses.
+    """
+    if kind is None:
+        return None
+    if kind is AccountKind.DEBT and balance > 0:
+        return AccountKind.CASH
+    if kind is not AccountKind.DEBT and balance < 0:
+        return AccountKind.DEBT
+    return kind
 
 
 def _checked(

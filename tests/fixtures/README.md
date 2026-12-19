@@ -37,10 +37,11 @@ starting balances on the day it was made; the tests read neither.
 
 ## `sure-lighthouse-keepers.zip`
 
-A Sure export of a fictional household, in the shape Sure's `Family::DataExporter` writes:
-the members that `_members()` in `tests/test_import_sure.py` builds, zipped with a fixed
-timestamp. That module checks the two still match; after changing `_members()`, rezip it
-the same way. The browser tests pick it in Settings.
+A Sure export of a fictional household, in the shape Sure's `Family::DataExporter` writes.
+`all.ndjson` holds the records the import reads; the CSV files hold only their headers.
+It is `_members()` in `tests/test_import_sure.py`, which also checks the two still match;
+after changing `_members()`, rewrite it with that module's `_write_fixture()`. Every name
+in it is made up. The browser tests pick it in Settings.
 
 ## `export_demo.json`, `export_rich_v2.json`
 
