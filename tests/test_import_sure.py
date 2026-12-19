@@ -397,3 +397,34 @@ def test_size_limits() -> None:
     with pytest.raises(ExportFileError, match="100 MiB"):
         _read(**{"all.ndjson": lines})
     assert _preview(b"not a zip").status_code == 422
+
+
+def test_monthly_spending_is_each_month_of_the_window() -> None:
+    """Each month's spending over the groups imported as flows; refunds net in their month."""
+    p = _read()
+    by_month = {m.month: m.spending for m in p.monthly_spending}
+    assert list(by_month) == [date(2026, i, 1) for i in range(1, 13)]
+    assert by_month[date(2026, 1, 1)] == Decimal("1662.34")
+    assert by_month[date(2026, 3, 1)] == Decimal("1641.84")  # the 20.50 refund
+    assert by_month[date(2026, 6, 1)] == Decimal("1782.34")  # 120.00 uncategorized
+    assert by_month[date(2026, 9, 1)] == Decimal("1962.34")  # the split's two lines
+    assert sum(by_month.values()) == Decimal("20347.58")
+
+
+def test_a_month_with_no_rows_is_zero() -> None:
+    """A month inside the window with nothing spent is listed as 0, not left out."""
+    rows = [_tx("2026-01-01", "a1", "10.0", "c3"), _tx("2026-03-04", "a1", "30.0", "c3")]
+    p = _read(**{"all.ndjson": _ndjson(transactions=rows)})
+    assert [(m.month.month, m.spending) for m in p.monthly_spending] == [
+        (1, Decimal("10.0")),
+        (2, Decimal(0)),
+        (3, Decimal("30.0")),
+    ]
+
+
+def test_a_month_past_the_amount_bound_is_refused() -> None:
+    """A month the apply could not store is refused at preview, though its average fits."""
+    big = [_tx("2026-01-01", "a1", "1.0", "c3"), _tx("2026-02-02", "a1", "9000000000000", "c3")]
+    big.append(_tx("2026-02-03", "a1", "9000000000000", "c3"))
+    with pytest.raises(ExportFileError, match="month's spending"):
+        _read(**{"all.ndjson": _ndjson(transactions=big)})

@@ -40,6 +40,7 @@ from vuurtoren.imports.common import (
     GroupSpending,
     member_lines,
     month_start,
+    monthly_spending,
     suggested_kind,
     window,
 )
@@ -290,6 +291,7 @@ def _preview(totals: _Totals, today: date) -> BudgetPreview:
             codes |= found
     currency = ", ".join(sorted(codes - {"EUR"})) or None
     net: dict[str | None, Decimal] = {}
+    by_month: dict[tuple[date, str | None], Decimal] = {}
     loose = Decimal(0)
     for (month, account, category, inflow), total in totals.sums.items():
         if account not in counted or not first_month <= month <= last_month:
@@ -298,12 +300,13 @@ def _preview(totals: _Totals, today: date) -> BudgetPreview:
             # Uncategorized: money out is spending, money in is reported apart.
             if inflow:
                 loose -= total
-            else:
-                net[None] = net.get(None, Decimal(0)) + total
-            continue
-        parent = totals.parents.get(category)
-        group = totals.names.get(parent or category, totals.names[category])
+                continue
+            group = None
+        else:
+            parent = totals.parents.get(category)
+            group = totals.names.get(parent or category, totals.names[category])
         net[group] = net.get(group, Decimal(0)) + total
+        by_month[month, group] = by_month.get((month, group), Decimal(0)) + total
 
     def average(total: Decimal) -> Decimal:
         value = (total / months).quantize(CENT)
@@ -312,14 +315,16 @@ def _preview(totals: _Totals, today: date) -> BudgetPreview:
             raise ExportFileError(msg)
         return value
 
+    spending = [GroupSpending(g, average(t)) for g, t in net.items() if t > 0]
     return BudgetPreview(
         budget_name=None,
         first_month=first_month,
         last_month=last_month,
         months=months,
         accounts=accounts,
-        spending=[GroupSpending(g, average(t)) for g, t in net.items() if t > 0],
+        spending=spending,
         income_monthly_average=average(-sum((t for t in net.values() if t < 0), Decimal(0))),
         uncategorized_inflow_monthly_average=average(loose),
         currency=currency,
+        monthly_spending=monthly_spending(by_month, spending, first_month, months),
     )

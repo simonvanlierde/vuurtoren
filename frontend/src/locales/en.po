@@ -1759,6 +1759,24 @@ msgstr "Projected flows by year"
 msgid "flows.chartNote"
 msgstr "Income stacks above the axis; expenses, contributions and housing (mortgage + VvE) stack below it. Lighter bars are partial years."
 
+msgid "flows.planActual.heading"
+msgstr "Plan against actual"
+
+msgid "flows.planActual.month"
+msgstr "Month"
+
+msgid "flows.planActual.plan"
+msgstr "Plan"
+
+msgid "flows.planActual.actual"
+msgstr "Actual"
+
+msgid "flows.planActual.difference"
+msgstr "Difference"
+
+msgid "flows.planActual.note"
+msgstr "Actual is the spending Actual Budget or Sure recorded that month, as your last import of it measured. Plan is the expense flows that run that month, at the amounts entered (today's euros). Mortgage payments are in neither. A positive difference means you spent more than planned."
+
 msgid "flows.partialYear"
 msgstr "'{'year'}' ('{'months'}' of 12 months)"
 
@@ -2120,7 +2138,7 @@ msgid "import.chooseTreatment"
 msgstr "Choose a tax treatment for each new account first."
 
 msgid "import.done"
-msgstr "Imported: {created, plural, one {# new account} other {# new accounts}}, {updated} updated, {flows, plural, one {# expense flow} other {# expense flows}}."
+msgstr "Imported: {created, plural, one {# new account} other {# new accounts}}, {updated} updated, {flows, plural, one {# expense flow} other {# expense flows}}, {months, plural, one {# month} other {# months}} of actual spending."
 
 msgid "import.actual.currency"
 msgstr "The budget''s currency is {code}, not EUR. Amounts are not converted."

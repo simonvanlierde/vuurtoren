@@ -59,8 +59,12 @@ def _name(client: TestClient, account_id: int) -> str:
     return next(a["name"] for a in client.get("/api/accounts").json() if a["id"] == account_id)
 
 
-def _state(client: TestClient) -> tuple[list[Any], list[Any]]:
-    return client.get("/api/accounts").json(), client.get("/api/cash-flows").json()
+def _state(client: TestClient) -> tuple[list[Any], list[Any], list[Any]]:
+    return (
+        client.get("/api/accounts").json(),
+        client.get("/api/cash-flows").json(),
+        client.get("/api/actual-months").json(),
+    )
 
 
 def test_new_update_and_skip(client: TestClient) -> None:
@@ -88,8 +92,13 @@ def test_new_update_and_skip(client: TestClient) -> None:
         },
     )
     assert r.status_code == 201, r.text
-    assert r.json() == {"accounts_created": 1, "accounts_updated": 1, "cash_flows_created": 2}
-    accounts, flows = _state(client)
+    assert r.json() == {
+        "accounts_created": 1,
+        "accounts_updated": 1,
+        "cash_flows_created": 2,
+        "actual_months_stored": 0,
+    }
+    accounts, flows, _ = _state(client)
     by_id = {a["id"]: a for a in accounts}
     assert by_id[updated]["manual_value"] == "10500.00"
     assert by_id[skipped]["manual_value"] == "5.00"
@@ -116,6 +125,12 @@ BAD_ROWS = {
         "cash_flows",
         {"household_id": 999, "label": "Bad", "amount_monthly": "1.00"},
     ),
+    "unknown household for a month": (
+        "actual_months",
+        {"household_id": 999, "month": "2026-11-01", "spending": "1.00"},
+    ),
+    # A month is stored by its 1st; any other day would be a second row for the same month.
+    "month not on the 1st": ("actual_months", {"month": "2026-11-15", "spending": "1.00"}),
     "unknown account": ("updates", {"account_id": 999, "manual_value": "1.00"}),
     "debt made positive": ("updates", {"account_id": "debt", "manual_value": "1.00"}),
     # The projection opens on the latest price point, so a new manual_value would be ignored.
@@ -153,6 +168,7 @@ def test_one_bad_row_writes_nothing(client: TestClient, bad: tuple[str, dict[str
         "new_accounts": [{"household_id": hh, "name": "Good", "tax_treatment": "nl.box3_bank"}],
         "updates": [{"account_id": existing, "manual_value": "200.00"}],
         "cash_flows": [{"household_id": hh, "label": "Good", "amount_monthly": "10.00"}],
+        "actual_months": [{"household_id": hh, "month": "2026-10-01", "spending": "10.00"}],
     }
     section, row = bad
     row = {"household_id": hh, **row} if section != "updates" else dict(row)
@@ -167,6 +183,52 @@ def test_one_bad_row_writes_nothing(client: TestClient, bad: tuple[str, dict[str
     if section == "updates" and row["account_id"] in ids.values():
         assert repr(_name(client, row["account_id"])) in str(r.json()["detail"])
     assert _state(client) == before
+
+
+def test_actual_months_are_stored_and_a_reimport_replaces_its_months(client: TestClient) -> None:
+    """Each import stores its months; a month imported again takes the newer total."""
+    hh = _household(client)
+
+    def apply(*months: tuple[str, str]) -> Any:  # noqa: ANN401 -- httpx is not a direct dependency
+        rows = [{"household_id": hh, "month": m, "spending": s} for m, s in months]
+        return client.post(APPLY, json={"actual_months": rows})
+
+    assert apply(("2026-11-01", "1700.00"), ("2026-12-01", "1650.00")).status_code == 201
+    r = apply(("2026-12-01", "1600.00"), ("2027-01-01", "1800.00"))
+    assert r.status_code == 201, r.text
+    assert r.json()["actual_months_stored"] == 2
+    stored = client.get("/api/actual-months").json()
+    assert [(m["household_id"], m["month"], m["spending"]) for m in stored] == [
+        (hh, "2026-11-01", "1700.00"),
+        (hh, "2026-12-01", "1600.00"),
+        (hh, "2027-01-01", "1800.00"),
+    ]
+
+
+def test_actual_months_travel_with_the_export(client: TestClient) -> None:
+    """An export carries the stored months; deleting the household drops them; import restores."""
+    hh = _household(client)
+    assert "actual_months" not in client.get("/api/export").json()
+    month = {"household_id": hh, "month": "2026-12-01", "spending": "1650.00"}
+    assert client.post(APPLY, json={"actual_months": [month]}).status_code == 201
+    doc = client.get("/api/export").json()
+    assert doc["actual_months"] == [month]
+    assert client.delete(f"/api/households/{hh}/all").status_code == 204
+    assert client.get("/api/actual-months").json() == []
+    r = client.post("/api/import", json=doc)
+    assert r.status_code == 201, r.text
+    assert r.json()["imported"]["actual_months"] == 1
+    assert client.get("/api/export").json() == doc
+
+
+def test_an_imported_month_must_belong_to_the_document(client: TestClient) -> None:
+    """A month naming another household is refused before anything is written."""
+    hh = _household(client)
+    doc = client.get("/api/export").json()
+    doc["actual_months"] = [{"household_id": hh + 1, "month": "2026-12-01", "spending": "1.00"}]
+    assert client.delete(f"/api/households/{hh}/all").status_code == 204
+    assert client.post("/api/import", json=doc).status_code == 422
+    assert client.get("/api/households").json() == []
 
 
 def test_the_client_knows_every_owner_taxed_treatment() -> None:

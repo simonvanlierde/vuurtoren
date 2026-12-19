@@ -211,6 +211,24 @@ class PricePointOut(PricePointIn):
     id: domain.Id
 
 
+class ActualMonth(ApiModel):
+    """One month's actual spending, net of refunds, from a budgeting-app import."""
+
+    model_config = ConfigDict(from_attributes=True)
+    household_id: domain.Id
+    month: date
+    """The month's first day."""
+    spending: domain.Amount
+
+    @field_validator("month")
+    @classmethod
+    def _first_of_month(cls, value: date) -> date:
+        if value.day != 1:
+            msg = "a month is stored by its first day"
+            raise ValueError(msg)
+        return value
+
+
 class ManualPriceIn(ApiModel):
     """Request body for /api/price-points/manual: the server does the FX."""
 
@@ -432,6 +450,8 @@ class ExportDocument(ApiModel):
     cash_flows: list[domain.CashFlow]
     milestones: list[domain.Milestone]
     scenarios: list[domain.Scenario]
+    actual_months: list[ActualMonth] = Field(default=[], exclude_if=lambda months: not months)
+    """Left out when empty, so an export from before it existed keeps its bytes."""
 
 
 class ImportDocument(ExportDocument):
@@ -448,6 +468,7 @@ class ImportDocument(ExportDocument):
     cash_flows: list[domain.CashFlow] = []
     milestones: list[domain.Milestone] = []
     scenarios: list[domain.Scenario] = []
+    actual_months: list[ActualMonth] = []
 
     @model_validator(mode="before")
     @classmethod
@@ -515,6 +536,13 @@ class ImportDocument(ExportDocument):
         for p in self.people:
             _check_country(p.tax_residence)
         _check_references(self)
+        for m in self.actual_months:
+            if m.household_id != self.household.id:
+                msg = f"actual month {m.month}: household_id points outside the document"
+                raise ValueError(msg)
+        if len({m.month for m in self.actual_months}) < len(self.actual_months):
+            msg = "two actual months share a month"
+            raise ValueError(msg)
         for s in self.scenarios:
             # The checks a scenario save runs, so a stored scenario can always project.
             try:
@@ -792,6 +820,7 @@ class ImportedCountsOut(ApiModel):
     cash_flows: int
     milestones: int
     scenarios: int
+    actual_months: int
 
 
 class ImportOut(ApiModel):

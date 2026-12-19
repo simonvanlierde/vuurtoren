@@ -1759,6 +1759,24 @@ msgstr "Verwachte stromen per jaar"
 msgid "flows.chartNote"
 msgstr "Inkomen stapelt boven de as; uitgaven, inleg en wonen (hypotheek + VvE) eronder. Lichtere balken zijn onvolledige jaren."
 
+msgid "flows.planActual.heading"
+msgstr "Plan tegenover werkelijk"
+
+msgid "flows.planActual.month"
+msgstr "Maand"
+
+msgid "flows.planActual.plan"
+msgstr "Plan"
+
+msgid "flows.planActual.actual"
+msgstr "Werkelijk"
+
+msgid "flows.planActual.difference"
+msgstr "Verschil"
+
+msgid "flows.planActual.note"
+msgstr "Werkelijk is wat Actual Budget of Sure die maand aan uitgaven vastlegde, zoals je laatste import ervan het mat. Plan is de som van de uitgavenstromen die die maand lopen, tegen de ingevoerde bedragen (euro's van vandaag). Hypotheeklasten zitten in geen van beide. Een positief verschil betekent dat je meer uitgaf dan gepland."
+
 msgid "flows.partialYear"
 msgstr "'{'year'}' ('{'months'}' van 12 maanden)"
 
@@ -2120,7 +2138,7 @@ msgid "import.chooseTreatment"
 msgstr "Kies eerst voor elke nieuwe rekening een fiscale behandeling."
 
 msgid "import.done"
-msgstr "Geïmporteerd: {created, plural, one {# nieuwe rekening} other {# nieuwe rekeningen}}, {updated} bijgewerkt, {flows, plural, one {# uitgavenstroom} other {# uitgavenstromen}}."
+msgstr "Geïmporteerd: {created, plural, one {# nieuwe rekening} other {# nieuwe rekeningen}}, {updated} bijgewerkt, {flows, plural, one {# uitgavenstroom} other {# uitgavenstromen}}, {months, plural, one {# maand} other {# maanden}} werkelijke uitgaven."
 
 msgid "import.actual.currency"
 msgstr "De valuta van het budget is {code}, niet EUR. Bedragen worden niet omgerekend."

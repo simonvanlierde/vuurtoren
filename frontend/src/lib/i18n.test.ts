@@ -26,6 +26,7 @@ describe("catalogs", () => {
   // that reads the same in both catalogs is an English string left in the Dutch UI.
   const SAME_IN_BOTH = new Set([
     "nav.plan",
+    "flows.planActual.plan",
     "demo.gate.title",
     "settings.household.fiscalPartners",
     "editor.person.usPerson",

@@ -7,7 +7,7 @@ taken from the zip's headers.
 
 import time
 import zipfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 from io import BytesIO
@@ -26,6 +26,8 @@ MAX_LINE = 1024 * 1024
 READ_SECONDS = 5
 """How long reading one export may take before it is refused."""
 CENT = Decimal("0.01")
+MONTH_LIMIT = Decimal(10**13)
+"""domain.Amount's bound, so a month the preview lists is one the apply can store."""
 
 
 class ExportFileError(ValueError):
@@ -56,6 +58,15 @@ class GroupSpending:
 
 
 @dataclass(frozen=True)
+class MonthSpending:
+    """One month's spending over the groups the import brings in as flows, net of refunds."""
+
+    month: date
+    """The month's first day."""
+    spending: Decimal
+
+
+@dataclass(frozen=True)
 class BudgetPreview:
     """What an export would bring in. Amounts are in the export's own currency."""
 
@@ -73,6 +84,8 @@ class BudgetPreview:
     """Inflows with no category: neither income nor a refund, so the user decides."""
     currency: str | None = None
     """The currency codes other than EUR, comma-separated: amounts are not converted."""
+    monthly_spending: list[MonthSpending] = field(default_factory=list)
+    """Every month of the window, oldest first; they add up to the spending averaged."""
 
 
 def _open(data: bytes) -> zipfile.ZipFile:
@@ -218,3 +231,25 @@ def window(days: Iterable[date], today: date) -> tuple[date, date, int] | None:
     first_month = max(month_start(first, 0 if first.day == 1 else 1), month_start(last_month, -11))
     months = (last_month.year - first_month.year) * 12 + last_month.month - first_month.month + 1
     return (first_month, last_month, months) if months >= 1 else None
+
+
+def monthly_spending(
+    nets: dict[tuple[date, str | None], Decimal],
+    spending: list[GroupSpending],
+    first_month: date,
+    months: int,
+) -> list[MonthSpending]:
+    """Each month's net spending, keyed (month, group), over the groups that spent on average.
+
+    Those are the groups the client turns into expense flows, so the months average to
+    what the import brings in. A month with nothing spent is 0, not missing.
+    """
+    kept = {g.group for g in spending if g.monthly_average > 0}
+    totals = {month_start(first_month, i): Decimal(0) for i in range(months)}
+    for (month, group), net in nets.items():
+        if group in kept and month in totals:
+            totals[month] += net
+    if any(abs(total) > MONTH_LIMIT for total in totals.values()):
+        msg = f"A month's spending is an amount past {MONTH_LIMIT:,}."
+        raise ExportFileError(msg)
+    return [MonthSpending(month, total.quantize(CENT)) for month, total in totals.items()]

@@ -41,6 +41,10 @@ const preview: BudgetPreview = {
   income_monthly_average: "3123.45",
   uncategorized_inflow_monthly_average: "0.00",
   currency: null,
+  monthly_spending: [
+    { month: "2026-01-01", spending: "1690.61" },
+    { month: "2026-02-01", spending: "1702.00" },
+  ],
 };
 
 test("the suggested kind is the default, and a closed account is skipped", () => {
@@ -156,4 +160,14 @@ test("an account no kind fits is skipped, and a debt keeps its negative balance"
   expect(body.new_accounts?.map((a) => [a.name, a.kind, a.manual_value])).toEqual([
     ["Gull Card", "debt", "-450.00"],
   ]);
+});
+
+test("every month of the window is sent, whichever spending mode is picked", () => {
+  for (const mode of ["groups", "total"] as const) {
+    const body = applyBody(preview, {}, mode, 1, "Total", "Uncategorized");
+    expect(body.actual_months).toEqual([
+      { household_id: 1, month: "2026-01-01", spending: "1690.61" },
+      { household_id: 1, month: "2026-02-01", spending: "1702.00" },
+    ]);
+  }
 });

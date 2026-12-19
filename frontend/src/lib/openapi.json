@@ -1513,6 +1513,29 @@
         }
       }
     },
+    "/api/actual-months": {
+      "get": {
+        "summary": "List Actual Months",
+        "description": "Every stored month of actual spending, oldest first.",
+        "operationId": "list_actual_months_api_actual_months_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ActualMonth-Output"
+                  },
+                  "type": "array",
+                  "title": "Response List Actual Months Api Actual Months Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/tax-config": {
       "get": {
         "summary": "Get Tax Config",
@@ -2302,6 +2325,71 @@
         "title": "AccountValueIn",
         "description": "A new `manual_value` for an existing MANUAL account with no price points."
       },
+      "ActualMonth-Input": {
+        "properties": {
+          "household_id": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": -9007199254740991.0,
+            "title": "Household Id"
+          },
+          "month": {
+            "type": "string",
+            "format": "date",
+            "title": "Month",
+            "description": "The month's first day."
+          },
+          "spending": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000000000000.0,
+                "minimum": -10000000000000.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Spending"
+          }
+        },
+        "type": "object",
+        "required": [
+          "household_id",
+          "month",
+          "spending"
+        ],
+        "title": "ActualMonth",
+        "description": "One month's actual spending, net of refunds, from a budgeting-app import."
+      },
+      "ActualMonth-Output": {
+        "properties": {
+          "household_id": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": -9007199254740991.0,
+            "title": "Household Id"
+          },
+          "month": {
+            "type": "string",
+            "format": "date",
+            "title": "Month",
+            "description": "The month's first day."
+          },
+          "spending": {
+            "type": "string",
+            "title": "Spending"
+          }
+        },
+        "type": "object",
+        "required": [
+          "household_id",
+          "month",
+          "spending"
+        ],
+        "title": "ActualMonth",
+        "description": "One month's actual spending, net of refunds, from a budgeting-app import."
+      },
       "AssumptionsIn": {
         "properties": {
           "inflation": {
@@ -2525,6 +2613,13 @@
               }
             ],
             "title": "Currency"
+          },
+          "monthly_spending": {
+            "items": {
+              "$ref": "#/components/schemas/MonthSpending"
+            },
+            "type": "array",
+            "title": "Monthly Spending"
           }
         },
         "type": "object",
@@ -3243,6 +3338,15 @@
             },
             "type": "array",
             "title": "Scenarios"
+          },
+          "actual_months": {
+            "items": {
+              "$ref": "#/components/schemas/ActualMonth-Output"
+            },
+            "type": "array",
+            "title": "Actual Months",
+            "description": "Left out when empty, so an export from before it existed keeps its bytes.",
+            "default": []
           }
         },
         "type": "object",
@@ -3928,13 +4032,18 @@
           "cash_flows_created": {
             "type": "integer",
             "title": "Cash Flows Created"
+          },
+          "actual_months_stored": {
+            "type": "integer",
+            "title": "Actual Months Stored"
           }
         },
         "type": "object",
         "required": [
           "accounts_created",
           "accounts_updated",
-          "cash_flows_created"
+          "cash_flows_created",
+          "actual_months_stored"
         ],
         "title": "ImportApplied",
         "description": "How many rows the import wrote."
@@ -3963,6 +4072,14 @@
             },
             "type": "array",
             "title": "Cash Flows",
+            "default": []
+          },
+          "actual_months": {
+            "items": {
+              "$ref": "#/components/schemas/ActualMonth-Input"
+            },
+            "type": "array",
+            "title": "Actual Months",
             "default": []
           }
         },
@@ -4027,6 +4144,14 @@
             "type": "array",
             "title": "Scenarios",
             "default": []
+          },
+          "actual_months": {
+            "items": {
+              "$ref": "#/components/schemas/ActualMonth-Input"
+            },
+            "type": "array",
+            "title": "Actual Months",
+            "default": []
           }
         },
         "type": "object",
@@ -4082,6 +4207,10 @@
           "scenarios": {
             "type": "integer",
             "title": "Scenarios"
+          },
+          "actual_months": {
+            "type": "integer",
+            "title": "Actual Months"
           }
         },
         "type": "object",
@@ -4091,7 +4220,8 @@
           "price_points",
           "cash_flows",
           "milestones",
-          "scenarios"
+          "scenarios",
+          "actual_months"
         ],
         "title": "ImportedCountsOut",
         "description": "Rows written per section."
@@ -4930,6 +5060,26 @@
         ],
         "title": "MonteCarloOut",
         "description": "/api/project at n_runs > 1: percentile bands, not n_runs x n_months of JSON."
+      },
+      "MonthSpending": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "format": "date",
+            "title": "Month"
+          },
+          "spending": {
+            "type": "string",
+            "title": "Spending"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "spending"
+        ],
+        "title": "MonthSpending",
+        "description": "One month's spending over the groups the import brings in as flows, net of refunds."
       },
       "Person-Input": {
         "properties": {

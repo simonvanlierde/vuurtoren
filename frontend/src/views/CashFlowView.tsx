@@ -19,21 +19,23 @@ import {
   type InlineOverrides,
   type ProjectRequestBody,
   useAccounts,
+  useActualMonths,
   useCashFlows,
   useHouseholds,
   usePeople,
   useProjection,
 } from "../lib/api";
 import { SERIES as PALETTE } from "../lib/chartColors";
-import { todayLocal } from "../lib/dates";
+import { monthName, todayLocal } from "../lib/dates";
 import {
   aggregateFlowsByYear,
   isPartialYear,
   type YearlyFlowTotals,
   yearLabel,
 } from "../lib/flowTotals";
-import { useT } from "../lib/i18n";
+import { useLocale, useT } from "../lib/i18n";
 import { formatCents, formatEuroTick, formatMoney } from "../lib/money";
+import { planVersusActual } from "../lib/planVsActual";
 import { BELOW_SM, useMediaQuery } from "../lib/useMediaQuery";
 
 /** A partial year's bars, lighter than a whole year's. 0.75 is the lowest step that keeps
@@ -80,7 +82,9 @@ export function CashFlowView() {
   const people = usePeople();
   const accounts = useAccounts();
   const cashFlows = useCashFlows();
+  const actualMonths = useActualMonths();
   const household = households.data?.[0];
+  const [locale] = useLocale();
 
   const [editing, setEditing] = useState<{ flow: CashFlow | null } | null>(null);
   const [preview, setPreview] = useState<InlineOverrides | null>(null);
@@ -111,6 +115,10 @@ export function CashFlowView() {
   );
 
   const narrow = useMediaQuery(BELOW_SM);
+
+  const planActual = household
+    ? planVersusActual(household.id, cashFlows.data ?? [], actualMonths.data ?? [])
+    : [];
 
   if (projection.isLoading) {
     return <p className="p-8">{t("today.loading")}</p>;
@@ -332,6 +340,53 @@ export function CashFlowView() {
           </div>
         )}
       </section>
+
+      {planActual.length > 0 && (
+        <section aria-labelledby="plan-actual-heading">
+          <h2
+            id="plan-actual-heading"
+            className="text-sm uppercase tracking-wide text-ink-navy/70 dark:text-paper/60"
+          >
+            {t("flows.planActual.heading")}
+          </h2>
+          <DataTable
+            className="mt-2"
+            caption={t("flows.planActual.heading")}
+            rows={planActual}
+            rowKey={(r) => r.month}
+            columns={[
+              {
+                header: t("flows.planActual.month"),
+                title: true,
+                cell: (r) => monthName(r.month, locale),
+              },
+              {
+                header: t("flows.planActual.plan"),
+                numeric: true,
+                cell: (r) => <span className="tabular-nums">{formatCents(r.planCents)}</span>,
+              },
+              {
+                header: t("flows.planActual.actual"),
+                numeric: true,
+                cell: (r) => <span className="tabular-nums">{formatCents(r.actualCents)}</span>,
+              },
+              {
+                header: t("flows.planActual.difference"),
+                numeric: true,
+                cell: (r) => (
+                  <span className="tabular-nums">
+                    {r.differenceCents > 0 ? "+" : ""}
+                    {formatCents(r.differenceCents)}
+                  </span>
+                ),
+              },
+            ]}
+          />
+          <p className="mt-2 max-w-prose text-sm text-ink-navy/70 dark:text-paper/60">
+            {t("flows.planActual.note")}
+          </p>
+        </section>
+      )}
 
       {!projectionFailed && (
         <section aria-labelledby="cash-flow-chart-heading">

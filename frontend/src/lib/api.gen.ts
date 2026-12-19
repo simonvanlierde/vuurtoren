@@ -537,6 +537,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/actual-months": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Actual Months
+         * @description Every stored month of actual spending, oldest first.
+         */
+        get: operations["list_actual_months_api_actual_months_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tax-config": {
         parameters: {
             query?: never;
@@ -870,6 +890,38 @@ export interface components {
             manual_value: number | string;
         };
         /**
+         * ActualMonth
+         * @description One month's actual spending, net of refunds, from a budgeting-app import.
+         */
+        "ActualMonth-Input": {
+            /** Household Id */
+            household_id: number;
+            /**
+             * Month
+             * Format: date
+             * @description The month's first day.
+             */
+            month: string;
+            /** Spending */
+            spending: number | string;
+        };
+        /**
+         * ActualMonth
+         * @description One month's actual spending, net of refunds, from a budgeting-app import.
+         */
+        "ActualMonth-Output": {
+            /** Household Id */
+            household_id: number;
+            /**
+             * Month
+             * Format: date
+             * @description The month's first day.
+             */
+            month: string;
+            /** Spending */
+            spending: string;
+        };
+        /**
          * AssumptionsIn
          * @description Economy-wide assumptions for one projection run.
          */
@@ -983,6 +1035,8 @@ export interface components {
             uncategorized_inflow_monthly_average: string;
             /** Currency */
             currency?: string | null;
+            /** Monthly Spending */
+            monthly_spending?: components["schemas"]["MonthSpending"][];
         };
         /**
          * BuyProperty
@@ -1283,6 +1337,12 @@ export interface components {
             milestones: components["schemas"]["Milestone-Output"][];
             /** Scenarios */
             scenarios: components["schemas"]["Scenario-Output"][];
+            /**
+             * Actual Months
+             * @description Left out when empty, so an export from before it existed keeps its bytes.
+             * @default []
+             */
+            actual_months?: components["schemas"]["ActualMonth-Output"][];
         };
         /**
          * ExportFileIn
@@ -1639,6 +1699,8 @@ export interface components {
             accounts_updated: number;
             /** Cash Flows Created */
             cash_flows_created: number;
+            /** Actual Months Stored */
+            actual_months_stored: number;
         };
         /**
          * ImportApplyIn
@@ -1660,6 +1722,11 @@ export interface components {
              * @default []
              */
             cash_flows?: components["schemas"]["CashFlowIn"][];
+            /**
+             * Actual Months
+             * @default []
+             */
+            actual_months?: components["schemas"]["ActualMonth-Input"][];
         };
         /**
          * ImportDocument
@@ -1706,6 +1773,11 @@ export interface components {
              * @default []
              */
             scenarios?: components["schemas"]["Scenario-Input"][];
+            /**
+             * Actual Months
+             * @default []
+             */
+            actual_months?: components["schemas"]["ActualMonth-Input"][];
         };
         /**
          * ImportOut
@@ -1733,6 +1805,8 @@ export interface components {
             milestones: number;
             /** Scenarios */
             scenarios: number;
+            /** Actual Months */
+            actual_months: number;
         };
         /**
          * IncomeChange
@@ -2030,6 +2104,19 @@ export interface components {
             flow_totals: components["schemas"]["FlowTotalsOut"];
             fire: components["schemas"]["MonteCarloFireOut"];
             spending_cuts: components["schemas"]["SpendingCutsOut"];
+        };
+        /**
+         * MonthSpending
+         * @description One month's spending over the groups the import brings in as flows, net of refunds.
+         */
+        MonthSpending: {
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /** Spending */
+            spending: string;
         };
         /**
          * Person
@@ -4445,6 +4532,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_actual_months_api_actual_months_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActualMonth-Output"][];
                 };
             };
         };

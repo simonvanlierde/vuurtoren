@@ -407,3 +407,13 @@ def test_a_programming_slip_is_not_reported_as_a_bad_file(monkeypatch: pytest.Mo
     with pytest.raises(ValueError, match="a bug") as caught:
         read_actual_export(FIXTURE.read_bytes(), TODAY)
     assert not isinstance(caught.value, ExportFileError)
+
+
+def test_monthly_spending_covers_the_window() -> None:
+    """One total per month of the window, over the groups the import turns into flows.
+
+    Together they are the window's spending: 12 x 1250.00 housing + 5227.58 usual expenses.
+    """
+    p = read_actual_export(FIXTURE.read_bytes(), TODAY)
+    assert [m.month for m in p.monthly_spending] == [date(2026, i, 1) for i in range(1, 13)]
+    assert sum(m.spending for m in p.monthly_spending) == Decimal("20227.58")

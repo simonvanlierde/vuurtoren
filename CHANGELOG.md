@@ -12,6 +12,9 @@ All notable changes to vuurtoren are listed here. The format follows
   preview and mapping as the Actual Budget import. Spending follows Sure's own budget rule,
   except that investment contributions and loan payments are left out: the plan's accounts
   already hold them.
+- An Actual Budget or Sure import now keeps each month's spending, and Flows sets the last
+  twelve months beside the plan's expense flows for the same month, with the difference.
+  An export carries those months, and an export without them still imports.
 
 ### Changed
 
