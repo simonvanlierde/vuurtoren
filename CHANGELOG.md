@@ -18,8 +18,9 @@ All notable changes to vuurtoren are listed here. The format follows
 
 ### Fixed
 
-- Early retirement no longer pays a residual income from a salary a stored Retire milestone
-  already stopped, so a later retirement date cannot read richer than the plan.
+- Early retirement keeps a stored Retire milestone's stop: it pays no residual income from
+  a salary that milestone already stopped, and a stored Retire after the retirement date
+  ends the residual too, so retiring earlier can no longer read richer than the plan.
 - The FI date shown beside the early-retirement answer is the retired plan's expected path,
   not one random simulated path, and names the plan's own withdrawal rate instead of 4%.
 - A negative income after stopping (`residual_monthly`) is refused with a 422.

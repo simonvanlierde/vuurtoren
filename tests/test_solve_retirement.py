@@ -432,6 +432,53 @@ def test_a_stored_retire_leaves_no_income_to_cut(stored: date) -> None:
     assert (later == plan) is (stored < date(2036, 3, 1))
 
 
+def _with_stored_retire(timing: str) -> tuple[PlanInput, int]:
+    """`_plan()` with a stored Retire for person 1 in January 2036, and that month's index.
+
+    By date or by age: person 1 was born in January 1990, so 46 is the same month.
+    """
+    plan = _plan()
+    stored = Milestone(id=9, household_id=1, label="Retire", params=Retire(person_id=1))
+    if timing == "age":
+        stored = stored.model_copy(update={"age_person_id": 1, "age_years": 46})
+    else:
+        stored = stored.model_copy(update={"on_date": date(2036, 1, 1)})
+    plan = replace(plan, milestones=[stored])
+    return plan, _month_of(plan, date(2036, 1, 1))
+
+
+@pytest.mark.parametrize("timing", ["date", "age"])
+@pytest.mark.parametrize("gap", [1, 2, 3])
+def test_a_later_stored_retire_ends_the_residual(timing: str, gap: int) -> None:
+    """A stored Retire after the retirement month ends the residual too, at every gap.
+
+    The residual (3000) is less than the salary (5000) it replaces until the stored stop,
+    so retiring earlier must end poorer than the plan, never richer.
+    """
+    plan, stop = _with_stored_retire(timing)
+    retired = retire_at(plan, stop - gap, person_ids=[1], residual_monthly=Decimal(3000))
+    assert project(retired).net_worth[0, -1] < project(plan).net_worth[0, -1]
+
+
+@pytest.mark.parametrize("timing", ["date", "age"])
+def test_success_never_falls_as_retirement_nears_a_stored_retire(timing: str) -> None:
+    """Retiring later is never worse, also across the month of a stored Retire."""
+    plan, stop = _with_stored_retire(timing)
+    odds = [
+        retirement_success(
+            plan,
+            at_month=month,
+            n_runs=50,
+            seed=1,
+            person_ids=[1],
+            residual_monthly=Decimal(3000),
+        ).achieved
+        or 0.0
+        for month in range(stop - 3, stop + 2)
+    ]
+    assert odds == sorted(odds)
+
+
 def test_retirement_solves_apply_the_tax_overrides() -> None:
     """A heavier Box 3 pushes the solved date back and the FI date at a fixed date out."""
     plan = _plan()

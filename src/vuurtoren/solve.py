@@ -384,7 +384,8 @@ def retire_at(
     joint flows keep flowing, and so does owned income whose first payment falls in or
     after the retirement month (their own AOW). A flow that ended before it is left alone,
     and so is one a stored `Retire` already stopped by then: the engine stops it by id at
-    runtime, so its residual copy would otherwise pay again. Nothing to retire from
+    runtime, so its residual copy would otherwise pay again. A stored `Retire` after the
+    retirement month ends the person's residual in its month. Nothing to retire from
     returns the plan untouched rather than dividing by zero.
 
     `PlanInput` carries `start`, not a month list, so the date is arithmetic: no
@@ -393,7 +394,16 @@ def retire_at(
     zero = plan.start.year * 12 + (plan.start.month - 1) + month_index
     on_date = date(zero // 12, zero % 12 + 1, 1)
     after = date((zero + 1) // 12, (zero + 1) % 12 + 1, 1)
-    stopped = _stopped_by_retire(plan, on_date)
+    stored = _stored_retires(plan)
+    # Income a stored Retire stopped by this month, by the engine's rule: the person's
+    # own income first paying before the month it fires in.
+    stopped = {
+        f.id
+        for fire, person_id in stored
+        if fire <= on_date
+        for f in plan.cash_flows
+        if f.kind is CashFlowKind.INCOME and f.owner_person_id == person_id and pays_before(f, fire)
+    }
     owned = [
         f
         for f in plan.cash_flows
@@ -430,18 +440,34 @@ def retire_at(
         )
         for i, f in enumerate(owned)
     ]
+    # A later stored Retire ends the residual too. The engine would stop it only from two
+    # months after the retirement month: one month after, the copy first pays in the
+    # Retire's own month, so it does not count as income from before it.
+    ends = [
+        (fire, residual[f.id].id)
+        for fire, person_id in stored
+        if fire > on_date
+        for f in owned
+        if f.owner_person_id == person_id
+    ]
+    added += [
+        Milestone(
+            id=-(len(owned) + j + 1),
+            household_id=plan.household.id,
+            label=f"stored retire ends {flow_id}",
+            on_date=fire,
+            params=IncomeChange(cash_flow_id=flow_id, new_amount_monthly=Decimal(0)),
+        )
+        for j, (fire, flow_id) in enumerate(ends)
+    ]
     flows = [ended.get(f.id, f) for f in plan.cash_flows] + list(residual.values())
     return replace(plan, cash_flows=flows, milestones=[*plan.milestones, *added])
 
 
-def _stopped_by_retire(plan: PlanInput, by: date) -> set[int]:
-    """Income flows a stored `Retire` already stopped by `by`'s month.
-
-    The engine's rule (`_fire_milestone`): the person's own income first paying before
-    the month the milestone fires in.
-    """
+def _stored_retires(plan: PlanInput) -> list[tuple[date, int]]:
+    """Each stored `Retire`'s firing month and person, timed as the engine times it."""
     people = {p.id: p for p in plan.people}
-    stopped: set[int] = set()
+    fires: list[tuple[date, int]] = []
     for m in plan.milestones:
         if not isinstance(m.params, Retire):
             continue
@@ -451,15 +477,8 @@ def _stopped_by_retire(plan: PlanInput, by: date) -> set[int]:
             fire = date(person.birth_date.year + m.age_years, person.birth_date.month, 1)
         else:
             continue  # The engine refuses it with a reason; nothing to stop here.
-        if fire <= by:
-            stopped.update(
-                f.id
-                for f in plan.cash_flows
-                if f.kind is CashFlowKind.INCOME
-                and f.owner_person_id == m.params.person_id
-                and pays_before(f, fire)
-            )
-    return stopped
+        fires.append((fire, m.params.person_id))
+    return fires
 
 
 def _expected_fi_date(

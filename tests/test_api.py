@@ -2510,30 +2510,45 @@ def test_a_projection_can_retire_people_on_a_date(client: TestClient) -> None:
 
 
 def test_retiring_after_a_stored_retire_revives_no_income(client: TestClient) -> None:
-    """A `retire` after a stored Retire has no salary left to cut.
+    """A `retire` after a stored Retire has no salary left to cut; one before it does.
 
-    The plan is unchanged, not paid the residual again.
+    After it, the plan is unchanged, not paid the residual again, so its odds are the
+    plan's own. Before it, the salary drops to the residual until the stored stop, so the
+    odds can only be lower, and with a volatile pot they are strictly lower.
     """
     hh_id, person_id = _seed_retirable_household(client)
+    client.post(
+        "/api/accounts",
+        json={
+            "household_id": hh_id,
+            "name": "Big equity",
+            "kind": "equity",
+            "tax_treatment": "nl.box3_investment",
+            "manual_value": "300000.00",
+            "return_assumption": 0.05,
+            "volatility_assumption": 0.2,
+        },
+    )
     client.post(
         "/api/milestones",
         json={
             "household_id": hh_id,
             "label": "Retire",
-            "on_date": "2030-01-01",
+            "on_date": "2040-01-01",
             "params": {"type": "retire", "person_id": person_id},
         },
     )
     base = {"start": "2026-01-01"}
-    retire = {"person_ids": [person_id], "residual_monthly": "1000", "at_date": "2036-03-01"}
+    after = {"person_ids": [person_id], "residual_monthly": "1000", "at_date": "2045-01-01"}
     plan = client.post("/api/project", json=base).json()
-    retired = client.post("/api/project", json={**base, "retire": retire}).json()
+    retired = client.post("/api/project", json={**base, "retire": after}).json()
     assert retired["net_worth"] == plan["net_worth"]
-    odds = {**base, **retire, "n_runs": 10}
-    plan_odds = client.post("/api/retirement", json={**odds, "at_date": "2029-01-01"}).json()
-    late_odds = client.post("/api/retirement", json=odds).json()
-    # Retiring in 2029 still cuts the salary to the residual; in 2036 there is none to cut.
-    assert late_odds["achieved"] <= plan_odds["achieved"]
+    odds = {**base, **after, "n_runs": 200}
+    late = client.post("/api/retirement", json=odds).json()["achieved"]
+    early = client.post("/api/retirement", json={**odds, "at_date": "2035-01-01"}).json()[
+        "achieved"
+    ]
+    assert 0 < early < late < 1
 
 
 def test_the_retirement_fi_date_is_the_expected_path_the_report_prints(
