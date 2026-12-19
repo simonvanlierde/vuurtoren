@@ -8,12 +8,21 @@
  */
 export type ResidualUnit = "eur" | "pct_salary" | "pct_expenses";
 
+/** The input's bounds per unit. A percentage is at most 100: the server refuses a share
+ * above 1, and spending more than all of it is not a residual. */
+export const RESIDUAL_INPUT: Record<ResidualUnit, { min: number; max?: number; step: number }> = {
+  eur: { min: 0, step: 50 },
+  pct_salary: { min: 0, max: 100, step: 5 },
+  pct_expenses: { min: 0, max: 100, step: 5 },
+};
+
 export function residualFields(
   value: number,
   unit: ResidualUnit,
   expenses: number,
 ): { residual_monthly: string } | { residual_share: string } {
-  const v = Math.max(0, value);
+  const { min, max = Number.POSITIVE_INFINITY } = RESIDUAL_INPUT[unit];
+  const v = Math.min(max, Math.max(min, value));
   if (unit === "pct_salary") return { residual_share: String(v / 100) };
   const amount = unit === "eur" ? v : (v * expenses) / 100;
   return { residual_monthly: (Math.round(amount * 100) / 100).toFixed(2) };

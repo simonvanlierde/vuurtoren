@@ -85,3 +85,14 @@ test("an early-retirement report prints the date found and both plans", async ({
     await request.delete(`/api/cash-flows/${flow.id}`);
   }
 });
+
+test("a new residual unit starts from zero, and a percentage stops at 100", async ({ page }) => {
+  await page.goto("/#plan");
+  await page.getByRole("tab", { name: "Early retirement" }).click();
+  const amount = page.locator("#retire-residual");
+  await amount.fill("500");
+  await page.getByRole("combobox", { name: "Afterwards I earn" }).selectOption("pct_salary");
+  // 500 euros is not 500 % of a salary.
+  await expect(amount).toHaveValue("0");
+  await expect(amount).toHaveAttribute("max", "100");
+});

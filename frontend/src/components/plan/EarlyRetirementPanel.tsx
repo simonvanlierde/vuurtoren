@@ -20,7 +20,7 @@ import {
   useProjection,
   useRetirement,
 } from "../../lib/api";
-import { type ResidualUnit, residualFields } from "../../lib/baristaResidual";
+import { RESIDUAL_INPUT, type ResidualUnit, residualFields } from "../../lib/baristaResidual";
 import { monthsFromNow } from "../../lib/dates";
 import {
   liveEdits,
@@ -268,14 +268,18 @@ export function EarlyRetirementPanel({ plan }: { plan: ReturnType<typeof usePlan
             <input
               id="retire-residual"
               type="number"
-              step="50"
+              {...RESIDUAL_INPUT[unit]}
               value={residual}
               onChange={(e) => setResidual(e.target.value)}
               className={`${FIELD_CLS} mt-0 w-24`}
             />
             <select
               value={unit}
-              onChange={(e) => setUnit(e.target.value as ResidualUnit)}
+              onChange={(e) => {
+                setUnit(e.target.value as ResidualUnit);
+                // 500 euros is not 500 % of a salary: a new unit starts from nothing.
+                setResidual("0");
+              }}
               aria-label={t("plan.retire.residual")}
               className="border-input rounded border bg-transparent px-2 py-1 text-sm"
             >

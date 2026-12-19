@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { residualFields } from "./baristaResidual";
+import { RESIDUAL_INPUT, residualFields } from "./baristaResidual";
 
 const expenses = 3000;
 
@@ -28,5 +28,18 @@ describe("residualFields", () => {
   it("floors at zero — a negative residual is not a thing", () => {
     expect(residualFields(-10, "eur", expenses)).toEqual({ residual_monthly: "0.00" });
     expect(residualFields(-10, "pct_salary", expenses)).toEqual({ residual_share: "0" });
+  });
+
+  it("caps a percentage at 100, so an over-full share never reaches the server", () => {
+    expect(residualFields(150, "pct_salary", expenses)).toEqual({ residual_share: "1" });
+    expect(residualFields(150, "pct_expenses", expenses)).toEqual({ residual_monthly: "3000.00" });
+  });
+});
+
+describe("RESIDUAL_INPUT", () => {
+  it("bounds a percentage at 0 to 100 and an amount at 0", () => {
+    expect(RESIDUAL_INPUT.pct_salary).toEqual({ min: 0, max: 100, step: 5 });
+    expect(RESIDUAL_INPUT.pct_expenses).toEqual({ min: 0, max: 100, step: 5 });
+    expect(RESIDUAL_INPUT.eur).toEqual({ min: 0, step: 50 });
   });
 });
