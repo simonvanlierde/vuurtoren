@@ -974,8 +974,8 @@ export interface components {
             usd_to_eur?: number | string;
             /**
              * Pension Draw
-             * @description Whether the unlocked pension and lijfrente pots are sold before the other
-             *     investments, after them, or alongside them. See `domain.PensionDraw`.
+             * @description Whether the unlocked pension pots are sold before the other investments, after
+             *     them, or alongside them. See `domain.PensionDraw`.
              * @default alongside
              * @enum {string}
              */

@@ -7,6 +7,7 @@ import {
   DEFAULT_INFLATION,
   DEFAULT_PENSION_DRAW,
   DEFAULT_SWR,
+  hasPensionPot,
   type PlanInputs,
   parseFloor,
   planRequest,
@@ -125,3 +126,16 @@ test("the slider defaults match the server's AssumptionsIn defaults", () => {
   // The default draw order sends nothing too.
   expect(server.pension_draw.default).toBe(DEFAULT_PENSION_DRAW);
 });
+
+test.each([
+  [[{ kind: "pension", tax_treatment: "nl.box1_pension" }], true],
+  [[{ kind: "equity", tax_treatment: "nl.box1_pension" }], true],
+  [[{ kind: "equity", tax_treatment: "at.pension_own" }], true],
+  [[{ kind: "equity", tax_treatment: "nl.box3_investment" }], false],
+  [[], false],
+])(
+  "hasPensionPot(%j) is %s: the draw order only matters with a pot to order",
+  (accounts, expected) => {
+    expect(hasPensionPot(accounts)).toBe(expected);
+  },
+);

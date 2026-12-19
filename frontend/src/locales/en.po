@@ -416,10 +416,10 @@ msgid "plan.assumptions.guardrailCut"
 msgstr "Cut spending by"
 
 msgid "plan.assumptions.pensionDraw"
-msgstr "Draw pension and lijfrente"
+msgstr "Pension draw order"
 
 msgid "plan.assumptions.pensionDrawHint"
-msgstr "When spending needs more than your cash, this decides which pots are sold first. Only a pension or lijfrente you can already draw counts. Its payouts are Box 1 income; other investments stay in Box 3."
+msgstr "When spending needs more than your cash, this decides whether a pension you can already draw is sold before your other investments, after them, or together with them. Pension payouts and other investments are usually taxed differently, so the order changes which tax you pay in which year."
 
 msgid "plan.assumptions.pensionDrawAlongside"
 msgstr "Together with other investments"

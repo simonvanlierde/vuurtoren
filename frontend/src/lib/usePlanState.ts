@@ -4,9 +4,11 @@ import { useMemo, useState } from "react";
 import {
   type Household,
   type InlineOverrides,
+  OWNER_TAXED_TREATMENTS,
   type PlanRequestBody,
   type ProjectAssumptions,
   type ProjectRequestBody,
+  useAccounts,
   useHouseholds,
 } from "./api";
 import { monthsAfter, todayLocal } from "./dates";
@@ -27,6 +29,11 @@ export const DEFAULT_GUARDRAIL_CUT = 0.1;
 export const DEFAULT_PENSION_DRAW = "alongside";
 
 export type PensionDraw = NonNullable<ProjectAssumptions["pension_draw"]>;
+
+/** Whether any account is a pot `pension_draw` orders: the engine's rule, PENSION by kind or
+ * a wrapper every regime keeps out of the sweep (`OWNER_TAXED_TREATMENTS`). */
+export const hasPensionPot = (accounts: { kind: string; tax_treatment: string }[]): boolean =>
+  accounts.some((a) => a.kind === "pension" || OWNER_TAXED_TREATMENTS.includes(a.tax_treatment));
 
 export type PlanInputs = {
   start: string;
@@ -93,6 +100,7 @@ export function scenarioBody(request: ProjectRequestBody): ProjectRequestBody {
 
 export function usePlanState() {
   const households = useHouseholds();
+  const accounts = useAccounts();
   const household: Household | undefined = households.data?.[0];
 
   const start = useMemo(() => monthsAfter(todayLocal(), 0), []);
@@ -245,6 +253,8 @@ export function usePlanState() {
     setGuardrailCut,
     pensionDraw,
     setPensionDraw,
+    // The draw order is offered only to a household with a pot for it to order.
+    pensionPot: hasPensionPot(accounts.data ?? []),
     assumptionsAreDefault,
     resetAssumptions,
     realTerms,

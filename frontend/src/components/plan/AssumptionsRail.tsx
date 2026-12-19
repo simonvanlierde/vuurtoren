@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { useT } from "../../lib/i18n";
 import { formatPercent, parsePercentInput, percentInputText } from "../../lib/money";
 import { FROM_LG, useMediaQuery } from "../../lib/useMediaQuery";
-import type { PensionDraw, usePlanState } from "../../lib/usePlanState";
+import { DEFAULT_PENSION_DRAW, type PensionDraw, type usePlanState } from "../../lib/usePlanState";
 import { CheckboxField, Field, SelectField } from "../editor/fields";
 import { ShareButton } from "./ShareButton";
 
@@ -125,7 +125,9 @@ export function AssumptionsRail({ plan }: { plan: ReturnType<typeof usePlanState
   // A `<details>` cannot be forced open by CSS, so `lg` is read as a value here rather
   // than as a class. Below it the strip is collapsed and user-toggleable.
   const wide = useMediaQuery(FROM_LG);
-  const [more, setMore] = useState(!plan.realTerms || plan.minEndNetWorth !== "");
+  const [more, setMore] = useState(
+    !plan.realTerms || plan.minEndNetWorth !== "" || plan.pensionDraw !== DEFAULT_PENSION_DRAW,
+  );
 
   const rail = (
     <details
@@ -200,17 +202,6 @@ export function AssumptionsRail({ plan }: { plan: ReturnType<typeof usePlanState
             />
           </>
         )}
-        <SelectField
-          label={t("plan.assumptions.pensionDraw")}
-          value={plan.pensionDraw}
-          onChange={(v) => plan.setPensionDraw(v as PensionDraw)}
-          options={[
-            { value: "alongside", label: t("plan.assumptions.pensionDrawAlongside") },
-            { value: "first", label: t("plan.assumptions.pensionDrawFirst") },
-            { value: "last", label: t("plan.assumptions.pensionDrawLast") },
-          ]}
-          hint={t("plan.assumptions.pensionDrawHint")}
-        />
         {!plan.assumptionsAreDefault && (
           <Button type="button" onClick={plan.resetAssumptions} variant="outline">
             {t("plan.assumptions.reset")}
@@ -240,6 +231,19 @@ export function AssumptionsRail({ plan }: { plan: ReturnType<typeof usePlanState
             onChange={plan.setMinEndNetWorth}
             hint={t("plan.assumptions.bequestFloorHint")}
           />
+          {plan.pensionPot && (
+            <SelectField
+              label={t("plan.assumptions.pensionDraw")}
+              value={plan.pensionDraw}
+              onChange={(v) => plan.setPensionDraw(v as PensionDraw)}
+              options={[
+                { value: "alongside", label: t("plan.assumptions.pensionDrawAlongside") },
+                { value: "first", label: t("plan.assumptions.pensionDrawFirst") },
+                { value: "last", label: t("plan.assumptions.pensionDrawLast") },
+              ]}
+              hint={t("plan.assumptions.pensionDrawHint")}
+            />
+          )}
           <ShareButton plan={plan} />
         </details>
       </section>

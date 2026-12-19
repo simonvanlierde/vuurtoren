@@ -470,10 +470,12 @@ drifting.
 """
 
 PensionDraw = Literal["alongside", "first", "last"]
-"""When the sweep sells the unlocked pension pots (pension and lijfrente) against the rest.
+"""When the sweep sells the unlocked pension pots against the rest.
 
 "alongside" treats them like any other sellable account under `SweepOrder`; "first" and
 "last" drain one group before touching the other, each in `SweepOrder` within itself.
+A pension pot is a PENSION account or one on a wrapper the regime keeps surplus cash out
+of (`TaxRegime.sweep_excluded_treatments`): a Dutch lijfrente, an Austrian Pensionskasse.
 The household picks; choosing for it by tax is the regime's job, not this dial's.
 """
 
@@ -558,8 +560,8 @@ class Assumptions:
     over rounding. Selling has no deadband: the target is a hard floor."""
     cash_sweep_order: SweepOrder = "pro_rata"
     pension_draw: PensionDraw = "alongside"
-    """A bridge to the AOW draws Box 3 first and keeps the lijfrente for the low brackets
-    after it, or the reverse; see `PensionDraw`."""
+    """Pension payouts are usually taxed as income and other investments as capital, so the
+    order decides which tax falls in which year of a drawdown; see `PensionDraw`."""
 
     # --- withdrawal rule (`_spending_factor`) ---
     spending_rule: Literal["fixed", "guardrail"] = "fixed"

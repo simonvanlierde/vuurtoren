@@ -2510,7 +2510,7 @@
               "last"
             ],
             "title": "Pension Draw",
-            "description": "Whether the unlocked pension and lijfrente pots are sold before the other\ninvestments, after them, or alongside them. See `domain.PensionDraw`.",
+            "description": "Whether the unlocked pension pots are sold before the other investments, after\nthem, or alongside them. See `domain.PensionDraw`.",
             "default": "alongside"
           },
           "spending_rule": {

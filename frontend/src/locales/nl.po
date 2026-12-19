@@ -416,10 +416,10 @@ msgid "plan.assumptions.guardrailCut"
 msgstr "Verlaag uitgaven met"
 
 msgid "plan.assumptions.pensionDraw"
-msgstr "Opnemen uit pensioen en lijfrente"
+msgstr "Volgorde van pensioenopname"
 
 msgid "plan.assumptions.pensionDrawHint"
-msgstr "Als je uitgaven meer vragen dan je spaargeld, bepaalt dit welke potten eerst worden verkocht. Alleen een pensioen of lijfrente die je al kunt opnemen telt mee. De uitkering is Box 1-inkomen; overige beleggingen blijven in Box 3."
+msgstr "Als je uitgaven meer vragen dan je spaargeld, bepaalt dit of een pensioen dat je al kunt opnemen vóór, na of samen met je overige beleggingen wordt verkocht. Pensioenuitkeringen en overige beleggingen worden meestal anders belast, dus de volgorde bepaalt welke belasting je in welk jaar betaalt."
 
 msgid "plan.assumptions.pensionDrawAlongside"
 msgstr "Samen met overige beleggingen"
