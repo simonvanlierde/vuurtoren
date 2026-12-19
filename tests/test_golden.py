@@ -272,6 +272,7 @@ class ZeroRegime:
         owner_state_pension_date: date | None,
         year: int,
         cfg: object,
+        prior_cfg: object,
     ) -> np.ndarray:
         """No premium is deductible."""
         return np.zeros_like(prior_income)
@@ -281,6 +282,7 @@ class ZeroRegime:
         contributed: np.ndarray,
         *,
         treatment: str,
+        owner_person_id: int,
         room: np.ndarray,
         withdrawn: np.ndarray,
         owner_income: np.ndarray,

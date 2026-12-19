@@ -531,6 +531,7 @@ class ATTaxRegime:
         owner_state_pension_date: date | None,  # noqa: ARG002  # NL-only seam member
         year: int,  # noqa: ARG002  # same
         cfg: ATTaxConfig,  # noqa: ARG002  # same
+        prior_cfg: ATTaxConfig,  # noqa: ARG002  # same
     ) -> np.ndarray:
         """None: a Pensionskasse or annuity is paid from taxed income, with no deduction."""
         return np.zeros_like(prior_income)
@@ -540,6 +541,7 @@ class ATTaxRegime:
         contributed: np.ndarray,
         *,
         treatment: str,  # noqa: ARG002  # NL-only seam member
+        owner_person_id: int,  # noqa: ARG002  # same
         room: np.ndarray,  # noqa: ARG002  # same
         withdrawn: np.ndarray,  # noqa: ARG002  # same
         owner_income: np.ndarray,  # noqa: ARG002  # same

@@ -26,11 +26,7 @@ from vuurtoren.engine.metrics import FireMetrics, _fire_metrics, _first_hit
 from vuurtoren.engine.milestones import _fire_milestone, _schedule_milestones
 from vuurtoren.engine.month import _apply_flows, _grow, _pay_housing, _sweep_cash
 from vuurtoren.engine.state import _COMPONENTS, _FlowState, _Home, _Run, _TaxYear
-from vuurtoren.engine.tax_year import (
-    _close_tax_year,
-    _settle_contribution_relief,
-    _true_up_withdrawal_tax,
-)
+from vuurtoren.engine.tax_year import _close_payouts, _close_tax_year
 from vuurtoren.returns import ReturnsProvider, fixed_returns, gaussian_returns
 from vuurtoren.tax.household import HouseholdTax
 from vuurtoren.tax.registry import check_treatments, overlays_for, regime_for
@@ -228,10 +224,7 @@ def project(
             _close_tax_year(run, when)
         if sweeping:
             _sweep_cash(run, when, inflation_factor, vve_now)
-        if when.month == 12:
-            _true_up_withdrawal_tax(run, when.year)
-            _settle_contribution_relief(run, when.year)
-            run.tax_year.close_payouts()
+        _close_payouts(run, when, last=i == len(calc_months) - 1)
         # 9: record — closing position for month `when`, at record index i + 1
         # (index 0 holds the opening position, recorded by `_open_run`).
         run.record(i + 1)

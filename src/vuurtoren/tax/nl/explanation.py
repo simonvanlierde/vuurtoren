@@ -9,7 +9,7 @@ from vuurtoren.tax.config import Unit
 from vuurtoren.tax.explanation import TaxCalculation, TaxParameterUsed, TaxStep
 from vuurtoren.tax.nl.aow import aow_year_share
 from vuurtoren.tax.nl.box1 import box1_steps, gross_from_net_array, net_housing_tax_effect_array
-from vuurtoren.tax.nl.regime import NLTaxRegime
+from vuurtoren.tax.nl.regime import PENSION, NLTaxRegime
 
 if TYPE_CHECKING:
     from datetime import date
@@ -69,12 +69,14 @@ class NLTaxExplanation(NLTaxRegime):
         self.box3: list[TaxCalculation] = []
         self.housing: list[TaxCalculation] = []
         self.payouts: dict[int | None, list[TaxCalculation]] = {}
+        self.premiums: dict[int, TaxCalculation] = {}
         self.totals: dict[str, str] = {}
 
     @property
     def calculations(self) -> list[TaxCalculation]:
-        """Housing and pension effects in Box 1, followed by each Box 3 taxpayer."""
-        return self.housing + [c for group in self.payouts.values() for c in group] + self.box3
+        """Housing, pension payouts and premiums in Box 1, then each Box 3 taxpayer."""
+        payouts = [c for group in self.payouts.values() for c in group]
+        return self.housing + payouts + list(self.premiums.values()) + self.box3
 
     @staticmethod
     def _step(
@@ -246,6 +248,52 @@ class NLTaxExplanation(NLTaxRegime):
         )
         self.payouts[owner_person_id] = calculations
         return due
+
+    def contribution_relief(
+        self,
+        contributed: np.ndarray,
+        *,
+        treatment: str,
+        owner_person_id: int,
+        room: np.ndarray,
+        withdrawn: np.ndarray,
+        owner_income: np.ndarray,
+        owner_state_pension_date: date | None,
+        year: int,
+        cfg: NLTaxConfig,
+    ) -> np.ndarray:
+        """Keep the owner's last premium settlement of the year: the December one."""
+        relief = super().contribution_relief(
+            contributed,
+            treatment=treatment,
+            owner_person_id=owner_person_id,
+            room=room,
+            withdrawn=withdrawn,
+            owner_income=owner_income,
+            owner_state_pension_date=owner_state_pension_date,
+            year=year,
+            cfg=cfg,
+        )
+        if year != self.year or treatment != PENSION:
+            return relief
+        jaarruimte = ("jaarruimte_rate", "jaarruimte_income_cap", "jaarruimte_franchise")
+        rates = ("box1_rate_1", "box1_rate_2", "box1_rate_3")
+        self.premiums[owner_person_id] = TaxCalculation(
+            label="Box 1 — aftrek lijfrentepremie",
+            person_id=owner_person_id,
+            steps=[
+                self._step(cfg, "Ingelegde lijfrentepremie", contributed, ("jaarruimte_rate",)),
+                self._step(cfg, "Jaarruimte (uit het inkomen van vorig jaar)", room, jaarruimte),
+                self._step(
+                    cfg,
+                    "Aftrekbare premie, tot de jaarruimte",
+                    np.minimum(contributed, room),
+                    jaarruimte,
+                ),
+                self._step(cfg, "Belastingvoordeel van de aftrek", relief, rates),
+            ],
+        )
+        return relief
 
 
 def _income_rule(

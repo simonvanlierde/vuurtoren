@@ -7,13 +7,23 @@ from decimal import Decimal
 import numpy as np
 import pytest
 
-from vuurtoren.domain import Account, AccountKind, Assumptions, CashFlow, CashFlowKind, PlanInput
+from vuurtoren.domain import (
+    Account,
+    AccountKind,
+    Assumptions,
+    CashFlow,
+    CashFlowKind,
+    ChangeTaxResidence,
+    Milestone,
+    PlanInput,
+)
 from vuurtoren.engine import project
 from vuurtoren.tax.at.config import ATTaxConfig
 from vuurtoren.tax.at.regime import ATTaxRegime
 from vuurtoren.tax.config import defaults_for
 from vuurtoren.tax.nl.box1 import box1_tax_array, gross_from_net_array
 from vuurtoren.tax.nl.config import NLTaxConfig
+from vuurtoren.tax.nl.explanation import NLTaxExplanation
 from vuurtoren.tax.nl.regime import NLTaxRegime
 
 from .test_engine import simple_plan
@@ -35,7 +45,11 @@ def _room(gross: float, *, year: int = 2026, cfg: NLTaxConfig = CFG_2026, aow: d
         ]
     )
     room = NLTaxRegime().contribution_room(
-        prior_income=np.array([net]), owner_state_pension_date=aow, year=year, cfg=cfg
+        prior_income=np.array([net]),
+        owner_state_pension_date=aow,
+        year=year,
+        cfg=cfg,
+        prior_cfg=cfg,
     )
     return float(room[0])
 
@@ -71,6 +85,7 @@ def _relief(contributed: float, *, net_income: float, withdrawn: float = 0.0, ro
     out = NLTaxRegime().contribution_relief(
         np.array([contributed]),
         treatment="nl.box1_pension",
+        owner_person_id=1,
         room=np.array([room]),
         withdrawn=np.array([withdrawn]),
         owner_income=np.array([net_income]),
@@ -131,6 +146,7 @@ def test_a_deposit_outside_the_lijfrente_deducts_nothing(treatment: str) -> None
     out = NLTaxRegime().contribution_relief(
         np.array([5_000.0]),
         treatment=treatment,
+        owner_person_id=1,
         room=np.array([20_000.0]),
         withdrawn=np.zeros(1),
         owner_income=np.array([48_000.0]),
@@ -146,11 +162,16 @@ def test_austria_gives_no_room_and_no_relief() -> None:
     cfg = defaults_for("AT", 2026, expect=ATTaxConfig)
     at = ATTaxRegime()
     room = at.contribution_room(
-        prior_income=np.array([48_000.0]), owner_state_pension_date=AOW, year=2026, cfg=cfg
+        prior_income=np.array([48_000.0]),
+        owner_state_pension_date=AOW,
+        year=2026,
+        cfg=cfg,
+        prior_cfg=cfg,
     )
     relief = at.contribution_relief(
         np.array([5_000.0]),
         treatment="at.pension",
+        owner_person_id=1,
         room=np.array([20_000.0]),
         withdrawn=np.zeros(1),
         owner_income=np.array([48_000.0]),
@@ -237,3 +258,78 @@ def test_the_room_reads_the_year_before() -> None:
     p = project(_lijfrente_plan(500.0, salary_until=date(2026, 12, 31)))
     assert p.contribution_room[1][0, 1] > 10_000.0  # 2027, from 2026's salary
     assert p.contribution_room[1][0, 2] == 0.0  # 2028, from a 2027 without income
+
+
+def _room_from(net: float, *, year: int, prior_cfg: NLTaxConfig) -> float:
+    """30% of the capped gross above `year`'s franchise, grossed up on the prior year's schedule."""
+    cfg = defaults_for("NL", year, expect=NLTaxConfig)
+    gross = min(_gross(net, prior_cfg), float(cfg.jaarruimte_income_cap))
+    return round(0.3 * max(gross - float(cfg.jaarruimte_franchise), 0.0), 2)
+
+
+def test_the_second_year_grosses_up_last_years_pay_on_last_years_schedule() -> None:
+    """2027's room reads 2026's take-home through the 2026 schedule, the 2027 franchise."""
+    p = project(_lijfrente_plan(500.0))
+    expected = _room_from(48_000.0, year=2027, prior_cfg=CFG_2026)
+    assert p.contribution_room[1][0, 1] == pytest.approx(expected, abs=0.5)
+
+
+@pytest.mark.parametrize("start", [date(2026, 7, 1), date(2026, 12, 1)])
+def test_a_mid_year_start_annualises_the_first_years_income(start: date) -> None:
+    """The months before the start are unknown, so the first year counts as twelve.
+
+    Both the first year's own room and the second year's, which reads the first as its
+    year before, see a whole year's salary rather than the few months simulated.
+    """
+    plan = replace(_lijfrente_plan(500.0), start=start)
+    p = project(plan)
+    assert p.contribution_room[1][0, 0] == pytest.approx(_room(_gross(48_000.0, CFG_2026)), abs=1)
+    expected = _room_from(48_000.0, year=2027, prior_cfg=CFG_2026)
+    assert p.contribution_room[1][0, 1] == pytest.approx(expected, abs=1)
+    assert p.tax_paid["contribution_relief"][0, 0] > 0.0
+
+
+def test_a_move_abroad_settles_the_dutch_months_premiums() -> None:
+    """NL to AT in July: the Dutch months' premiums are deducted at the move, not lost."""
+    move = Milestone(
+        id=1,
+        household_id=1,
+        label="to Vienna",
+        on_date=date(2026, 7, 1),
+        params=ChangeTaxResidence(
+            country="AT", retag={1: "at.bank", 2: "at.investment", 3: "at.pension"}
+        ),
+    )
+    plan = replace(_lijfrente_plan(500.0), milestones=[move])
+    p = project(plan)
+    relief = p.tax_paid["contribution_relief"][0, 0]
+    # January to July: the move month's flows run before the move, so seven premiums.
+    # The projection's first year prices them on its income scaled to a year.
+    assert relief == pytest.approx(
+        _relief(3_500.0, net_income=48_000.0, room=p.contribution_room[1][0, 0]), abs=0.05
+    )
+    assert relief > 0.0
+
+
+def test_the_explanation_shows_the_premium_deduction() -> None:
+    """The year's relief total comes with its own Box 1 calculation."""
+    recorder = NLTaxExplanation(2026)
+    project(_lijfrente_plan(500.0), regime=recorder)
+    (calc,) = [c for c in recorder.calculations if "lijfrentepremie" in c.label]
+    assert calc.person_id == 1
+    values = {step.rule: Decimal(step.value) for step in calc.steps}
+    assert values["Ingelegde lijfrentepremie"] == Decimal("6000.00")
+    assert values["Belastingvoordeel van de aftrek"] > 0
+
+
+def test_a_last_year_that_ends_before_december_still_has_its_room() -> None:
+    """A plan ending in June settles its last year at its last month."""
+    plan = _lijfrente_plan(500.0)
+    plan = replace(
+        plan,
+        household=plan.household.model_copy(update={"life_expectancy_age": 40}),
+        people=[plan.people[0].model_copy(update={"birth_date": date(1990, 6, 1)})],
+    )
+    p = project(plan)
+    assert p.contribution_room[1][0, -1] > 10_000.0
+    assert p.tax_paid["contribution_relief"][0, -1] > 0.0

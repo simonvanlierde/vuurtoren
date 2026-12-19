@@ -30,7 +30,7 @@ from vuurtoren.domain import (
     pension_label,
 )
 from vuurtoren.engine.calendar import _age_on, pays_before
-from vuurtoren.engine.tax_year import _book_moves
+from vuurtoren.engine.tax_year import _book_moves, _settle_contribution_relief
 from vuurtoren.mortgage import annuity_payment
 from vuurtoren.sweep import sellable_accounts
 from vuurtoren.tax.registry import UnknownTreatmentError, check_treatments, regime_for
@@ -283,7 +283,7 @@ def _fire_milestone(run: _Run, milestone: Milestone, when: date, inflation_facto
     # Age and exemption tests use the notary date; `when` is only the month's first day.
     on = milestone.on_date or when
     if isinstance(params, ChangeTaxResidence):
-        _change_residence(run, params)
+        _change_residence(run, params, when)
     elif isinstance(params, BuyProperty):
         _buy_property(run, params, when, inflation_factor, on)
     elif isinstance(params, LumpSumIn):
@@ -315,8 +315,10 @@ def _fire_milestone(run: _Run, milestone: Milestone, when: date, inflation_facto
         _rebalance(run, milestone, params, when)
 
 
-def _change_residence(run: _Run, params: ChangeTaxResidence) -> None:
+def _change_residence(run: _Run, params: ChangeTaxResidence, when: date) -> None:
     country = params.country
+    # Premiums paid so far were paid under the old regime, which is the one to deduct them.
+    _settle_contribution_relief(run, when)
     # Treatments are scoped to the country, so the move carries its own retag;
     # `_check_moves` has already proved every account ends on a key the new regime knows.
     if params.retag:

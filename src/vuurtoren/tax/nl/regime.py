@@ -82,15 +82,20 @@ _LIMITATIONS = (
         direction="overstates",
         nl=(
             "Reserveringsruimte (onbenutte jaarruimte uit de tien jaar ervoor) telt niet "
-            "mee: een premie boven de jaarruimte van dat jaar wordt niet afgetrokken. In "
-            "het eerste jaar van de projectie leest de jaarruimte het inkomen van dat jaar "
-            "zelf, omdat het jaar ervoor onbekend is."
+            "mee: een premie boven de jaarruimte van dat jaar wordt niet afgetrokken. Een "
+            "eenmalige storting in een lijfrente wordt niet afgetrokken, alleen een "
+            "periodieke inleg. Opnames uit een pensioen of lijfrente tellen niet mee in "
+            "het inkomen waaruit de jaarruimte volgt. In het eerste jaar van de projectie "
+            "telt het inkomen van dat jaar, omgerekend naar twaalf maanden, als het jaar "
+            "ervoor."
         ),
         en=(
             "Reserveringsruimte (unused jaarruimte from the ten years before) is not "
-            "counted: a premium above the year's jaarruimte is not deducted. In the "
-            "projection's first year the jaarruimte reads that year's own income, since "
-            "the year before is unknown."
+            "counted: a premium above the year's jaarruimte is not deducted. A lump sum "
+            "paid into a lijfrente is not deducted, only a recurring contribution. "
+            "Withdrawals from a pension or lijfrente do not count in the income the "
+            "jaarruimte comes from. In the projection's first year, that year's income, "
+            "scaled to twelve months, stands in for the year before."
         ),
     ),
     Limitation(
@@ -466,12 +471,13 @@ class NLTaxRegime:
         owner_state_pension_date: date | None,
         year: int,
         cfg: NLTaxConfig,
+        prior_cfg: NLTaxConfig,
     ) -> np.ndarray:
         """The jaarruimte (`box1.jaarruimte_array`), from last year's income.
 
-        `prior_income` is take-home pay, grossed up through this year's schedule at last
-        year's AOW share. Zero from the year that opens five years or more past AOW age
-        (art. 3.127 lid 1).
+        `prior_income` is take-home pay, grossed up through last year's schedule at last
+        year's AOW share; the cap and the franchise are this year's (art. 3.127 lid 3).
+        Zero from the year that opens five years or more past AOW age (lid 1).
         """
         if owner_state_pension_date is not None:
             five_past = owner_state_pension_date.year + 5
@@ -481,7 +487,7 @@ class NLTaxRegime:
             ):
                 return np.zeros_like(prior_income)
         share = aow_year_share(owner_state_pension_date, year - 1)
-        gross = gross_from_net_array(prior_income, aow_share=share, cfg=cfg)
+        gross = gross_from_net_array(prior_income, aow_share=share, cfg=prior_cfg)
         return jaarruimte_array(gross, cfg=cfg)
 
     def contribution_relief(
@@ -489,6 +495,7 @@ class NLTaxRegime:
         contributed: np.ndarray,
         *,
         treatment: str,
+        owner_person_id: int,  # noqa: ARG002  # only the explanation recorder reads it
         room: np.ndarray,
         withdrawn: np.ndarray,
         owner_income: np.ndarray,

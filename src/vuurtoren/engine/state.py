@@ -233,9 +233,12 @@ class _TaxYear:
         self._reset()
         self.year_start_investments = invested
 
-    def close_payouts(self) -> None:
-        """Start the next year's income and sale pools, once December's sweep has run."""
-        self.prior_earned_income = self.earned_income
+    def close_payouts(self, *, annualise: float = 1.0) -> None:
+        """Start the next year's income and sale pools, once December's sweep has run.
+
+        The closing year's income becomes `prior_earned_income`, times `annualise`.
+        """
+        self.prior_earned_income = {k: v * annualise for k, v in self.earned_income.items()}
         self.earned_income = {}
         self.contributed = {}
         self.realized_gain = {}
@@ -272,7 +275,7 @@ class _TaxYear:
 
         Equal because the model records no ownership fractions. Zero for None: a joint
         account's payout has no one person whose income it lands on. With `prior`, last
-        year's whole income instead, or this year's in the projection's first year.
+        year's whole income instead, or this year's so far in the projection's first year.
         """
         zero = np.zeros(self.n_runs)
         if person_id is None:

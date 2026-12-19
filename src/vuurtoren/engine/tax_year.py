@@ -254,33 +254,68 @@ def _charge_pool(run: _Run, key: _SaleKey, year: int) -> None:
     run.tax_paid["withdrawal_tax"][:, run.year_index[year]] += charge
 
 
-def _settle_contribution_relief(run: _Run, year: int) -> None:
-    """Record each person's room for `year`, and pay back what their premiums save in tax.
+def _settle_contribution_relief(run: _Run, when: date) -> None:
+    """Record each person's room for the year, and pay back what their premiums save in tax.
 
-    Settled once, at the December true-up, on the year's whole income, like the payout
-    tax. A joint account's deposits have no one person to deduct them, so they save
-    nothing.
+    Settled on the year's income so far: at the December true-up, like the payout tax, at
+    a plan's last month, and before a change of residence, while the regime the premiums
+    were paid under still holds. The pools empty after each settlement, and a year's room
+    is the largest any of its settlements found. The projection's first year has no year
+    before, so its own income, scaled up to twelve months, stands in for it, and the relief
+    is priced on that scaled income too: a premium saves tax at the rate of the whole
+    year's income, not of the months simulated. A joint account's
+    deposits have no one person to deduct them, so they save nothing.
     """
+    year = when.year
     yi = run.year_index[year]
     n_people = len(run.plan.people)
+    ty = run.tax_year
+    # The first year's months before the start are unknown: scale its income to a year.
+    scale = 12 / _months_so_far(run, when) if ty.prior_earned_income is None else 1.0
     for person in run.plan.people:
-        run.contribution_room[person.id][:, yi] = run.regime.contribution_room(
-            prior_income=run.tax_year.income_of(person.id, n_people, prior=True),
-            owner_state_pension_date=run.state_pension_dates.get(person.id),
-            year=year,
+        prior = ty.income_of(person.id, n_people, prior=True) * scale
+        room = run.contribution_room[person.id]
+        room[:, yi] = np.maximum(
+            room[:, yi],
+            run.regime.contribution_room(
+                prior_income=prior,
+                owner_state_pension_date=run.state_pension_dates.get(person.id),
+                year=year,
+            ),
         )
     zero = np.zeros(run.n_runs)
-    for (treatment, owner), contributed in run.tax_year.contributed.items():
+    for (treatment, owner), contributed in ty.contributed.items():
         if owner is None:
             continue
         relief = run.regime.contribution_relief(
             contributed,
             treatment=treatment,
+            owner_person_id=owner,
             room=run.contribution_room[owner][:, yi],
-            withdrawn=run.tax_year.withdrawn.get((treatment, owner), zero),
-            owner_income=run.tax_year.income_of(owner, n_people),
+            withdrawn=ty.withdrawn.get((treatment, owner), zero),
+            owner_income=ty.income_of(owner, n_people) * scale,
             owner_state_pension_date=run.state_pension_dates.get(owner),
             year=year,
         )
         run.balances[run.cash_id] += relief
         run.tax_paid["contribution_relief"][:, yi] += relief
+    ty.contributed = {}
+
+
+def _months_so_far(run: _Run, when: date) -> int:
+    """How many of `when`'s year's months the projection has simulated, `when` included."""
+    return sum(1 for m in run.calc_months if m.year == when.year and m <= when)
+
+
+def _close_payouts(run: _Run, when: date, *, last: bool) -> None:
+    """After the month's last sweep: true up and close the year's payouts and premiums.
+
+    In December, and at a plan's `last` month so a year that ends early still settles its
+    premiums. The first year may start mid-year: the next year reads it as twelve months.
+    """
+    if when.month == 12:
+        _true_up_withdrawal_tax(run, when.year)
+    if when.month == 12 or last:
+        _settle_contribution_relief(run, when)
+    if when.month == 12:
+        run.tax_year.close_payouts(annualise=12 / _months_so_far(run, when))

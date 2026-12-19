@@ -216,6 +216,7 @@ class HouseholdTax:
             owner_state_pension_date=owner_state_pension_date,
             year=year,
             cfg=self.cfg(year),
+            prior_cfg=self.cfg(year - 1),
         )
 
     def contribution_relief(
@@ -223,6 +224,7 @@ class HouseholdTax:
         contributed: np.ndarray,
         *,
         treatment: str,
+        owner_person_id: int,
         room: np.ndarray,
         withdrawn: np.ndarray,
         owner_income: np.ndarray,
@@ -233,6 +235,7 @@ class HouseholdTax:
         return self.residence.contribution_relief(
             contributed,
             treatment=treatment,
+            owner_person_id=owner_person_id,
             room=room,
             withdrawn=withdrawn,
             owner_income=owner_income,

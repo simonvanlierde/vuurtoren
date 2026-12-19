@@ -353,18 +353,61 @@ jaarruimte_franchise:
           href: https://odb.belastingdienst.nl/documentatie/ihz-voorlopige-aanslag-2027-nt20_20260916-v07/
 
 jaarruimte_income_cap:
-  description: Income counted at most in the premiegrondslag (Wet IB 2001 art. 3.127 lid 3); frozen 2025-2027.
+  description: Income counted at most in the premiegrondslag (Wet IB 2001 art. 3.127 lid 3); not indexed 2025-2032.
   unit: currency-EUR
   reference: https://wetten.overheid.nl/jci1.3:c:BWBR0011353&hoofdstuk=3&afdeling=3.7&paragraaf=3.7.1&artikel=3.127&z=2026-01-01&g=2026-01-01
   values:
     2026-01-01: {value: 137800, status: final, verified_on: 2026-12-19}
     2027-01-01:
       value: 137800
-      status: proposed
+      status: provisional
       verified_on: 2026-12-19
       reference:
-        - title: Indexatiebestand directe belastingen 2027, 16 November 2026, Output 2027 J115 (Belastingplan 2027 freeze)
+        - title: Indexatiebestand directe belastingen 2027, 16 November 2026, Output 2027 J115
           href: https://odb.belastingdienst.nl/documentatie/ihz-voorlopige-aanslag-2027-nt20_20260916-v07/
+        - title: Belastingplan 2027 (37022), artikel LVII, no indexation at the start of 2027 to 2032
+          href: https://zoek.officielebekendmakingen.nl/kst-37022-2.html
+        - href: https://www.eerstekamer.nl/wetsvoorstel/37022_belastingplan_2027
+    2028-01-01:
+      value: 137800
+      status: provisional
+      verified_on: 2026-12-19
+      reference:
+        - title: Belastingplan 2027 (37022), artikel LVII, no indexation at the start of 2027 to 2032
+          href: https://zoek.officielebekendmakingen.nl/kst-37022-2.html
+        - href: https://www.eerstekamer.nl/wetsvoorstel/37022_belastingplan_2027
+    2029-01-01:
+      value: 137800
+      status: provisional
+      verified_on: 2026-12-19
+      reference:
+        - title: Belastingplan 2027 (37022), artikel LVII, no indexation at the start of 2027 to 2032
+          href: https://zoek.officielebekendmakingen.nl/kst-37022-2.html
+        - href: https://www.eerstekamer.nl/wetsvoorstel/37022_belastingplan_2027
+    2030-01-01:
+      value: 137800
+      status: provisional
+      verified_on: 2026-12-19
+      reference:
+        - title: Belastingplan 2027 (37022), artikel LVII, no indexation at the start of 2027 to 2032
+          href: https://zoek.officielebekendmakingen.nl/kst-37022-2.html
+        - href: https://www.eerstekamer.nl/wetsvoorstel/37022_belastingplan_2027
+    2031-01-01:
+      value: 137800
+      status: provisional
+      verified_on: 2026-12-19
+      reference:
+        - title: Belastingplan 2027 (37022), artikel LVII, no indexation at the start of 2027 to 2032
+          href: https://zoek.officielebekendmakingen.nl/kst-37022-2.html
+        - href: https://www.eerstekamer.nl/wetsvoorstel/37022_belastingplan_2027
+    2032-01-01:
+      value: 137800
+      status: provisional
+      verified_on: 2026-12-19
+      reference:
+        - title: Belastingplan 2027 (37022), artikel LVII, no indexation at the start of 2027 to 2032
+          href: https://zoek.officielebekendmakingen.nl/kst-37022-2.html
+        - href: https://www.eerstekamer.nl/wetsvoorstel/37022_belastingplan_2027
 
 jaarruimte_rate:
   description: Jaarruimte as a share of the premiegrondslag (Wet IB 2001 art. 3.127 lid 1).

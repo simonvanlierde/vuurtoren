@@ -353,13 +353,15 @@ class TaxRegime[ConfigT: TaxConfigBase](Protocol):
         owner_state_pension_date: date | None,
         year: int,
         cfg: ConfigT,
+        prior_cfg: ConfigT,
     ) -> np.ndarray:
         """How much of a person's pension premiums this `year` may deduct, per run.
 
         `prior_income` is their income flows the year before, as entered (take-home pay),
-        the same way `withdrawal_tax` reads `owner_income`. One room per person, shared by
-        every treatment `contribution_relief` deducts. Zero under a regime that deducts no
-        premium. An NL-only seam member today, like `actual_return_treatments`.
+        the same way `withdrawal_tax` reads `owner_income`; `prior_cfg` is that year's
+        config, for a regime that grosses it up on that year's schedule. One room per
+        person, shared by every treatment `contribution_relief` deducts. Zero under a regime
+        that deducts no premium. An NL-only seam member today, like `actual_return_treatments`.
         """
         ...
 
@@ -368,6 +370,7 @@ class TaxRegime[ConfigT: TaxConfigBase](Protocol):
         contributed: np.ndarray,
         *,
         treatment: str,
+        owner_person_id: int,
         room: np.ndarray,
         withdrawn: np.ndarray,
         owner_income: np.ndarray,
@@ -377,7 +380,8 @@ class TaxRegime[ConfigT: TaxConfigBase](Protocol):
     ) -> np.ndarray:
         """Tax saved, per run, by deducting what the owner paid into `treatment` this year.
 
-        `contributed` is the year's deposits into the owner's accounts of that treatment,
+        `contributed` is the year's deposits into `owner_person_id`'s accounts of that
+        treatment, and `owner_person_id` is there for a recorder, as in `withdrawal_tax`;
         and `room` is `contribution_room`'s answer for them; the regime decides what part
         is deductible. `withdrawn` is the year's sum taken out of the same pool, for a
         regime whose payout tax and deduction meet in one progressive schedule. The

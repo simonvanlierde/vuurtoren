@@ -18,7 +18,7 @@ each gap bends the answer. That list is the full one; this page explains the fig
 | Box 3 allowance and debt threshold per person | €60,280 and €3,900 | Provisional. Workbook J139 and J136 |
 | Box 3 bank, investment and debt forfaits | 1.27%, 6.38%, 2.85% | Provisional. Assessment tables and workbook J129–J131 |
 | High eigenwoningforfait threshold | €1,370,000 | Provisional. Workbook J263 |
-| Jaarruimte AOW-franchise and income cap | €19,892 and €137,800 | Franchise provisional, workbook J116. Cap proposed: Belastingplan 2027 keeps it frozen, workbook J115 |
+| Jaarruimte AOW-franchise and income cap | €19,892 and €137,800 | Provisional. Workbook J116 and J115. [Belastingplan 2027](https://www.eerstekamer.nl/wetsvoorstel/37022_belastingplan_2027), [article LVII](https://zoek.officielebekendmakingen.nl/kst-37022-2.html), keeps the cap at €137,800 through 2032 |
 | Startersvrijstelling property cap | €615,000 | Final; [Staatscourant 2025, 40375, articles I and VII](https://zoek.officielebekendmakingen.nl/stcrt-2025-40375.html) |
 | Transfer tax on a home the buyer will not occupy | 7% | Proposed; [updated government proposal](https://www.rijksoverheid.nl/themas/belastingen-uitkeringen-en-toeslagen/belastingplan/plan-kabinet-voor-verlagen-overdrachtsbelasting-voor-woning-die-koper-niet-zelf-bewoont) |
 
@@ -96,25 +96,30 @@ A contribution into a pension account is a lijfrente premium, deducted from its 
 Box 1 income up to the jaarruimte of [Wet IB 2001 art. 3.127](https://wetten.overheid.nl/jci1.3:c:BWBR0011353&hoofdstuk=3&afdeling=3.7&paragraaf=3.7.1&artikel=3.127&z=2026-01-01&g=2026-01-01):
 30% of the premiegrondslag, which is last year's income counted up to €137,800, less an
 AOW-franchise of €19,172 (2026). Last year's income is what you entered as income flows,
-grossed up as above; in the projection's first year the plan reads that year's own
-income, because the year before is unknown. The 2027 figures, a franchise of €19,892 and
-the same frozen cap, come from the Belastingdienst's provisional Indexatiebestand. A
-premium above the jaarruimte is not deducted. From the year that starts five years or more
-past AOW age there is no jaarruimte.
+grossed up on last year's schedule. The projection's first year has no year before, so
+its own income, scaled to twelve months, stands in for it, and its premiums save tax at
+the rate of that scaled income. The 2027 franchise of €19,892 comes from the
+Belastingdienst's provisional Indexatiebestand. Belastingplan 2027 keeps the cap at
+€137,800 through 2032. A premium above the jaarruimte is not deducted. From the year that
+starts five years or more past AOW age there is no jaarruimte.
 
 The plan charges the tax on the year's income with the premium taken off, so a premium
 and a withdrawal in the same year meet in one schedule. The refund is paid into cash in
-December. Two things are left out. The pension you build up at work (6.27 times the
-factor A, or under the Wtp the premium paid into it, art. 3.127 lid 4) is not subtracted,
-so anyone accruing a workplace pension gets too much room and the tax reads too low.
-Reserveringsruimte, unused room from the ten years before (lid 2), is not added, so a
-premium above the year's jaarruimte that it would cover reads too high. Every pension
-account counts as a lijfrente here: a contribution into one that stands for a workplace
-pension is deducted too.
+December, at the last month of a plan that ends earlier, and at a move abroad for the
+premiums paid before it.
 
-A withdrawal happens when spending needs more than your cash holds. You choose whether an
-unlocked pension or lijfrente is drawn before your other investments, after them, or
-together with them (the default). The plan does not pick the order that pays the least tax.
+Left out, and which way each bends the answer:
+
+- The pension you build up at work (6.27 times the factor A, or under the Wtp the premium
+  paid into it, art. 3.127 lid 4) is not subtracted, so anyone accruing a workplace
+  pension gets too much room and the tax reads too low. Every pension account counts as a
+  lijfrente: a contribution into one that stands for a workplace pension is deducted too.
+- Reserveringsruimte, unused room from the ten years before (lid 2), is not added, so a
+  premium above the year's jaarruimte that it would cover reads too high.
+- A lump sum paid into a lijfrente is not deducted, only a recurring contribution (too
+  high).
+- Withdrawals from a pension or lijfrente do not count in the income the jaarruimte comes
+  from, although lid 3 counts them (too high).
 
 ## Tax on an Austrian pension withdrawal
 
