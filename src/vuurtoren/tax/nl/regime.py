@@ -117,6 +117,20 @@ _LIMITATIONS = (
     Limitation(
         direction="understates",
         nl=(
+            "In het jaar dat je naar Nederland verhuist, krijg je de volle jaarruimte uit "
+            "het inkomen van het jaar ervoor, ook als je dat in het buitenland verdiende, "
+            "en wordt de aftrek berekend over het inkomen van het hele jaar. Het "
+            "belastingvoordeel valt daardoor te hoog uit."
+        ),
+        en=(
+            "In the year you move to the Netherlands, you get the full jaarruimte from the "
+            "year before's income, even if you earned it abroad, and the deduction is "
+            "priced on the whole year's income. The tax saving reads too high."
+        ),
+    ),
+    Limitation(
+        direction="understates",
+        nl=(
             "Schenkbelasting is niet gemodelleerd. Een schenking boven de vrijstelling "
             "wordt daarom geweigerd in plaats van belast, en erfbelasting aan de "
             "ontvangende kant ontbreekt helemaal."

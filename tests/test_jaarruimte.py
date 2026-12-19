@@ -376,8 +376,9 @@ def test_a_year_settled_more_than_once_saves_what_one_settlement_does(
 ) -> None:
     """A move abroad and back, or a move to where you already live, changes nothing.
 
-    Each settlement prices the year's premiums so far and grants only what that adds, as
-    the payout tax does, so an early settlement cannot spend the room at a low price.
+    Each settlement prices the year's premiums so far and pays or charges back the change
+    in relief, so the year's relief is the last settlement's price and an early settlement
+    cannot spend the room at a low price.
     """
     dated = tuple((date(year, month, 1), country) for month, country in moves)
     plan = replace(_lijfrente_plan(4000.0), milestones=_moves(*dated))

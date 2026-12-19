@@ -95,7 +95,8 @@ class Projection:
     the planned spending, so actual spending is that minus this."""
     contribution_room: dict[int, np.ndarray]
     """Per person id, how much of their pension premiums each tax year may deduct
-    (`TaxRegime.contribution_room`), shape (n_runs, n_years). Filled each December."""
+    (`TaxRegime.contribution_room`), shape (n_runs, n_years). Filled at each settlement:
+    December, a move, and the plan's last month."""
 
     def success_probability(self, min_end_net_worth: float | None = None) -> float:
         """Fraction of runs that never ran the cash account dry.

@@ -126,6 +126,9 @@ Left out, and which way each bends the answer:
   phase-out band the full korting raises the marginal rate, so the tax saving reads too
   high; on a low income for the part of the year it floors the tax at zero, so the saving
   reads too low.
+- In the year you move to the Netherlands, the jaarruimte comes from the year before's
+  income in full, even if that was earned abroad, and the deduction is priced on the whole
+  year's income, the months abroad included. Both make the tax saving read too high.
 
 ## Tax on an Austrian pension withdrawal
 
