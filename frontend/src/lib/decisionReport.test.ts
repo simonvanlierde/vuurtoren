@@ -338,10 +338,10 @@ describe("retirementRows", () => {
     );
   });
 
-  it("quotes a residual income in the euros of the retirement month", () => {
+  it("quotes a residual income in today's euros, as the solver reads it", () => {
     const rows = retirementRows(t, month, { ...answer, residualMonthly: 1500 });
     expect(value(rows, "Still earned afterwards")).toBe(
-      `${formatEuros(1500)} a month, in euros of 2040-01`,
+      `${formatEuros(1500)} a month, in today's euros`,
     );
   });
 

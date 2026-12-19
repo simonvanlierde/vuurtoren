@@ -2413,7 +2413,7 @@ export interface components {
             person_ids: number[];
             /**
              * Residual Monthly
-             * @description What they still earn afterwards, in the euros of the retirement month.
+             * @description What they still earn afterwards, in today's euros (see `solve.retire_at`).
              * @default 0
              */
             residual_monthly?: number | string;
@@ -2493,6 +2493,8 @@ export interface components {
              * @description What the named people still earn afterwards. 0 is full retirement; a positive
              *     figure is baristaFIRE. The UI's %-of-salary / %-of-expenses toggles resolve to this
              *     absolute amount before sending, so the server has no opinion about which produced it.
+             *     In today's euros: an inflation-linked income's share grows with prices to the
+             *     retirement month (see `solve.retire_at`).
              * @default 0
              */
             residual_monthly?: number | string;

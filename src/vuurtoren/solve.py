@@ -33,6 +33,7 @@ from .domain import (
 from .engine import (
     closing_year,
     flow_active,
+    monthly_inflation_rate,
     pays_before,
     project,
     projection_months,
@@ -378,13 +379,16 @@ def retire_at(
     Each owned income flow ends in the retirement month, like a `Retire` milestone, so a
     stored IncomeChange firing later cannot bring it back. Its continuation is a
     synthetic copy that starts the month after, with an `IncomeChange` setting it to the
-    flow's share of the residual (shares keep their relative sizes, and the amount is
-    quoted in the euros of the retirement month). `residual_monthly=0` is full
-    retirement and a positive figure is baristaFIRE, one code path rather than two;
-    joint flows keep flowing, and so does owned income whose first payment falls in or
-    after the retirement month (their own AOW). A flow that ended before it is left alone,
-    and so is one a stored `Retire` already stopped by then: the engine stops it by id at
-    runtime, so its residual copy would otherwise pay again. A stored `Retire` after the
+    flow's share of the residual (shares keep their relative sizes). The residual is in
+    the terms of the income it replaces: an inflation-linked flow's share is in today's
+    euros and keeps growing with prices, so half of today's salary pays half the salary
+    of the month after; a fixed flow's share stays nominal, as the flow does.
+    `residual_monthly=0` is full retirement and a positive figure is baristaFIRE, one
+    code path rather than two; joint flows keep flowing, and so does owned income whose
+    first payment falls in or after the retirement month (their own AOW). A flow that
+    ended before it is left alone, and so is one a stored `Retire` already stopped by
+    then: the engine stops it by id at runtime, so its residual copy would otherwise pay
+    again. A stored `Retire` after the
     retirement month ends the person's residual in its month. Nothing to retire from
     returns the plan untouched rather than dividing by zero.
 
@@ -419,6 +423,8 @@ def retire_at(
     if total <= 0:
         return plan
     factor = residual_monthly / total
+    # An IncomeChange is quoted in the euros of its month; the residual is in today's.
+    price_level = Decimal((1.0 + monthly_inflation_rate(plan.assumptions)) ** month_index)
     # Synthetic ids: negative, so they exist only inside this candidate plan.
     residual = {
         f.id: f.model_copy(update={"id": -(i + 1), "start_date": after})
@@ -435,7 +441,9 @@ def retire_at(
             on_date=on_date,
             params=IncomeChange(
                 cash_flow_id=residual[f.id].id,
-                new_amount_monthly=(f.amount_monthly * factor).quantize(Decimal("0.01")),
+                new_amount_monthly=(
+                    f.amount_monthly * factor * (price_level if f.inflation_linked else 1)
+                ).quantize(Decimal("0.01")),
             ),
         )
         for i, f in enumerate(owned)

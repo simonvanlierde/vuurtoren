@@ -79,6 +79,11 @@ def _plan(*, salary: str = "5000", spend: str = "2500", equity: str = "400000") 
     return simple_plan(household=household, people=people, accounts=accounts, cash_flows=flows)
 
 
+def _no_inflation(plan: PlanInput) -> PlanInput:
+    """`plan` at 0 % inflation, where a residual's quote is the residual itself."""
+    return replace(plan, assumptions=replace(plan.assumptions, inflation=0.0))
+
+
 def _one_year_plan(*, cash: str = "500") -> PlanInput:
     """Twelve flat months: one missing salary exhausts a pot below EUR 1,000."""
     plan = _plan(salary="1000", spend="1000", equity="0")
@@ -168,7 +173,7 @@ def test_retire_at_zeroes_the_owned_income_flow() -> None:
 
 def test_retire_at_keeps_a_residual_for_barista() -> None:
     """BaristaFIRE is the same milestone with a non-zero amount — not a second path."""
-    out = retire_at(_plan(), 60, person_ids=[1], residual_monthly=Decimal(1500))
+    out = retire_at(_no_inflation(_plan()), 60, person_ids=[1], residual_monthly=Decimal(1500))
     added = [m.params for m in out.milestones if isinstance(m.params, IncomeChange)]
     assert added[0].new_amount_monthly == Decimal(1500)
 
@@ -190,7 +195,7 @@ def test_retire_at_splits_the_residual_across_several_owned_flows() -> None:
         update={"id": 9, "amount_monthly": Decimal(5000), "label": "bonus"}
     )
     plan = replace(plan, cash_flows=[*plan.cash_flows, second])
-    out = retire_at(plan, 60, person_ids=[1], residual_monthly=Decimal(2000))
+    out = retire_at(_no_inflation(plan), 60, person_ids=[1], residual_monthly=Decimal(2000))
     amounts = [
         p.new_amount_monthly
         for p in (m.params for m in out.milestones)
@@ -565,7 +570,7 @@ def test_the_residual_splits_over_running_flows_and_later_ones_stay_untouched() 
     last_job = salary.model_copy(update={"id": 10, "label": "last job", "end_date": retire_month})
     flows = [*_plan().cash_flows, old_job, aow_now, aow_later, last_job]
     plan = replace(_plan(), cash_flows=flows)
-    out = retire_at(plan, 12, person_ids=[1], residual_monthly=Decimal(1000))
+    out = retire_at(_no_inflation(plan), 12, person_ids=[1], residual_monthly=Decimal(1000))
     changes = [m.params for m in out.milestones if isinstance(m.params, IncomeChange)]
     assert [c.new_amount_monthly for c in changes] == [Decimal(500), Decimal(500)]
     assert {aow_now, aow_later, old_job} <= set(out.cash_flows)
@@ -605,3 +610,18 @@ def test_the_retirement_solvers_refuse_an_unknown_person() -> None:
         solve_retirement(
             _plan(), person_ids=[99], residual_monthly=Decimal(0), probability=0.5, n_runs=1
         )
+
+
+@pytest.mark.parametrize("month", [1, 120])
+def test_a_residual_is_quoted_in_todays_euros(month: int) -> None:
+    """Half of today's salary as residual pays half the salary of the month after.
+
+    The "% of salary" the panel offers, in real terms, for an inflation-linked salary.
+    """
+    plan = _plan()  # salary 5000, inflation-linked, 2 % inflation
+    retired = retire_at(plan, month, person_ids=[1], residual_monthly=Decimal(2500))
+    income = project(retired).flow_totals["income"]
+    salary = project(plan).flow_totals["income"]
+    # Index 0 is the opening position, so calc month `month + 1` is index `month + 2`.
+    # To the cent: the quoted amount is rounded to cents in the retirement month's euros.
+    assert income[month + 2] == pytest.approx(salary[month + 2] / 2, abs=0.01)

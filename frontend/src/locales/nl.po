@@ -959,7 +959,7 @@ msgid "plan.retire.report.afterNone"
 msgstr "Niets: hun inkomen stopt"
 
 msgid "plan.retire.report.afterValue"
-msgstr "'{'amount'}' per maand, in euro''s van '{'month'}'"
+msgstr "'{'amount'}' per maand, in euro''s van nu"
 
 msgid "plan.retire.report.planLabel"
 msgstr "Plan zoals het is"

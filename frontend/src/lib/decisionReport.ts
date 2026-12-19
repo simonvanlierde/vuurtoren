@@ -264,7 +264,7 @@ export interface RetirementAnswer {
   probability: number;
   runs: number;
   who: string[];
-  /** Euros a month, in the euros of the retirement month (as `retire_at` quotes it). */
+  /** Euros a month, in today's euros (as `retire_at` reads it). */
   residualMonthly: number;
   /** The plan's safe withdrawal rate, which sets the FIRE number the FI dates cross. */
   swr: number;
@@ -311,9 +311,7 @@ export function retirementRows(
       label: t("plan.retire.report.after"),
       value:
         a.residualMonthly > 0
-          ? t("plan.retire.report.afterValue")
-              .replace("{amount}", formatEuros(a.residualMonthly))
-              .replace("{month}", month(a.retireDate))
+          ? t("plan.retire.report.afterValue").replace("{amount}", formatEuros(a.residualMonthly))
           : t("plan.retire.report.afterNone"),
     },
     { label: `${fi}, ${planName}`, value: month(a.fiPlan) },

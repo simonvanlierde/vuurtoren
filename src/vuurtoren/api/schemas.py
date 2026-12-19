@@ -289,7 +289,7 @@ class RetireIn(ApiModel):
 
     person_ids: list[domain.Id] = Field(min_length=1)
     residual_monthly: Annotated[domain.Amount, Field(ge=0)] = Decimal(0)
-    """What they still earn afterwards, in the euros of the retirement month."""
+    """What they still earn afterwards, in today's euros (see `solve.retire_at`)."""
     at_date: date
 
 
@@ -373,7 +373,9 @@ class RetirementRequest(PlanRequestBase):
     residual_monthly: Annotated[domain.Amount, Field(ge=0)] = Decimal(0)
     """What the named people still earn afterwards. 0 is full retirement; a positive
     figure is baristaFIRE. The UI's %-of-salary / %-of-expenses toggles resolve to this
-    absolute amount before sending, so the server has no opinion about which produced it."""
+    absolute amount before sending, so the server has no opinion about which produced it.
+    In today's euros: an inflation-linked income's share grows with prices to the
+    retirement month (see `solve.retire_at`)."""
     at_date: date | None = None
     probability: float | None = Field(None, gt=0, lt=1)
     n_runs: int = Field(1000, ge=1, le=MAX_SOLVE_RUNS)

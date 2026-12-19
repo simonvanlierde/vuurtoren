@@ -130,6 +130,17 @@ def _index_inflation(assumptions: Assumptions) -> float | None:
     return assumptions.inflation if assumptions.index_tax_allowances else None
 
 
+def monthly_inflation_rate(assumptions: Assumptions) -> float:
+    """The monthly price-level change behind `inflation_factor`.
+
+    Geometric, unlike `fixed_returns`, and deliberately so: inflation is a year-on-year
+    price-level change (what CBS and the ECB publish), so a 2% assumption has to deliver
+    exactly 2% over twelve months. A nominal rate like `return_assumption` is a
+    different kind of number and compounds past its own headline figure.
+    """
+    return (1.0 + assumptions.inflation) ** (1 / 12) - 1.0
+
+
 def project(
     plan: PlanInput,
     *,
@@ -188,11 +199,7 @@ def project(
     months = projection_months(plan)
     milestone_fires = _schedule_milestones(run)
 
-    # Geometric, unlike `fixed_returns`, and deliberately so: inflation is a year-on-year
-    # price-level change (what CBS and the ECB publish), so a 2% assumption has to deliver
-    # exactly 2% over twelve months. A nominal rate like `return_assumption` is a
-    # different kind of number and compounds past its own headline figure.
-    monthly_inflation = (1.0 + plan.assumptions.inflation) ** (1 / 12) - 1.0
+    monthly_inflation = monthly_inflation_rate(plan.assumptions)
 
     for i, when in enumerate(calc_months):
         inflation_factor = (1.0 + monthly_inflation) ** i
