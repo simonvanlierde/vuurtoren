@@ -2593,6 +2593,28 @@ def test_a_negative_residual_income_is_a_422(client: TestClient, path: str) -> N
     assert client.post(path, json=body).status_code == 422
 
 
+@pytest.mark.parametrize("path", ["/api/project", "/api/retirement"])
+def test_a_residual_share_is_a_fraction_and_not_beside_an_amount(
+    client: TestClient, path: str
+) -> None:
+    """A share replaces the amount: both at once, or a share above 1, is a 422."""
+    _, person_id = _seed_retirable_household(client)
+    retire = {"person_ids": [person_id], "at_date": "2040-01-01"}
+
+    def post(residual: dict[str, str]) -> int:
+        fields = {**retire, **residual}
+        body = (
+            {"start": "2026-01-01", "retire": fields}
+            if path == "/api/project"
+            else {"start": "2026-01-01", **fields, "n_runs": 10}
+        )
+        return client.post(path, json=body).status_code
+
+    assert post({"residual_share": "0.5"}) == 200
+    assert post({"residual_share": "0.5", "residual_monthly": "100"}) == 422
+    assert post({"residual_share": "1.5"}) == 422
+
+
 def test_the_fbar_worksheet_refuses_a_retire_field(client: TestClient) -> None:
     """`retire` belongs to /api/project; the worksheet would ignore it silently."""
     _, person_id = _seed_retirable_household(client)

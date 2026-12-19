@@ -203,6 +203,7 @@ def run_projection(body: ProjectRequest, session: SessionDep) -> dict[str, Any]:
                 _month_index(body.start, body.retire.at_date),
                 person_ids=body.retire.person_ids,
                 residual_monthly=body.retire.residual_monthly,
+                residual_share=body.retire.residual_share,
             )
         projection = project(
             plan, n_runs=n_runs, seed=seed, returns=returns, tax_overrides=tax_overrides
@@ -283,6 +284,7 @@ def run_retirement(body: RetirementRequest, session: SessionDep) -> dict[str, An
                 at_month=_month_index(body.start, body.at_date),
                 person_ids=body.person_ids,
                 residual_monthly=body.residual_monthly,
+                residual_share=body.residual_share,
                 n_runs=n_runs,
                 tax_overrides=tax_overrides,
             )
@@ -294,6 +296,7 @@ def run_retirement(body: RetirementRequest, session: SessionDep) -> dict[str, An
                 plan,
                 person_ids=body.person_ids,
                 residual_monthly=body.residual_monthly,
+                residual_share=body.residual_share,
                 probability=probability,
                 n_runs=n_runs,
                 tax_overrides=tax_overrides,

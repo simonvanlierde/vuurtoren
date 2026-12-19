@@ -2409,14 +2409,21 @@ export interface components {
          * @description Stop the named people's income on a date, as /api/retirement tests it.
          */
         RetireIn: {
-            /** Person Ids */
-            person_ids: number[];
             /**
              * Residual Monthly
-             * @description What they still earn afterwards, in today's euros (see `solve.retire_at`).
+             * @description Euros a month, in today's euros when they stop (see `solve.retire_at`). 0 is full
+             *     retirement; a positive figure is baristaFIRE.
              * @default 0
              */
             residual_monthly?: number | string;
+            /**
+             * Residual Share
+             * @description A fraction of the income that stops, in place of `residual_monthly`. The server
+             *     knows which income that is at the date, so the UI's "% of salary" sends this.
+             */
+            residual_share?: number | string | null;
+            /** Person Ids */
+            person_ids: number[];
             /**
              * At Date
              * Format: date
@@ -2483,21 +2490,24 @@ export interface components {
             /** @description Inline scenario overrides, applied through `apply_scenario` and never persisted. */
             overrides?: components["schemas"]["ScenarioOverrides-Input"] | null;
             /**
+             * Residual Monthly
+             * @description Euros a month, in today's euros when they stop (see `solve.retire_at`). 0 is full
+             *     retirement; a positive figure is baristaFIRE.
+             * @default 0
+             */
+            residual_monthly?: number | string;
+            /**
+             * Residual Share
+             * @description A fraction of the income that stops, in place of `residual_monthly`. The server
+             *     knows which income that is at the date, so the UI's "% of salary" sends this.
+             */
+            residual_share?: number | string | null;
+            /**
              * Person Ids
              * @description Whose income stops. One id solves one person's date; several solve a shared one —
              *     "retire together" is a longer list, not a second mode.
              */
             person_ids: number[];
-            /**
-             * Residual Monthly
-             * @description What the named people still earn afterwards. 0 is full retirement; a positive
-             *     figure is baristaFIRE. The UI's %-of-salary / %-of-expenses toggles resolve to this
-             *     absolute amount before sending, so the server has no opinion about which produced it.
-             *     In today's euros: an inflation-linked income's share grows with prices to the
-             *     retirement month (see `solve.retire_at`).
-             * @default 0
-             */
-            residual_monthly?: number | string;
             /** At Date */
             at_date?: string | null;
             /** Probability */

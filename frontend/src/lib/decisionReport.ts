@@ -250,8 +250,19 @@ export function retirementRequests(
   sent: RetirementRequestBody,
   retireDate: string,
 ): [ProjectRequestBody, ProjectRequestBody] {
-  const { person_ids, residual_monthly, probability: _p, at_date: _a, n_runs: _n, ...plan } = sent;
-  return [plan, { ...plan, retire: { person_ids, residual_monthly, at_date: retireDate } }];
+  const {
+    person_ids,
+    residual_monthly,
+    residual_share,
+    probability: _p,
+    at_date: _a,
+    n_runs: _n,
+    ...plan
+  } = sent;
+  return [
+    plan,
+    { ...plan, retire: { person_ids, residual_monthly, residual_share, at_date: retireDate } },
+  ];
 }
 
 /** What the early-retirement report needs to know that its two projections do not say. */
@@ -264,8 +275,10 @@ export interface RetirementAnswer {
   probability: number;
   runs: number;
   who: string[];
-  /** Euros a month, in today's euros (as `retire_at` reads it). */
+  /** Euros a month, in today's euros when they stop (as `retire_at` reads it). */
   residualMonthly: number;
+  /** A share of the income that stops, sent in place of `residualMonthly`. */
+  residualShare?: number | null;
   /** The plan's safe withdrawal rate, which sets the FIRE number the FI dates cross. */
   swr: number;
   /** Each projection's FI date on its expected path; null is "not reached". */
@@ -310,9 +323,11 @@ export function retirementRows(
     {
       label: t("plan.retire.report.after"),
       value:
-        a.residualMonthly > 0
-          ? t("plan.retire.report.afterValue").replace("{amount}", formatEuros(a.residualMonthly))
-          : t("plan.retire.report.afterNone"),
+        a.residualShare != null && a.residualShare > 0
+          ? t("plan.retire.report.afterShare").replace("{pct}", formatPercent(a.residualShare))
+          : a.residualMonthly > 0
+            ? t("plan.retire.report.afterValue").replace("{amount}", formatEuros(a.residualMonthly))
+            : t("plan.retire.report.afterNone"),
     },
     { label: `${fi}, ${planName}`, value: month(a.fiPlan) },
     { label: `${fi}, ${retiredName}`, value: month(a.fiRetired) },

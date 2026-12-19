@@ -282,14 +282,30 @@ class PlanRequestBase(ApiModel):
     """Inline scenario overrides, applied through `apply_scenario` and never persisted."""
 
 
-class RetireIn(ApiModel):
+class ResidualIn(ApiModel):
+    """What the people who stop still earn: an amount or a share of what stops."""
+
+    residual_monthly: Annotated[domain.Amount, Field(ge=0)] = Decimal(0)
+    """Euros a month, in today's euros when they stop (see `solve.retire_at`). 0 is full
+    retirement; a positive figure is baristaFIRE."""
+    residual_share: Annotated[Decimal, Field(ge=0, le=1)] | None = None
+    """A fraction of the income that stops, in place of `residual_monthly`. The server
+    knows which income that is at the date, so the UI's "% of salary" sends this."""
+
+    @model_validator(mode="after")
+    def _one_residual(self) -> ResidualIn:
+        if self.residual_share is not None and self.residual_monthly != 0:
+            msg = "send residual_monthly or residual_share, not both"
+            raise ValueError(msg)
+        return self
+
+
+class RetireIn(ResidualIn):
     """Stop the named people's income on a date, as /api/retirement tests it."""
 
     model_config = ConfigDict(extra="forbid")
 
     person_ids: list[domain.Id] = Field(min_length=1)
-    residual_monthly: Annotated[domain.Amount, Field(ge=0)] = Decimal(0)
-    """What they still earn afterwards, in today's euros (see `solve.retire_at`)."""
     at_date: date
 
 
@@ -356,7 +372,7 @@ class SolveRequest(PlanRequestBase):
     goal: SolveGoal
 
 
-class RetirementRequest(PlanRequestBase):
+class RetirementRequest(ResidualIn, PlanRequestBase):
     """Request body for /api/retirement — early retirement, both directions.
 
     Exactly one of `at_date` / `probability`: the first reports the odds for a date the
@@ -370,12 +386,6 @@ class RetirementRequest(PlanRequestBase):
     person_ids: list[domain.Id] = Field(min_length=1)
     """Whose income stops. One id solves one person's date; several solve a shared one —
     "retire together" is a longer list, not a second mode."""
-    residual_monthly: Annotated[domain.Amount, Field(ge=0)] = Decimal(0)
-    """What the named people still earn afterwards. 0 is full retirement; a positive
-    figure is baristaFIRE. The UI's %-of-salary / %-of-expenses toggles resolve to this
-    absolute amount before sending, so the server has no opinion about which produced it.
-    In today's euros: an inflation-linked income's share grows with prices to the
-    retirement month (see `solve.retire_at`)."""
     at_date: date | None = None
     probability: float | None = Field(None, gt=0, lt=1)
     n_runs: int = Field(1000, ge=1, le=MAX_SOLVE_RUNS)

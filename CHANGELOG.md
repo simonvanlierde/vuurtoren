@@ -24,9 +24,11 @@ All notable changes to vuurtoren are listed here. The format follows
 - The FI date shown beside the early-retirement answer is the retired plan's expected path,
   not one random simulated path, and names the plan's own withdrawal rate instead of 4%.
 - A negative income after stopping (`residual_monthly`) is refused with a 422.
-- The income kept after stopping early is read in today's euros: half of an
-  inflation-linked salary pays half that salary in the first month after stopping, not
-  half of today's amount. Before, a 50 % residual in 2036 was worth about 41 %.
+- The income kept after stopping early is read in today's euros when you stop, whether
+  the income it replaces is inflation-linked or fixed. Before, a 50 % residual in 2036 was
+  worth about 41 %.
+- "% of salary" after stopping early is a share of the income that actually stops: an
+  owned AOW that starts later no longer inflates it (50 % once paid 65 % of the salary).
 
 ## [0.4.0] - 2026-12-12
 

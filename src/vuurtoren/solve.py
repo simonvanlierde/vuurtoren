@@ -373,6 +373,7 @@ def retire_at(
     *,
     person_ids: list[int],
     residual_monthly: Decimal,
+    residual_share: Decimal | None = None,
 ) -> PlanInput:
     """`plan` with the named people's income cut to `residual_monthly` at `month_index`.
 
@@ -380,9 +381,11 @@ def retire_at(
     stored IncomeChange firing later cannot bring it back. Its continuation is a
     synthetic copy that starts the month after, with an `IncomeChange` setting it to the
     flow's share of the residual (shares keep their relative sizes). The residual is in
-    the terms of the income it replaces: an inflation-linked flow's share is in today's
-    euros and keeps growing with prices, so half of today's salary pays half the salary
-    of the month after; a fixed flow's share stays nominal, as the flow does.
+    today's euros when they stop: each share is scaled by the price level of the
+    retirement month, then an inflation-linked share keeps growing with prices and a
+    fixed one stays flat, as the income itself would. `residual_share`, when given,
+    replaces `residual_monthly` with a fraction of the income that stops, so the base is
+    exactly the flows retired here (not an AOW that starts later).
     `residual_monthly=0` is full retirement and a positive figure is baristaFIRE, one
     code path rather than two; joint flows keep flowing, and so does owned income whose
     first payment falls in or after the retirement month (their own AOW). A flow that
@@ -422,7 +425,7 @@ def retire_at(
     total = sum((f.amount_monthly for f in owned), Decimal(0))
     if total <= 0:
         return plan
-    factor = residual_monthly / total
+    factor = residual_share if residual_share is not None else residual_monthly / total
     # An IncomeChange is quoted in the euros of its month; the residual is in today's.
     price_level = Decimal((1.0 + monthly_inflation_rate(plan.assumptions)) ** month_index)
     # Synthetic ids: negative, so they exist only inside this candidate plan.
@@ -441,9 +444,9 @@ def retire_at(
             on_date=on_date,
             params=IncomeChange(
                 cash_flow_id=residual[f.id].id,
-                new_amount_monthly=(
-                    f.amount_monthly * factor * (price_level if f.inflation_linked else 1)
-                ).quantize(Decimal("0.01")),
+                new_amount_monthly=(f.amount_monthly * factor * price_level).quantize(
+                    Decimal("0.01")
+                ),
             ),
         )
         for i, f in enumerate(owned)
@@ -495,13 +498,20 @@ def _expected_fi_date(
     *,
     person_ids: list[int],
     residual_monthly: Decimal,
+    residual_share: Decimal | None = None,
     tax_overrides: TaxOverrides | None,
 ) -> date | None:
     """The FI date of the retired plan on its expected (deterministic) path.
 
     The run a printed report shows, rather than one random Monte Carlo path.
     """
-    retired = retire_at(plan, month_index, person_ids=person_ids, residual_monthly=residual_monthly)
+    retired = retire_at(
+        plan,
+        month_index,
+        person_ids=person_ids,
+        residual_monthly=residual_monthly,
+        residual_share=residual_share,
+    )
     return project(retired, n_runs=1, tax_overrides=tax_overrides).fire.fi_dates[0]
 
 
@@ -528,6 +538,7 @@ def retire_on(
     *,
     person_ids: list[int],
     residual_monthly: Decimal,
+    residual_share: Decimal | None = None,
 ) -> PlanInput:
     """`retire_at` for a caller's input: unknown people and an out-of-window month raise.
 
@@ -536,7 +547,13 @@ def retire_on(
     """
     _check_people(plan, person_ids)
     _check_window(projection_months(plan), at_month)
-    return retire_at(plan, at_month, person_ids=person_ids, residual_monthly=residual_monthly)
+    return retire_at(
+        plan,
+        at_month,
+        person_ids=person_ids,
+        residual_monthly=residual_monthly,
+        residual_share=residual_share,
+    )
 
 
 def _retirement_run(
@@ -545,6 +562,7 @@ def _retirement_run(
     *,
     person_ids: list[int],
     residual_monthly: Decimal,
+    residual_share: Decimal | None = None,
     n_runs: int,
     seed: int,
     tax_overrides: TaxOverrides | None,
@@ -559,7 +577,13 @@ def _retirement_run(
 
     def run(month: Decimal) -> Projection:
         idx = max(0, min(n_placeable - 1, int(month)))
-        candidate = retire_at(plan, idx, person_ids=person_ids, residual_monthly=residual_monthly)
+        candidate = retire_at(
+            plan,
+            idx,
+            person_ids=person_ids,
+            residual_monthly=residual_monthly,
+            residual_share=residual_share,
+        )
         return project(
             candidate, n_runs=n_runs, seed=seed, returns=returns, tax_overrides=tax_overrides
         )
@@ -572,6 +596,7 @@ def solve_retirement(
     *,
     person_ids: list[int],
     residual_monthly: Decimal,
+    residual_share: Decimal | None = None,
     probability: float,
     n_runs: int = 1000,
     seed: int = 0,
@@ -597,6 +622,7 @@ def solve_retirement(
         placeable,
         person_ids=person_ids,
         residual_monthly=residual_monthly,
+        residual_share=residual_share,
         n_runs=n_runs,
         seed=seed,
         tax_overrides=tax_overrides,
@@ -622,6 +648,7 @@ def solve_retirement(
             hi,
             person_ids=person_ids,
             residual_monthly=residual_monthly,
+            residual_share=residual_share,
             tax_overrides=tax_overrides,
         ),
         converged=True,
@@ -634,6 +661,7 @@ def retirement_success(
     at_month: int,
     person_ids: list[int],
     residual_monthly: Decimal,
+    residual_share: Decimal | None = None,
     n_runs: int = 1000,
     seed: int = 0,
     tax_overrides: TaxOverrides | None = None,
@@ -648,6 +676,7 @@ def retirement_success(
         placeable,
         person_ids=person_ids,
         residual_monthly=residual_monthly,
+        residual_share=residual_share,
         n_runs=n_runs,
         seed=seed,
         tax_overrides=tax_overrides,
@@ -660,6 +689,7 @@ def retirement_success(
             idx,
             person_ids=person_ids,
             residual_monthly=residual_monthly,
+            residual_share=residual_share,
             tax_overrides=tax_overrides,
         ),
         converged=True,

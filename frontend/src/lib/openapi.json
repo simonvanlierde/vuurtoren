@@ -5762,16 +5762,6 @@
       },
       "RetireIn": {
         "properties": {
-          "person_ids": {
-            "items": {
-              "type": "integer",
-              "maximum": 9007199254740991.0,
-              "minimum": -9007199254740991.0
-            },
-            "type": "array",
-            "minItems": 1,
-            "title": "Person Ids"
-          },
           "residual_monthly": {
             "anyOf": [
               {
@@ -5784,8 +5774,35 @@
               }
             ],
             "title": "Residual Monthly",
-            "description": "What they still earn afterwards, in today's euros (see `solve.retire_at`).",
+            "description": "Euros a month, in today's euros when they stop (see `solve.retire_at`). 0 is full\nretirement; a positive figure is baristaFIRE.",
             "default": "0"
+          },
+          "residual_share": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Residual Share",
+            "description": "A fraction of the income that stops, in place of `residual_monthly`. The server\nknows which income that is at the date, so the UI's \"% of salary\" sends this."
+          },
+          "person_ids": {
+            "items": {
+              "type": "integer",
+              "maximum": 9007199254740991.0,
+              "minimum": -9007199254740991.0
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Person Ids"
           },
           "at_date": {
             "type": "string",
@@ -5915,17 +5932,6 @@
             ],
             "description": "Inline scenario overrides, applied through `apply_scenario` and never persisted."
           },
-          "person_ids": {
-            "items": {
-              "type": "integer",
-              "maximum": 9007199254740991.0,
-              "minimum": -9007199254740991.0
-            },
-            "type": "array",
-            "minItems": 1,
-            "title": "Person Ids",
-            "description": "Whose income stops. One id solves one person's date; several solve a shared one —\n\"retire together\" is a longer list, not a second mode."
-          },
           "residual_monthly": {
             "anyOf": [
               {
@@ -5938,8 +5944,36 @@
               }
             ],
             "title": "Residual Monthly",
-            "description": "What the named people still earn afterwards. 0 is full retirement; a positive\nfigure is baristaFIRE. The UI's %-of-salary / %-of-expenses toggles resolve to this\nabsolute amount before sending, so the server has no opinion about which produced it.\nIn today's euros: an inflation-linked income's share grows with prices to the\nretirement month (see `solve.retire_at`).",
+            "description": "Euros a month, in today's euros when they stop (see `solve.retire_at`). 0 is full\nretirement; a positive figure is baristaFIRE.",
             "default": "0"
+          },
+          "residual_share": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Residual Share",
+            "description": "A fraction of the income that stops, in place of `residual_monthly`. The server\nknows which income that is at the date, so the UI's \"% of salary\" sends this."
+          },
+          "person_ids": {
+            "items": {
+              "type": "integer",
+              "maximum": 9007199254740991.0,
+              "minimum": -9007199254740991.0
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Person Ids",
+            "description": "Whose income stops. One id solves one person's date; several solve a shared one —\n\"retire together\" is a longer list, not a second mode."
           },
           "at_date": {
             "anyOf": [

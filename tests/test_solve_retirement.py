@@ -23,7 +23,7 @@ from vuurtoren.domain import (
     Person,
     Retire,
 )
-from vuurtoren.engine import project, projection_months
+from vuurtoren.engine import monthly_inflation_rate, project, projection_months
 from vuurtoren.solve import _retirement_run, retire_at, retirement_success, solve_retirement
 
 if TYPE_CHECKING:
@@ -625,3 +625,49 @@ def test_a_residual_is_quoted_in_todays_euros(month: int) -> None:
     # Index 0 is the opening position, so calc month `month + 1` is index `month + 2`.
     # To the cent: the quoted amount is rounded to cents in the retirement month's euros.
     assert income[month + 2] == pytest.approx(salary[month + 2] / 2, abs=0.01)
+
+
+def _level(plan: PlanInput, month: int) -> Decimal:
+    """The engine's price level at calc month `month`, as `retire_at` reads it."""
+    return Decimal((1.0 + monthly_inflation_rate(plan.assumptions)) ** month)
+
+
+@pytest.mark.parametrize(("indexed", "fixed"), [("0", "5000"), ("4000", "1000"), ("5000", "0")])
+def test_a_residual_is_todays_euros_when_you_stop(indexed: str, fixed: str) -> None:
+    """Over any mix of indexed and fixed income, the residual is today's euros when you stop.
+
+    An indexed share keeps growing from there and a fixed one stays flat, as each income
+    would.
+    """
+    base = _plan()
+    salary = base.cash_flows[0]
+    flows = [
+        salary.model_copy(update={"amount_monthly": Decimal(indexed)}),
+        salary.model_copy(
+            update={"id": 9, "amount_monthly": Decimal(fixed), "inflation_linked": False}
+        ),
+        base.cash_flows[1],
+    ]
+    plan = replace(base, cash_flows=[f for f in flows if f.amount_monthly > 0])
+    out = retire_at(plan, 120, person_ids=[1], residual_monthly=Decimal(2500))
+    quoted = sum(
+        m.params.new_amount_monthly for m in out.milestones if isinstance(m.params, IncomeChange)
+    )
+    assert quoted == pytest.approx(Decimal(2500) * _level(plan, 120), abs=Decimal("0.02"))
+
+
+def test_a_salary_share_counts_only_the_income_that_stops() -> None:
+    """Half of the salary is half of what stops, not of an AOW that starts later."""
+    base = _plan()
+    salary = base.cash_flows[0]
+    aow = salary.model_copy(
+        update={"id": 9, "amount_monthly": Decimal(1500), "start_date": date(2050, 1, 1)}
+    )
+    plan = replace(base, cash_flows=[*base.cash_flows, aow])
+    out = retire_at(
+        plan, 120, person_ids=[1], residual_monthly=Decimal(0), residual_share=Decimal("0.5")
+    )
+    changes = [m.params for m in out.milestones if isinstance(m.params, IncomeChange)]
+    assert [c.new_amount_monthly for c in changes] == [
+        (Decimal(2500) * _level(plan, 120)).quantize(Decimal("0.01"))
+    ]

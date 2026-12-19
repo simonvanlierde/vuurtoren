@@ -338,10 +338,17 @@ describe("retirementRows", () => {
     );
   });
 
-  it("quotes a residual income in today's euros, as the solver reads it", () => {
+  it("quotes a residual income in today's euros when they stop, as the solver reads it", () => {
     const rows = retirementRows(t, month, { ...answer, residualMonthly: 1500 });
     expect(value(rows, "Still earned afterwards")).toBe(
-      `${formatEuros(1500)} a month, in today's euros`,
+      `${formatEuros(1500)} a month, in today's euros when they stop`,
+    );
+  });
+
+  it("quotes a share of the income that stops as a share", () => {
+    const rows = retirementRows(t, month, { ...answer, residualShare: 0.5 });
+    expect(value(rows, "Still earned afterwards")).toBe(
+      `${formatPercent(0.5)} of the income that stops`,
     );
   });
 
@@ -370,16 +377,29 @@ describe("retirementRequests", () => {
       assumptions: { inflation: 0.03 },
       overrides: { tax: { NL: { 2027: { box3_rate: "0.4" } } } },
       person_ids: [1, 2],
-      residual_monthly: "1500.00",
+      residual_monthly: "0",
+      residual_share: "0.5",
       probability: 0.85,
       n_runs: 1000,
     };
     const [plan, retired] = retirementRequests(sent, "2040-01-01");
-    const { person_ids: _i, residual_monthly: _r, probability: _p, n_runs: _n, ...expected } = sent;
+    const {
+      person_ids: _i,
+      residual_monthly: _r,
+      residual_share: _s,
+      probability: _p,
+      n_runs: _n,
+      ...expected
+    } = sent;
     expect(plan).toEqual(expected);
     expect(retired).toEqual({
       ...expected,
-      retire: { person_ids: [1, 2], residual_monthly: "1500.00", at_date: "2040-01-01" },
+      retire: {
+        person_ids: [1, 2],
+        residual_monthly: "0",
+        residual_share: "0.5",
+        at_date: "2040-01-01",
+      },
     });
   });
 });

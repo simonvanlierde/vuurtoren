@@ -20,7 +20,7 @@ import {
   useProjection,
   useRetirement,
 } from "../../lib/api";
-import { type ResidualUnit, residualMonthly } from "../../lib/baristaResidual";
+import { type ResidualUnit, residualFields } from "../../lib/baristaResidual";
 import { monthsFromNow } from "../../lib/dates";
 import {
   liveEdits,
@@ -127,14 +127,13 @@ export function EarlyRetirementPanel({ plan }: { plan: ReturnType<typeof usePlan
 
   function run() {
     setCleared(false);
-    const amount = residualMonthly(Number(residual) || 0, unit, { salary, expenses });
     // The live assumption sliders and any tax edits ride along, exactly as SolvePanel
     // does: a retirement date computed against assumptions the user is not looking at
     // would answer the wrong question.
     mutation.mutate({
       ...plan.analysisBase,
       person_ids: selected,
-      residual_monthly: amount.toFixed(2),
+      ...residualFields(Number(residual) || 0, unit, expenses),
       ...(solveMode
         ? { probability: Math.min(100, Math.max(1, Number(target) || 85)) / 100 }
         : { at_date: `${atMonth}-01` }),
@@ -216,6 +215,8 @@ export function EarlyRetirementPanel({ plan }: { plan: ReturnType<typeof usePlan
                     ),
                     // An absent residual is the server's default: a full stop.
                     residualMonthly: Number(found.sent.residual_monthly ?? 0),
+                    residualShare:
+                      found.sent.residual_share == null ? null : Number(found.sent.residual_share),
                     swr,
                     fiPlan: planReport.data?.fire.fi_dates[0],
                     fiRetired: retiredReport.data?.fire.fi_dates[0],
