@@ -3,8 +3,7 @@
 The export is a zip of `db.sqlite` and `metadata.json`, at the root or inside one
 folder. The file comes from the user, so it is a trust boundary:
 
-- the size and member limits hold before a byte is decompressed, and the uncompressed
-  limit is counted while reading, not taken from the zip's headers;
+- the zip limits of `common.read_members` hold;
 - the database is opened in memory, `query_only` and defensive, with an untrusted
   schema; every table read must be an ordinary table, an authorizer refuses any read
   through a view or trigger and anything but a read, and a deadline stops a slow query;
@@ -19,20 +18,26 @@ carry the amounts; a deleted row stays in the file with `tombstone = 1`.
 import json
 import sqlite3
 import time
-import zipfile
-from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
-from io import BytesIO
-from pathlib import PurePosixPath
 
-MAX_COMPRESSED = 20 * 1024 * 1024
-MAX_UNCOMPRESSED = 100 * 1024 * 1024
-QUERY_SECONDS = 5
+from vuurtoren.domain import AccountKind
+from vuurtoren.imports import common
+from vuurtoren.imports.common import (
+    CENT,
+    BudgetAccount,
+    BudgetPreview,
+    ExportFileError,
+    GroupSpending,
+    month_start,
+    read_members,
+    suggested_kind,
+    window,
+)
+
 _NAMES = frozenset({"db.sqlite", "metadata.json"})
 _TABLES = ("accounts", "transactions", "category_mapping", "categories", "category_groups")
 _SQLITE_HEADER = b"SQLite format 3\x00"
-_CENT = Decimal("0.01")
 _ALLOWED = frozenset({sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_FUNCTION})
 
 # The same rows as Actual's own `v_transactions_internal_alive` view: live rows, live
@@ -50,100 +55,12 @@ _ALIVE = """
 """
 
 
-class ActualImportError(ValueError):
-    """The file is not a readable Actual Budget export; the message says why."""
-
-
-@dataclass(frozen=True)
-class ActualAccount:
-    """One account and its balance, over every live transaction including future ones."""
-
-    id: str
-    name: str
-    balance: Decimal
-    offbudget: bool
-    closed: bool
-
-
-@dataclass(frozen=True)
-class GroupSpending:
-    """A category group's average monthly spending, net of refunds."""
-
-    group: str | None
-    """None for outflows with no category."""
-    monthly_average: Decimal
-
-
-@dataclass(frozen=True)
-class ActualPreview:
-    """What an export would bring in. Amounts are in the budget's own currency."""
-
-    budget_name: str | None
-    first_month: date | None
-    """First day of the first month averaged; None when no complete month has data."""
-    last_month: date | None
-    """First day of the last month averaged."""
-    months: int
-    """Complete calendar months averaged over: up to 12, fewer for a younger budget."""
-    accounts: list[ActualAccount]
-    spending: list[GroupSpending]
-    income_monthly_average: Decimal
-    uncategorized_inflow_monthly_average: Decimal
-    """Inflows with no category: neither income nor a refund, so the user decides."""
-    currency: str | None = None
-    """The budget's currency code when it is set and not EUR: amounts are not converted."""
-
-
-def _members(data: bytes) -> dict[str, bytearray]:
-    """The two files by bare name, after every limit has held."""
-    if len(data) > MAX_COMPRESSED:
-        msg = "The file is larger than 20 MiB."
-        raise ActualImportError(msg)
-    try:
-        zf = zipfile.ZipFile(BytesIO(data))
-    except (zipfile.BadZipFile, ValueError, OSError) as e:
-        msg = "The file is not a zip archive, or its directory is damaged."
-        raise ActualImportError(msg) from e
-    with zf:
-        infos = [i for i in zf.infolist() if not i.is_dir()]
-        folders = {PurePosixPath(i.filename) for i in zf.infolist() if i.is_dir()}
-        if len(infos) > len(_NAMES) or len(folders) > 1:
-            msg = "The zip holds more members than an Actual export (db.sqlite, metadata.json)."
-            raise ActualImportError(msg)
-        paths = [PurePosixPath(i.filename) for i in infos]
-        if any("\\" in i.filename for i in zf.infolist()) or any(
-            p.is_absolute() or ".." in p.parts or len(p.parts) > 2 for p in [*paths, *folders]
-        ):
-            msg = "A zip member has a path outside the export folder."
-            raise ActualImportError(msg)
-        if {p.name for p in paths} != _NAMES or len({p.parent for p in paths} | folders) > 1:
-            msg = "The zip must hold db.sqlite and metadata.json, as Actual exports them."
-            raise ActualImportError(msg)
-        out: dict[str, bytearray] = {}
-        budget = MAX_UNCOMPRESSED
-        for info in infos:
-            buf = bytearray()
-            try:
-                with zf.open(info) as f:
-                    while chunk := f.read(1 << 20):
-                        buf += chunk
-                        if len(buf) > budget:
-                            msg = "The zip unpacks to more than 100 MiB uncompressed."
-                            raise ActualImportError(msg)
-            except (zipfile.BadZipFile, NotImplementedError, RuntimeError, EOFError, OSError) as e:
-                msg = f"The zip member {info.filename} cannot be read: {e}"
-                raise ActualImportError(msg) from e
-            budget -= len(buf)
-            out[PurePosixPath(info.filename).name] = buf
-    return out
-
-
 def _budget_name(raw: bytearray) -> str | None:
     try:
         meta = json.loads(raw)
     except (ValueError, UnicodeDecodeError, RecursionError) as e:
         msg = "metadata.json is not valid JSON, or nests too deeply."
-        raise ActualImportError(msg) from e
+        raise ExportFileError(msg) from e
     name = meta.get("budgetName") if isinstance(meta, dict) else None
     return name if isinstance(name, str) else None
 
@@ -152,7 +69,7 @@ def _open(raw: bytearray, deadline: float) -> sqlite3.Connection:
     """The database in memory, locked down to reading ordinary tables until `deadline`."""
     if not raw.startswith(_SQLITE_HEADER):
         msg = "db.sqlite is not an SQLite database."
-        raise ActualImportError(msg)
+        raise ExportFileError(msg)
     db = sqlite3.connect(":memory:")
     db.text_factory = lambda b: b.decode(errors="replace")
     db.setconfig(sqlite3.SQLITE_DBCONFIG_DEFENSIVE, True)  # noqa: FBT003 -- positional-only
@@ -167,7 +84,7 @@ def _open(raw: bytearray, deadline: float) -> sqlite3.Connection:
         row = db.execute("SELECT type, sql FROM sqlite_schema WHERE name = ?", (name,)).fetchone()
         if row is None or row[0] != "table" or str(row[1]).upper().startswith("CREATE VIRTUAL"):
             msg = f"db.sqlite has no {name} table, so it is not an Actual Budget database."
-            raise ActualImportError(msg)
+            raise ExportFileError(msg)
 
     def authorize(
         action: int, _a: str | None, _b: str | None, _db: str | None, via: str | None
@@ -181,7 +98,7 @@ def _open(raw: bytearray, deadline: float) -> sqlite3.Connection:
     return db
 
 
-def read_actual_export(data: bytes, today: date | None = None) -> ActualPreview:
+def read_actual_export(data: bytes, today: date | None = None) -> BudgetPreview:
     """Read an export zip's accounts, average monthly spending per category group, and income.
 
     Balances are the sum of every live transaction. Spending and income count only
@@ -195,31 +112,31 @@ def read_actual_export(data: bytes, today: date | None = None) -> ActualPreview:
     partly covers is dropped. Each average is the window's total over its months,
     rounded to the cent.
     """
-    members = _members(data)
+    members = read_members(data, _NAMES, _NAMES, "Actual")
     budget_name = _budget_name(members["metadata.json"])
-    deadline = time.monotonic() + QUERY_SECONDS
+    deadline = time.monotonic() + common.READ_SECONDS
     try:
         db = _open(members.pop("db.sqlite"), deadline)
     except (sqlite3.Error, MemoryError) as e:
         msg = f"db.sqlite cannot be opened ({e})."
-        raise ActualImportError(msg) from e
+        raise ExportFileError(msg) from e
     try:
         return _read(db, budget_name, today or date.today())  # noqa: DTZ011 -- a calendar day
     except sqlite3.Error as e:
         if time.monotonic() > deadline:
-            msg = f"Reading db.sqlite took longer than {QUERY_SECONDS} s."
+            msg = f"Reading db.sqlite took longer than {common.READ_SECONDS} s."
         else:
             msg = f"db.sqlite is not an Actual Budget database ({e})."
-        raise ActualImportError(msg) from e
+        raise ExportFileError(msg) from e
     except (TypeError, ArithmeticError) as e:
         msg = f"db.sqlite holds a value Actual does not write ({e})."
-        raise ActualImportError(msg) from e
+        raise ExportFileError(msg) from e
     finally:
         db.close()
 
 
 def _from_cents(cents: int, months: int = 1) -> Decimal:
-    return (Decimal(cents) / 100 / months).quantize(_CENT)
+    return (Decimal(cents) / 100 / months).quantize(CENT)
 
 
 def _day(yyyymmdd: int) -> date:
@@ -227,16 +144,7 @@ def _day(yyyymmdd: int) -> date:
         return date(yyyymmdd // 10000, yyyymmdd // 100 % 100, yyyymmdd % 100)
     except ValueError as e:
         msg = f"A transaction has an invalid date ({yyyymmdd})."
-        raise ActualImportError(msg) from e
-
-
-def _month_start(d: date, shift: int = 0) -> date:
-    index = d.year * 12 + d.month - 1 + shift
-    try:
-        return date(index // 12, index % 12 + 1, 1)
-    except ValueError as e:
-        msg = f"A transaction date is too close to the calendar's edge ({d})."
-        raise ActualImportError(msg) from e
+        raise ExportFileError(msg) from e
 
 
 def _foreign_currency(db: sqlite3.Connection) -> str | None:
@@ -252,14 +160,18 @@ def _foreign_currency(db: sqlite3.Connection) -> str | None:
     return code if code and code != "EUR" else None
 
 
-def _read(db: sqlite3.Connection, budget_name: str | None, today: date) -> ActualPreview:
+def _read(db: sqlite3.Connection, budget_name: str | None, today: date) -> BudgetPreview:
     accounts = [
-        ActualAccount(
+        BudgetAccount(
             id=id_,
             name=name,
             balance=_from_cents(balance),
             offbudget=bool(off),
             closed=bool(closed),
+            # Off budget is most often investments.
+            kind=suggested_kind(
+                AccountKind.EQUITY if off else AccountKind.CASH, _from_cents(balance)
+            ),
         )
         for id_, name, balance, off, closed in db.execute(
             f"""SELECT CAST(a.id AS TEXT), IFNULL(CAST(a.name AS TEXT), ''),
@@ -283,23 +195,13 @@ def _read(db: sqlite3.Connection, budget_name: str | None, today: date) -> Actua
         )
     ]
     currency = _foreign_currency(db)
-    months = 0
-    if rows:
-        first = min(r[0] for r in rows)
-        # A month is complete once it has ended; the data's first month counts only
-        # if it has a row on the 1st.
-        last_month = min(_month_start(max(r[0] for r in rows)), _month_start(today, -1))
-        first_month = max(
-            _month_start(first, 0 if first.day == 1 else 1), _month_start(last_month, -11)
-        )
-        months = (
-            (last_month.year - first_month.year) * 12 + last_month.month - first_month.month + 1
-        )
-    if months < 1:
-        return ActualPreview(
+    span = window((r[0] for r in rows), today)
+    if span is None:
+        return BudgetPreview(
             budget_name, None, None, 0, accounts, [], Decimal(0), Decimal(0), currency
         )
-    end = _month_start(last_month, 1)
+    first_month, last_month, months = span
+    end = month_start(last_month, 1)
     spent: dict[str | None, int] = {}
     earned = inflow = 0
     for day, amount, group, is_income, categorized in rows:
@@ -311,7 +213,7 @@ def _read(db: sqlite3.Connection, budget_name: str | None, today: date) -> Actua
             inflow += amount
         else:
             spent[group] = spent.get(group, 0) - amount
-    return ActualPreview(
+    return BudgetPreview(
         budget_name=budget_name,
         first_month=first_month,
         last_month=last_month,

@@ -19,13 +19,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from vuurtoren.api import app
-from vuurtoren.imports import actual
-from vuurtoren.imports.actual import (
-    MAX_COMPRESSED,
-    MAX_UNCOMPRESSED,
-    ActualImportError,
-    read_actual_export,
-)
+from vuurtoren.domain import AccountKind
+from vuurtoren.imports import actual, common
+from vuurtoren.imports.actual import read_actual_export
+from vuurtoren.imports.common import MAX_COMPRESSED, MAX_UNCOMPRESSED, ExportFileError
 
 FIXTURE = Path(__file__).parent / "fixtures" / "actual-lighthouse-keepers.zip"
 client = TestClient(app, raise_server_exceptions=False)
@@ -78,6 +75,21 @@ def test_balances_to_the_cent() -> None:
     assert accounts["Tidewater Index Fund"]["offbudget"] is True
     assert accounts["Old Rowing Club"]["closed"] is True
     assert body["budget_name"] == "Lighthouse Keepers"
+
+
+def test_an_overdrawn_account_is_suggested_as_a_debt() -> None:
+    """A negative balance saves only as a debt, so that is the kind the preview suggests."""
+    data = _with_sql(
+        """UPDATE transactions SET amount = amount - 2000000
+           WHERE starting_balance_flag = 1
+             AND acct = (SELECT id FROM accounts WHERE name = 'Gull Savings')"""
+    )
+    accounts = {a.name: a for a in read_actual_export(data, TODAY).accounts}
+    assert (accounts["Gull Savings"].balance, accounts["Gull Savings"].kind) == (
+        Decimal("-9500.00"),
+        AccountKind.DEBT,
+    )
+    assert accounts["Harbour Current"].kind is AccountKind.CASH
 
 
 def test_twelve_month_averages() -> None:
@@ -183,7 +195,7 @@ def test_a_bad_file_is_a_422(data: bytes, message: str) -> None:
 
 def test_a_file_over_the_compressed_limit_is_refused() -> None:
     """The size check runs before the zip is opened."""
-    with pytest.raises(ActualImportError, match="20 MiB"):
+    with pytest.raises(ExportFileError, match="20 MiB"):
         read_actual_export(b"\0" * (MAX_COMPRESSED + 1))
 
 
@@ -307,15 +319,15 @@ def test_the_files_own_sql_never_runs(sql: str, message: str | None) -> None:
     if message is None:
         assert read_actual_export(data, TODAY).months == 12
     else:
-        with pytest.raises(ActualImportError, match=message):
+        with pytest.raises(ExportFileError, match=message):
             read_actual_export(data, TODAY)
     assert time.monotonic() - start < 10
 
 
 def test_a_slow_query_is_cut_off(monkeypatch: pytest.MonkeyPatch) -> None:
     """A database big enough to read slowly stops at the deadline with a 422, not a hang."""
-    monkeypatch.setattr(actual, "QUERY_SECONDS", -1)
-    with pytest.raises(ActualImportError, match="longer than"):
+    monkeypatch.setattr(common, "READ_SECONDS", -1)
+    with pytest.raises(ExportFileError, match="longer than"):
         read_actual_export(FIXTURE.read_bytes(), TODAY)
 
 
@@ -385,7 +397,7 @@ def test_an_odd_value_is_never_a_500(data: bytes, status: int) -> None:
 
 
 def test_a_programming_slip_is_not_reported_as_a_bad_file(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Only the file's own faults become an ActualImportError; a bug stays a loud error."""
+    """Only the file's own faults become an ExportFileError; a bug stays a loud error."""
 
     def slip(_db: sqlite3.Connection) -> None:
         msg = "a bug, not the file"
@@ -394,4 +406,4 @@ def test_a_programming_slip_is_not_reported_as_a_bad_file(monkeypatch: pytest.Mo
     monkeypatch.setattr(actual, "_foreign_currency", slip)
     with pytest.raises(ValueError, match="a bug") as caught:
         read_actual_export(FIXTURE.read_bytes(), TODAY)
-    assert not isinstance(caught.value, ActualImportError)
+    assert not isinstance(caught.value, ExportFileError)

@@ -1405,7 +1405,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ActualFileIn"
+                "$ref": "#/components/schemas/ExportFileIn"
               }
             }
           },
@@ -1417,7 +1417,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ActualPreview"
+                  "$ref": "#/components/schemas/BudgetPreview"
                 }
               }
             }
@@ -1435,16 +1435,55 @@
         }
       }
     },
-    "/api/import/actual/apply": {
+    "/api/import/sure/preview": {
       "post": {
-        "summary": "Apply Actual",
-        "description": "Write the mapped rows in one transaction.\n\nEach row passes the checks its CRUD route makes. One refused row is a 404 or 422\nthat names it, and nothing is written.",
-        "operationId": "apply_actual_api_import_actual_apply_post",
+        "summary": "Preview Sure",
+        "description": "Accounts with balances, 12-month spending per top-level category, and income.\n\nAnything that is not a readable Sure export is a 422 that says why.",
+        "operationId": "preview_sure_api_import_sure_preview_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ActualApplyIn"
+                "$ref": "#/components/schemas/ExportFileIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetPreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/import/apply": {
+      "post": {
+        "summary": "Apply Import",
+        "description": "Write the mapped rows in one transaction.\n\nEach row passes the checks its CRUD route makes. One refused row is a 404 or 422\nthat names it, and nothing is written.",
+        "operationId": "apply_import_api_import_apply_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportApplyIn"
               }
             }
           },
@@ -1456,7 +1495,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ActualApplied"
+                  "$ref": "#/components/schemas/ImportApplied"
                 }
               }
             }
@@ -2263,199 +2302,6 @@
         "title": "AccountValueIn",
         "description": "A new `manual_value` for an existing MANUAL account with no price points."
       },
-      "ActualAccount": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "title": "Id"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "balance": {
-            "type": "string",
-            "title": "Balance"
-          },
-          "offbudget": {
-            "type": "boolean",
-            "title": "Offbudget"
-          },
-          "closed": {
-            "type": "boolean",
-            "title": "Closed"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "name",
-          "balance",
-          "offbudget",
-          "closed"
-        ],
-        "title": "ActualAccount",
-        "description": "One account and its balance, over every live transaction including future ones."
-      },
-      "ActualApplied": {
-        "properties": {
-          "accounts_created": {
-            "type": "integer",
-            "title": "Accounts Created"
-          },
-          "accounts_updated": {
-            "type": "integer",
-            "title": "Accounts Updated"
-          },
-          "cash_flows_created": {
-            "type": "integer",
-            "title": "Cash Flows Created"
-          }
-        },
-        "type": "object",
-        "required": [
-          "accounts_created",
-          "accounts_updated",
-          "cash_flows_created"
-        ],
-        "title": "ActualApplied",
-        "description": "How many rows the import wrote."
-      },
-      "ActualApplyIn": {
-        "properties": {
-          "new_accounts": {
-            "items": {
-              "$ref": "#/components/schemas/AccountIn"
-            },
-            "type": "array",
-            "title": "New Accounts",
-            "default": []
-          },
-          "updates": {
-            "items": {
-              "$ref": "#/components/schemas/AccountValueIn"
-            },
-            "type": "array",
-            "title": "Updates",
-            "default": []
-          },
-          "cash_flows": {
-            "items": {
-              "$ref": "#/components/schemas/CashFlowIn"
-            },
-            "type": "array",
-            "title": "Cash Flows",
-            "default": []
-          }
-        },
-        "type": "object",
-        "title": "ActualApplyIn",
-        "description": "The rows a mapped import writes. An account the user skipped is in no list."
-      },
-      "ActualFileIn": {
-        "properties": {
-          "file_b64": {
-            "type": "string",
-            "maxLength": 27962028,
-            "title": "File B64"
-          }
-        },
-        "type": "object",
-        "required": [
-          "file_b64"
-        ],
-        "title": "ActualFileIn",
-        "description": "An Actual Budget export zip, as Actual's \"Export data\" saves it."
-      },
-      "ActualPreview": {
-        "properties": {
-          "budget_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Budget Name"
-          },
-          "first_month": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "First Month"
-          },
-          "last_month": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Month"
-          },
-          "months": {
-            "type": "integer",
-            "title": "Months"
-          },
-          "accounts": {
-            "items": {
-              "$ref": "#/components/schemas/ActualAccount"
-            },
-            "type": "array",
-            "title": "Accounts"
-          },
-          "spending": {
-            "items": {
-              "$ref": "#/components/schemas/GroupSpending"
-            },
-            "type": "array",
-            "title": "Spending"
-          },
-          "income_monthly_average": {
-            "type": "string",
-            "title": "Income Monthly Average"
-          },
-          "uncategorized_inflow_monthly_average": {
-            "type": "string",
-            "title": "Uncategorized Inflow Monthly Average"
-          },
-          "currency": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Currency"
-          }
-        },
-        "type": "object",
-        "required": [
-          "budget_name",
-          "first_month",
-          "last_month",
-          "months",
-          "accounts",
-          "spending",
-          "income_monthly_average",
-          "uncategorized_inflow_monthly_average"
-        ],
-        "title": "ActualPreview",
-        "description": "What an export would bring in. Amounts are in the budget's own currency."
-      },
       "AssumptionsIn": {
         "properties": {
           "inflation": {
@@ -2560,6 +2406,140 @@
         ],
         "title": "BandsOut",
         "description": "Net-worth percentiles per month across the runs."
+      },
+      "BudgetAccount": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "balance": {
+            "type": "string",
+            "title": "Balance"
+          },
+          "offbudget": {
+            "type": "boolean",
+            "title": "Offbudget"
+          },
+          "closed": {
+            "type": "boolean",
+            "title": "Closed"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "balance",
+          "offbudget",
+          "closed",
+          "kind"
+        ],
+        "title": "BudgetAccount",
+        "description": "One account and its balance, in vuurtoren's sign: a debt is negative."
+      },
+      "BudgetPreview": {
+        "properties": {
+          "budget_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Name"
+          },
+          "first_month": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Month"
+          },
+          "last_month": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Month"
+          },
+          "months": {
+            "type": "integer",
+            "title": "Months"
+          },
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/BudgetAccount"
+            },
+            "type": "array",
+            "title": "Accounts"
+          },
+          "spending": {
+            "items": {
+              "$ref": "#/components/schemas/GroupSpending"
+            },
+            "type": "array",
+            "title": "Spending"
+          },
+          "income_monthly_average": {
+            "type": "string",
+            "title": "Income Monthly Average"
+          },
+          "uncategorized_inflow_monthly_average": {
+            "type": "string",
+            "title": "Uncategorized Inflow Monthly Average"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          }
+        },
+        "type": "object",
+        "required": [
+          "budget_name",
+          "first_month",
+          "last_month",
+          "months",
+          "accounts",
+          "spending",
+          "income_monthly_average",
+          "uncategorized_inflow_monthly_average"
+        ],
+        "title": "BudgetPreview",
+        "description": "What an export would bring in. Amounts are in the export's own currency."
       },
       "BuyProperty-Input": {
         "properties": {
@@ -3279,6 +3259,21 @@
         "title": "ExportDocument",
         "description": "One household and every row hanging off it, as `/api/export` writes it.\n\nUsers keep these files, so this is a stable format: a change to any model below\nmust leave the JSON of an existing export unchanged (`test_export_document_bytes`)."
       },
+      "ExportFileIn": {
+        "properties": {
+          "file_b64": {
+            "type": "string",
+            "maxLength": 27962028,
+            "title": "File B64"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file_b64"
+        ],
+        "title": "ExportFileIn",
+        "description": "A budgeting app's export zip, as the app saves it."
+      },
       "ExtraRepayment-Input": {
         "properties": {
           "type": {
@@ -3919,6 +3914,61 @@
         "type": "object",
         "title": "HouseholdIn",
         "description": "Request body for a household."
+      },
+      "ImportApplied": {
+        "properties": {
+          "accounts_created": {
+            "type": "integer",
+            "title": "Accounts Created"
+          },
+          "accounts_updated": {
+            "type": "integer",
+            "title": "Accounts Updated"
+          },
+          "cash_flows_created": {
+            "type": "integer",
+            "title": "Cash Flows Created"
+          }
+        },
+        "type": "object",
+        "required": [
+          "accounts_created",
+          "accounts_updated",
+          "cash_flows_created"
+        ],
+        "title": "ImportApplied",
+        "description": "How many rows the import wrote."
+      },
+      "ImportApplyIn": {
+        "properties": {
+          "new_accounts": {
+            "items": {
+              "$ref": "#/components/schemas/AccountIn"
+            },
+            "type": "array",
+            "title": "New Accounts",
+            "default": []
+          },
+          "updates": {
+            "items": {
+              "$ref": "#/components/schemas/AccountValueIn"
+            },
+            "type": "array",
+            "title": "Updates",
+            "default": []
+          },
+          "cash_flows": {
+            "items": {
+              "$ref": "#/components/schemas/CashFlowIn"
+            },
+            "type": "array",
+            "title": "Cash Flows",
+            "default": []
+          }
+        },
+        "type": "object",
+        "title": "ImportApplyIn",
+        "description": "The rows a mapped import writes. An account the user skipped is in no list."
       },
       "ImportDocument": {
         "properties": {

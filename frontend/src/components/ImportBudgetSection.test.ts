@@ -1,16 +1,37 @@
 import { expect, test } from "vitest";
-import type { ActualPreview } from "../lib/api";
+import type { BudgetPreview } from "../lib/api";
 import { applyBody, defaultChoices, fileProblem, MAX_FILE_BYTES } from "./ImportBudgetSection";
 
-const preview: ActualPreview = {
+const preview: BudgetPreview = {
   budget_name: "Lighthouse Keepers",
   first_month: "2026-01-01",
   last_month: "2026-11-01",
   months: 11,
   accounts: [
-    { id: "a", name: "Harbour Current", balance: "18518.82", offbudget: false, closed: false },
-    { id: "b", name: "Tidewater Index Fund", balance: "25750.50", offbudget: true, closed: false },
-    { id: "c", name: "Old Rowing Club", balance: "0.00", offbudget: false, closed: true },
+    {
+      id: "a",
+      name: "Harbour Current",
+      balance: "18518.82",
+      offbudget: false,
+      closed: false,
+      kind: "cash",
+    },
+    {
+      id: "b",
+      name: "Tidewater Index Fund",
+      balance: "25750.50",
+      offbudget: true,
+      closed: false,
+      kind: "equity",
+    },
+    {
+      id: "c",
+      name: "Old Rowing Club",
+      balance: "0.00",
+      offbudget: false,
+      closed: true,
+      kind: "cash",
+    },
   ],
   spending: [
     { group: "Housing", monthly_average: "1250.00" },
@@ -22,7 +43,7 @@ const preview: ActualPreview = {
   currency: null,
 };
 
-test("a closed account is skipped and an off-budget one defaults to equity", () => {
+test("the suggested kind is the default, and a closed account is skipped", () => {
   expect(defaultChoices(preview)).toEqual({
     a: { action: "new", kind: "cash", treatment: "" },
     b: { action: "new", kind: "equity", treatment: "" },
@@ -101,5 +122,38 @@ test("two Actual accounts mapped to one account are both sent, for the server to
 
 test("a file over 20 MiB is refused before it is read", () => {
   expect(fileProblem(MAX_FILE_BYTES)).toBeNull();
-  expect(fileProblem(MAX_FILE_BYTES + 1)).toBe("import.actual.tooLarge");
+  expect(fileProblem(MAX_FILE_BYTES + 1)).toBe("import.tooLarge");
+});
+
+test("an account no kind fits is skipped, and a debt keeps its negative balance", () => {
+  const sure: BudgetPreview = {
+    ...preview,
+    accounts: [
+      {
+        id: "v",
+        name: "Rowing Boat",
+        balance: "3000.00",
+        offbudget: false,
+        closed: false,
+        kind: null,
+      },
+      {
+        id: "d",
+        name: "Gull Card",
+        balance: "-450.00",
+        offbudget: false,
+        closed: false,
+        kind: "debt",
+      },
+    ],
+  };
+  const choices = defaultChoices(sure);
+  expect(choices).toEqual({
+    v: { action: "skip", kind: "cash", treatment: "" },
+    d: { action: "new", kind: "debt", treatment: "" },
+  });
+  const body = applyBody(sure, choices, "groups", 1, "Total", "Uncategorized");
+  expect(body.new_accounts?.map((a) => [a.name, a.kind, a.manual_value])).toEqual([
+    ["Gull Card", "debt", "-450.00"],
+  ]);
 });

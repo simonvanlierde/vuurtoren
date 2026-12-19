@@ -35,6 +35,14 @@ with no internet access:
 Both containers were removed afterwards. A regenerated file gets new ids and dates its
 starting balances on the day it was made; the tests read neither.
 
+## `sure-lighthouse-keepers.zip`
+
+A Sure export of a fictional household, in the shape Sure's `Family::DataExporter` writes.
+`all.ndjson` holds the records the import reads; the CSV files hold only their headers.
+It is `_members()` in `tests/test_import_sure.py`, which also checks the two still match;
+after changing `_members()`, rewrite it with that module's `_write_fixture()`. Every name
+in it is made up. The browser tests pick it in Settings.
+
 ## `export_demo.json`, `export_rich_v2.json`
 
 `GET /api/export` as the route wrote it before it had a response model, read by

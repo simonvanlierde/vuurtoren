@@ -141,7 +141,7 @@ src/vuurtoren/
   solve.py        solves for the input that hits a goal
   api/            the FastAPI app, one module per route group
   reporting/      read-only reports (US FBAR filing check)
-  imports/        readers for other apps' exports (Actual Budget)
+  imports/        readers for other apps' exports (Actual Budget, Sure)
   mcp_server.py   MCP server that reads your plan through the API (`mcp` extra)
   tax/
     regime.py     the TaxRegime protocol — the residence-country seam

@@ -2053,77 +2053,102 @@ msgstr "Pick the zip that Actual saves under Settings, Export data. You see what
 msgid "import.actual.pick"
 msgstr "Choose an Actual export…"
 
-msgid "import.actual.reading"
+msgid "import.reading"
 msgstr "Reading…"
 
-msgid "import.actual.readError"
+msgid "import.readError"
 msgstr "The file could not be read."
 
-msgid "import.actual.tooLarge"
+msgid "import.tooLarge"
 msgstr "The file is larger than 20 MiB."
 
-msgid "import.actual.unreadable"
+msgid "import.unreadable"
 msgstr "This file could not be read:"
 
 msgid "import.actual.accounts"
 msgstr "Accounts in the Actual export"
 
-msgid "import.actual.account"
+msgid "import.account"
 msgstr "Account"
 
-msgid "import.actual.balance"
+msgid "import.balance"
 msgstr "Balance"
 
-msgid "import.actual.action"
+msgid "import.action"
 msgstr "Import as"
 
-msgid "import.actual.skip"
+msgid "import.skip"
 msgstr "Skip"
 
-msgid "import.actual.new"
+msgid "import.new"
 msgstr "New account"
 
-msgid "import.actual.update"
+msgid "import.update"
 msgstr "Update '{'name'}'"
 
-msgid "import.actual.spending"
+msgid "import.spending"
 msgstr "Spending"
 
-msgid "import.actual.window"
+msgid "import.window"
 msgstr "Average over '{'months'}' complete months, '{'from'}' to '{'to'}'."
 
-msgid "import.actual.noWindow"
+msgid "import.noWindow"
 msgstr "The export has no complete month of spending yet."
 
 msgid "import.actual.mode.groups"
 msgstr "One expense flow per category group"
 
-msgid "import.actual.mode.total"
+msgid "import.mode.total"
 msgstr "One expense flow for the total ({amount} per month)"
 
-msgid "import.actual.perMonth"
+msgid "import.perMonth"
 msgstr "per month"
 
 msgid "import.actual.spendingTotal"
 msgstr "Spending (Actual Budget)"
 
-msgid "import.actual.uncategorized"
+msgid "import.uncategorized"
 msgstr "Uncategorized"
 
 msgid "import.actual.notImported"
 msgstr "Not imported: single transactions, budgets, transfers to off-budget accounts, and inflows with no category ('{'inflow'}' per month). Income is left out too: add it per person under Flows, so it stops when they retire."
 
-msgid "import.actual.apply"
+msgid "import.apply"
 msgstr "Import"
 
-msgid "import.actual.chooseTreatment"
+msgid "import.chooseTreatment"
 msgstr "Choose a tax treatment for each new account first."
 
-msgid "import.actual.done"
+msgid "import.done"
 msgstr "Imported: {created, plural, one {# new account} other {# new accounts}}, {updated} updated, {flows, plural, one {# expense flow} other {# expense flows}}."
 
 msgid "import.actual.currency"
 msgstr "The budget''s currency is {code}, not EUR. Amounts are not converted."
 
-msgid "import.actual.existingFlows"
+msgid "import.existingFlows"
 msgstr "You already have {count, plural, one {# expense flow} other {# expense flows}}; these are added alongside."
+
+msgid "import.sure.title"
+msgstr "Import from Sure"
+
+msgid "import.sure.intro"
+msgstr "Pick the zip that Sure saves under Settings, Exports. You see what it holds before anything is written, and you choose what each account becomes."
+
+msgid "import.sure.pick"
+msgstr "Choose a Sure export…"
+
+msgid "import.sure.accounts"
+msgstr "Accounts in the Sure export"
+
+msgid "import.sure.mode.groups"
+msgstr "One expense flow per top-level category"
+
+msgid "import.sure.spendingTotal"
+msgstr "Spending (Sure)"
+
+msgid "import.sure.notImported"
+msgstr "Not imported: single transactions, trades, budgets, and money in with no category ('{'inflow'}' per month). Spending leaves out transfers, card payments, one-off rows, rows you excluded, investment contributions, loan payments and disabled accounts. Sure's budget counts those two payments as spending; here the plan's accounts already hold them. Income is left out too: add it per person under Flows, so it stops when they retire."
+
+msgid "import.sure.currency"
+msgstr "Some amounts are in {code}, not EUR. Amounts are not converted."
+
