@@ -26,7 +26,7 @@ from vuurtoren.engine.metrics import FireMetrics, _fire_metrics, _first_hit
 from vuurtoren.engine.milestones import _fire_milestone, _schedule_milestones
 from vuurtoren.engine.month import _apply_flows, _grow, _pay_housing, _sweep_cash
 from vuurtoren.engine.state import _COMPONENTS, _FlowState, _Home, _Run, _TaxYear
-from vuurtoren.engine.tax_year import _close_tax_year, _true_up_withdrawal_tax
+from vuurtoren.engine.tax_year import _close_payouts, _close_tax_year
 from vuurtoren.returns import ReturnsProvider, fixed_returns, gaussian_returns
 from vuurtoren.tax.household import HouseholdTax
 from vuurtoren.tax.registry import check_treatments, overlays_for, regime_for
@@ -57,7 +57,8 @@ class Projection:
     tax_paid: dict[str, np.ndarray]
     """Per tax year, shape (n_runs, n_years).
 
-    Keys: "investment_tax", "housing_adjustment", "withdrawal_tax".
+    Keys: "investment_tax", "housing_adjustment", "withdrawal_tax", "contribution_relief".
+    The adjustment and the relief are refunds: positive lowers the tax.
 
     Country-neutral names: the engine does not know these are Box 3 and HRA.
     """
@@ -92,6 +93,10 @@ class Projection:
     """Per run, the euros of EXPENSE flows the withdrawal rule held back each month, shape
     (n_runs, n_records). All zero under the fixed rule. `flow_totals["expenses"]` stays
     the planned spending, so actual spending is that minus this."""
+    contribution_room: dict[int, np.ndarray]
+    """Per person id, how much of their pension premiums each tax year may deduct
+    (`TaxRegime.contribution_room`), shape (n_runs, n_years). Filled at each settlement:
+    December, a move, and the plan's last month."""
 
     def success_probability(self, min_end_net_worth: float | None = None) -> float:
         """Fraction of runs that never ran the cash account dry.
@@ -220,9 +225,7 @@ def project(
             _close_tax_year(run, when)
         if sweeping:
             _sweep_cash(run, when, inflation_factor, vve_now)
-        if when.month == 12:
-            _true_up_withdrawal_tax(run, when.year)
-            run.tax_year.close_payouts()
+        _close_payouts(run, when, last=i == len(calc_months) - 1)
         # 9: record — closing position for month `when`, at record index i + 1
         # (index 0 holds the opening position, recorded by `_open_run`).
         run.record(i + 1)
@@ -255,6 +258,7 @@ def project(
         account_balances=run.history,
         cash_shortfall=_first_hit(run.history[run.cash_id] < 0, months),
         spending_cut=run.spending_cut,
+        contribution_room=run.contribution_room,
     )
 
 
@@ -386,9 +390,11 @@ def _open_run(
             "investment_tax": np.zeros((n_runs, len(years))),
             "housing_adjustment": np.zeros((n_runs, len(years))),
             "withdrawal_tax": np.zeros((n_runs, len(years))),
+            "contribution_relief": np.zeros((n_runs, len(years))),
         },
         one_off_costs={"transfer_tax": np.zeros(n_runs)},
         investment_drag=np.zeros((n_runs, len(years))),
+        contribution_room={p.id: np.zeros((n_runs, len(years))) for p in plan.people},
     )
     # The actual-return base opens at the projection start, so even the first tax year
     # has a computable investment gain — without this, a plan whose first December falls

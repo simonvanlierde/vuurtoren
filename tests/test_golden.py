@@ -194,7 +194,7 @@ class ZeroRegime:
     """A regime that taxes nothing, to prove a stub drops straight into the seam.
 
     Module scope rather than nested in the test: it is a protocol implementation, and
-    nesting eleven methods inside a test function made the function itself read as
+    nesting every method inside a test function made the function itself read as
     complex when it is really three lines of assertion.
     """
 
@@ -264,6 +264,34 @@ class ZeroRegime:
     ) -> np.ndarray:
         """Taking money out is never a taxable event."""
         return np.zeros_like(amount)
+
+    def contribution_room(
+        self,
+        *,
+        prior_income: np.ndarray,
+        owner_state_pension_date: date | None,
+        year: int,
+        cfg: object,
+        prior_cfg: object,
+    ) -> np.ndarray:
+        """No premium is deductible."""
+        return np.zeros_like(prior_income)
+
+    def contribution_relief(
+        self,
+        contributed: np.ndarray,
+        *,
+        treatment: str,
+        owner_person_id: int,
+        room: np.ndarray,
+        withdrawn: np.ndarray,
+        owner_income: np.ndarray,
+        owner_state_pension_date: date | None,
+        year: int,
+        cfg: object,
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """So no premium saves tax."""
+        return np.zeros_like(contributed), np.zeros_like(contributed)
 
     def annual_basis_step_up(self, s: YearState, cfg: object) -> dict[str, np.ndarray]:
         """Nothing was taxed while held, so no basis is created."""

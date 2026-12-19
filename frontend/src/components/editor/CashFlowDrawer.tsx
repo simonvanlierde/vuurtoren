@@ -10,14 +10,38 @@ import {
   cashFlowApi,
   type InlineOverrides,
   type Person,
+  type ProjectionResponse,
 } from "../../lib/api";
 import { type Locale, useLocale, useT } from "../../lib/i18n";
-import { amountInputText, parseAmountInput } from "../../lib/money";
+import { amountInputText, formatEuros, parseAmountInput } from "../../lib/money";
 import { EditorDrawer } from "./EditorDrawer";
 import { CheckboxField, Field, SelectField } from "./fields";
 import { useRecordEditor } from "./useRecordEditor";
 
 const KINDS: CashFlowKind[] = ["income", "expense", "contribution"];
+// The Dutch lijfrente: the one treatment whose premium the jaarruimte caps.
+const LIJFRENTE = "nl.box1_pension";
+const ROOM_YEARS = 5;
+
+/** The target owner's jaarruimte for the first years of a lijfrente contribution, or null
+ * when the flow is no premium into a lijfrente. `room` is the deterministic projection's
+ * `contribution_room`, one column per year of `years`; run 0 is the only run. */
+export function jaarruimteRows(
+  kind: CashFlowKind,
+  target: Account | undefined,
+  startDate: string,
+  years: number[],
+  room: ProjectionResponse["contribution_room"] | undefined,
+): { year: number; amount: number }[] | null {
+  if (kind !== "contribution" || target?.tax_treatment !== LIJFRENTE) return null;
+  const row = room?.[String(target.owner_person_id)]?.[0];
+  if (!row) return null;
+  const from = startDate === "" ? years[0] : Number(startDate.slice(0, 4));
+  return years
+    .map((year, i) => ({ year, amount: row[i] }))
+    .filter((r) => r.year >= from && r.amount !== undefined)
+    .slice(0, ROOM_YEARS);
+}
 
 interface Draft {
   label: string;
@@ -66,6 +90,8 @@ export function CashFlowDrawer({
   people,
   accounts,
   onPreview,
+  roomYears = [],
+  contributionRoom,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
@@ -74,6 +100,9 @@ export function CashFlowDrawer({
   people: Person[];
   accounts: Account[];
   onPreview: (o: InlineOverrides | null) => void;
+  /** The projection's tax years, the columns of `contributionRoom`. */
+  roomYears?: number[];
+  contributionRoom?: ProjectionResponse["contribution_room"];
 }) {
   const t = useT();
   const [locale] = useLocale();
@@ -102,6 +131,14 @@ export function CashFlowDrawer({
     onPreview({ cash_flows: { [cashFlow.id]: JSON.parse(previewJson) } });
   }, [cashFlow, previewJson, onPreview]);
   useEffect(() => () => onPreview(null), [onPreview]);
+
+  const room = jaarruimteRows(
+    draft.kind,
+    accounts.find((a) => String(a.id) === draft.target),
+    draft.start_date,
+    roomYears,
+    contributionRoom,
+  );
 
   function save(andAnother = false) {
     const body = toBody(draft, householdId, locale);
@@ -160,6 +197,22 @@ export function CashFlowDrawer({
         hint={t("editor.flow.targetHint")}
         error={errors.fields.target_account_id}
       />
+      {room && room.length > 0 && (
+        <div className="text-sm">
+          <p className="font-medium">{t("editor.flow.jaarruimte")}</p>
+          <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 tabular-nums">
+            {room.map((r) => (
+              <div key={r.year} className="contents">
+                <dt>{r.year}</dt>
+                <dd>{formatEuros(r.amount)}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-1 text-ink-navy/70 dark:text-paper/60">
+            {t("editor.flow.jaarruimteNote")}
+          </p>
+        </div>
+      )}
       <Field
         kind="date"
         label={t("editor.flow.start")}

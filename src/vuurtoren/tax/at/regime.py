@@ -524,6 +524,34 @@ class ATTaxRegime:
             return pension_tax_array(amount * share, other_net=owner_income, sechstel=True, cfg=cfg)
         return np.zeros_like(amount)
 
+    def contribution_room(
+        self,
+        *,
+        prior_income: np.ndarray,
+        owner_state_pension_date: date | None,  # noqa: ARG002  # NL-only seam member
+        year: int,  # noqa: ARG002  # same
+        cfg: ATTaxConfig,  # noqa: ARG002  # same
+        prior_cfg: ATTaxConfig,  # noqa: ARG002  # same
+    ) -> np.ndarray:
+        """None: a Pensionskasse or annuity is paid from taxed income, with no deduction."""
+        return np.zeros_like(prior_income)
+
+    def contribution_relief(
+        self,
+        contributed: np.ndarray,
+        *,
+        treatment: str,  # noqa: ARG002  # NL-only seam member
+        owner_person_id: int,  # noqa: ARG002  # same
+        room: np.ndarray,  # noqa: ARG002  # same
+        withdrawn: np.ndarray,  # noqa: ARG002  # same
+        owner_income: np.ndarray,  # noqa: ARG002  # same
+        owner_state_pension_date: date | None,  # noqa: ARG002  # same
+        year: int,  # noqa: ARG002  # same
+        cfg: ATTaxConfig,  # noqa: ARG002  # same
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """None, as `contribution_room` says."""
+        return np.zeros_like(contributed), np.zeros_like(contributed)
+
     def withdrawal_taxed_treatments(self) -> frozenset[str]:
         """Investments and pensions — see `_WITHDRAWAL_TAXED`."""
         return _WITHDRAWAL_TAXED

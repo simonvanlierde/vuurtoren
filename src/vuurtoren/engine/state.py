@@ -199,9 +199,22 @@ class _TaxYear:
     Austria's Verlustausgleich is explicitly per Steuerpflichtiger and is never pooled
     across spouses."""
 
+    contributed: dict[_SaleKey, np.ndarray] = field(init=False)
+    """Deposits from CONTRIBUTION flows this year so far, per (treatment, owner) like the
+    sale pools, for `TaxRegime.contribution_relief`."""
+    rooms: dict[int, dict[str, np.ndarray]] = field(init=False)
+    """Per person and residence country, the room this year's latest settlement there found."""
+    premium_relief: dict[_SaleKey, np.ndarray] = field(init=False)
+    """Per pool, the relief paid so far this year, so the next settlement prices the year
+    as a whole and pays or charges back the difference."""
+    prior_earned_income: dict[int | None, np.ndarray] | None = field(init=False)
+    """Last year's `earned_income`; None in the projection's first year, which has none."""
+
     def __post_init__(self) -> None:
         self._reset()
+        self.earned_income = {}
         self.close_payouts()
+        self.prior_earned_income = None
 
     def _reset(self) -> None:
         n = self.n_runs
@@ -225,9 +238,16 @@ class _TaxYear:
         self._reset()
         self.year_start_investments = invested
 
-    def close_payouts(self) -> None:
-        """Start the next year's income and sale pools, once December's sweep has run."""
+    def close_payouts(self, *, annualise: float = 1.0) -> None:
+        """Start the next year's income and sale pools, once December's sweep has run.
+
+        The closing year's income becomes `prior_earned_income`, times `annualise`.
+        """
+        self.prior_earned_income = {k: v * annualise for k, v in self.earned_income.items()}
         self.earned_income = {}
+        self.contributed = {}
+        self.rooms = {}
+        self.premium_relief = {}
         self.realized_gain = {}
         self.withdrawn = {}
         self.withdrawal_tax_charged = {}
@@ -257,18 +277,23 @@ class _TaxYear:
             self.earned_income.get(person_id, np.zeros(self.n_runs)) + amount
         )
 
-    def income_of(self, person_id: int | None, n_people: int) -> np.ndarray:
+    def income_of(self, person_id: int | None, n_people: int, *, prior: bool = False) -> np.ndarray:
         """A person's income so far this year plus an equal share of the unowned income.
 
         Equal because the model records no ownership fractions. Zero for None: a joint
-        account's payout has no one person whose income it lands on.
+        account's payout has no one person whose income it lands on. With `prior`, last
+        year's whole income instead, or this year's so far in the projection's first year.
         """
         zero = np.zeros(self.n_runs)
         if person_id is None:
             return zero
-        return self.earned_income.get(person_id, zero) + self.earned_income.get(None, zero) / max(
-            n_people, 1
-        )
+        income = self.earned_income
+        if prior and self.prior_earned_income is not None:
+            income = self.prior_earned_income
+        return income.get(person_id, zero) + income.get(None, zero) / max(n_people, 1)
+
+    def contribute(self, key: _SaleKey, amount: float) -> None:
+        self.contributed[key] = self.contributed.get(key, np.zeros(self.n_runs)) + amount
 
     def accrue_return(self, account: Account, before: np.ndarray, after: np.ndarray) -> None:
         """Record one month's return on `account`, which grew from `before` to `after`.
@@ -438,6 +463,8 @@ class _Run:
     investment_drag: np.ndarray
     """The Box 3 drag on a pure investment portfolio, per tax year — the net-SWR
     headline's input. Filled each December; `_fire_metrics` reads the FI year's column."""
+    contribution_room: dict[int, np.ndarray]
+    """See `Projection.contribution_room`."""
     accounts_by_id: dict[int, Account] = field(init=False)
     people_by_id: dict[int, Person] = field(init=False)
     state_pension_dates: dict[int, date] = field(init=False)

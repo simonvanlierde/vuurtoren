@@ -5557,7 +5557,7 @@
             },
             "type": "object",
             "title": "Tax Paid",
-            "description": "Per tax year, (n_runs, n_years): investment_tax, housing_adjustment, withdrawal_tax."
+            "description": "Per tax year, (n_runs, n_years): investment_tax, housing_adjustment, withdrawal_tax,\ncontribution_relief. The adjustment and the relief are refunds: positive lowers the tax."
           },
           "one_off_costs": {
             "additionalProperties": {
@@ -5598,6 +5598,20 @@
             "type": "array",
             "title": "Cash Shortfall",
             "description": "Per run, the month cash first went negative; None if it never did."
+          },
+          "contribution_room": {
+            "additionalProperties": {
+              "items": {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Contribution Room",
+            "description": "Per person id and tax year, (n_runs, n_years): how much of their pension premiums\nthat year may deduct, in that year's euros. Zero under a regime that deducts none."
           }
         },
         "type": "object",
@@ -5611,7 +5625,8 @@
           "one_off_costs",
           "investment_income",
           "fire",
-          "cash_shortfall"
+          "cash_shortfall",
+          "contribution_room"
         ],
         "title": "ProjectionOut",
         "description": "/api/project at n_runs=1.\n\n`net_worth`, `components` and `investment_income` are (n_runs, n_months) matrices even\nat n_runs=1, so every reader slices run 0 itself."

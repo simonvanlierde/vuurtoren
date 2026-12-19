@@ -324,3 +324,41 @@ def pension_withdrawal_tax_array(
         return box1_tax_array(income, labour_income=other_income, aow_share=aow_share, cfg=cfg)
 
     return np.round(tax(other_income + np.maximum(amount, 0.0)) - tax(other_income), 2)
+
+
+def jaarruimte_array(prior_income: np.ndarray, *, cfg: NLTaxConfig) -> np.ndarray:
+    """The jaarruimte: what a year's lijfrente premiums may deduct (Wet IB 2001 art. 3.127).
+
+    30% of the premiegrondslag: last year's gross income, counted up to the cap, less the
+    AOW-franchise. The pension-accrual term of lid 4 (6.27 x factor A, or under the Wtp the
+    premiums paid into a workplace pension) is taken to be zero, so anyone accruing a
+    workplace pension gets too much room. Unused room from earlier years
+    (reserveringsruimte, lid 2) is not added, so anyone with some gets too little.
+    """
+    capped = np.minimum(np.maximum(prior_income, 0.0), float(cfg.jaarruimte_income_cap))
+    base = np.maximum(capped - float(cfg.jaarruimte_franchise), 0.0)
+    return np.round(base * float(cfg.jaarruimte_rate), 2)
+
+
+def premium_relief_array(
+    deducted: np.ndarray,
+    *,
+    other_income: np.ndarray,
+    withdrawn: np.ndarray,
+    aow_share: float,
+    cfg: NLTaxConfig,
+) -> np.ndarray:
+    """The Box 1 tax a deductible lijfrente premium of `deducted` saves.
+
+    The premium comes off the year's income, which is `other_income` (gross, labour income
+    below AOW age) plus the year's payouts `withdrawn`. Those payouts are charged
+    `tax(other + withdrawn) - tax(other)` by `pension_withdrawal_tax_array`, so the two
+    together charge `tax(other + withdrawn - deducted) - tax(other)`. The arbeidskorting
+    stays on `other_income`: a premium does not lower the arbeidsinkomen.
+    """
+    income = other_income + np.maximum(withdrawn, 0.0)
+
+    def tax(x: np.ndarray) -> np.ndarray:
+        return box1_tax_array(x, labour_income=other_income, aow_share=aow_share, cfg=cfg)
+
+    return np.round(tax(income) - tax(income - np.maximum(deducted, 0.0)), 2)

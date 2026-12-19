@@ -12,6 +12,12 @@ All notable changes to vuurtoren are listed here. The format follows
   or lijfrente is drawn before your other investments, after them, or together with them
   (the default, and the old behaviour) when spending needs more than your cash.
   `pension_draw` in the projection's assumptions and in a scenario does the same.
+- **Jaarruimte for lijfrente premiums.** A contribution into a lijfrente is now deducted in
+  Box 1, up to the owner's jaarruimte: 30% of last year's income above the AOW-franchise,
+  with income counted up to €137,800 (Wet IB 2001 art. 3.127). A premium above it is not
+  deducted. The refund lands in cash each December, and the contribution editor shows the
+  owner's jaarruimte for the next five years. Workplace pension accrual (factor A) and
+  reserveringsruimte are not counted.
 
 ## [0.4.0] - 2026-12-12
 

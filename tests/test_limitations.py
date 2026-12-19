@@ -66,7 +66,8 @@ def test_the_dutch_list_opens_with_aow_and_names_each_gap(client: TestClient) ->
     # A forgotten AOW leaves income out, so the plan reads worse than it is.
     expected = {
         "AOW is not added": "overstates",
-        "lijfrente premium": "overstates",
+        "pension you build up at work": "understates",
+        "Reserveringsruimte": "overstates",
         "1 January": "either",
         "home you live in": "either",
         "Nabestaandenpensioen": "understates",

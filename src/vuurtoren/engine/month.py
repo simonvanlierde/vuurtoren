@@ -83,6 +83,8 @@ def _apply_flows(run: _Run, when: date, i: int, inflation_factor: float) -> None
             run.flow_totals["contributions"][i + 1] += amount
             if flow.target_account_id is not None:
                 run.deposit(flow.target_account_id, amount)
+                target = run.accounts_by_id[flow.target_account_id]
+                run.tax_year.contribute((target.tax_treatment, target.owner_person_id), amount)
 
 
 _SPELL_END_MONTHS = 12

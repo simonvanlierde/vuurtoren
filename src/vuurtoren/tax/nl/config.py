@@ -133,6 +133,18 @@ class NLTaxConfig(TaxConfigBase):
         description="Ouderenkorting phase-out per euro of income above its threshold."
     )
 
+    # Box 1 — the jaarruimte that caps a lijfrente premium's deduction (Wet IB 2001
+    # art. 3.127). Read by `box1.jaarruimte_array`.
+    jaarruimte_rate: Rate = Field(
+        description="Jaarruimte as a share of the premiegrondslag (art. 3.127 lid 1)."
+    )
+    jaarruimte_income_cap: Money = Field(
+        description="Income counted at most in the premiegrondslag (art. 3.127 lid 3)."
+    )
+    jaarruimte_franchise: Money = Field(
+        description="AOW-franchise subtracted from that income (art. 3.127 lid 3)."
+    )
+
     # Box 1 — home: the eigenwoningforfait and Wet Hillen
     ewf_rate: Rate = Field(description="Eigenwoningforfait rate below the high-value threshold.")
     ewf_high_rate: Rate = Field(description="Eigenwoningforfait rate on value above the threshold.")

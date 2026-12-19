@@ -7,6 +7,16 @@ replaces its entry with a new dated one; git history keeps the old.
 
 ## Planning behaviour
 
+### 2026-12-19 — The jaarruimte has no pension-accrual input yet
+
+A lijfrente premium is deducted up to the jaarruimte, computed with the art. 3.127 lid 4
+reduction at zero. A person or plan field for it would carry two different numbers while
+funds move to the Wtp (6.27 times the factor A for a scheme still under the old rules, art.
+10a.25 Wet IB 2001; the premium paid for one that has moved), and it would change the
+export format. Not yet:
+first see whether the room the plan shows is useful without it. The limitation says the
+tax reads too low for anyone building up a workplace pension.
+
 ### 2026-11-10 — A pension payout is taxed on its owner's Box 1 schedule
 
 A pension or lijfrente withdrawal is charged `T(G + W) − T(G)`: the tax on the owner's

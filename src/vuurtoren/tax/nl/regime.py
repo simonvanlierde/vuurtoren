@@ -11,8 +11,10 @@ import numpy as np
 from vuurtoren.tax.nl.aow import aow_date, aow_year_share
 from vuurtoren.tax.nl.box1 import (
     gross_from_net_array,
+    jaarruimte_array,
     net_housing_tax_effect_array,
     pension_withdrawal_tax_array,
+    premium_relief_array,
 )
 from vuurtoren.tax.nl.box3 import box3_tax_array, wwr_loss_carry
 from vuurtoren.tax.nl.oneoff import gift_tax_free_amount, transfer_tax
@@ -60,16 +62,70 @@ _LIMITATIONS = (
         ),
     ),
     Limitation(
-        direction="overstates",
+        direction="understates",
         nl=(
-            "Een lijfrentepremie wordt niet afgetrokken: een inleg in een "
-            "lijfrenterekening verlaagt je inkomstenbelasting niet, terwijl de uitkering "
-            "volledig in Box 1 wordt belast. De belasting valt hier dus te hoog uit."
+            "De jaarruimte voor een lijfrentepremie telt geen pensioenopbouw bij je "
+            "werkgever mee (de factor A of, onder de nieuwe pensioenregels, de "
+            "pensioenpremie). Wie pensioen opbouwt, mag hier dus te veel aftrekken. Elke "
+            "inleg in een pensioenrekening telt als lijfrentepremie, ook een die voor een "
+            "werkgeverspensioen staat."
         ),
         en=(
-            "A lijfrente premium is not deducted: paying into a lijfrente account does not "
-            "lower your income tax, while the payout is taxed in full in Box 1. Tax "
-            "therefore reads too high here."
+            "The jaarruimte for a lijfrente premium leaves out pension you build up at "
+            "work (the factor A or, under the new pension rules, the pension premium). "
+            "If you build one up, the plan lets you deduct too much. Every contribution "
+            "into a pension account counts as a lijfrente premium, even one that stands for "
+            "a workplace pension."
+        ),
+    ),
+    Limitation(
+        direction="overstates",
+        nl=(
+            "Reserveringsruimte (onbenutte jaarruimte uit de tien jaar ervoor) telt niet "
+            "mee: een premie boven de jaarruimte van dat jaar wordt niet afgetrokken. Een "
+            "eenmalige storting in een lijfrente wordt niet afgetrokken, alleen een "
+            "periodieke inleg. Opnames uit een pensioen of lijfrente tellen niet mee in "
+            "het inkomen waaruit de jaarruimte volgt. In het eerste jaar van de projectie "
+            "telt het inkomen van dat jaar, omgerekend naar twaalf maanden, als het jaar "
+            "ervoor."
+        ),
+        en=(
+            "Reserveringsruimte (unused jaarruimte from the ten years before) is not "
+            "counted: a premium above the year's jaarruimte is not deducted. A lump sum "
+            "paid into a lijfrente is not deducted, only a recurring contribution. "
+            "Withdrawals from a pension or lijfrente do not count in the income the "
+            "jaarruimte comes from. In the projection's first year, that year's income, "
+            "scaled to twelve months, stands in for the year before."
+        ),
+    ),
+    Limitation(
+        direction="either",
+        nl=(
+            "In het jaar dat je emigreert, wordt de aftrek van een lijfrentepremie "
+            "berekend met de volledige algemene heffingskorting, terwijl art. 2.7 lid 2 "
+            "Wet IB 2001 die naar tijd verkort. Waar de korting wordt afgebouwd, valt het "
+            "belastingvoordeel te hoog uit; bij een laag inkomen over het deel van het "
+            "jaar te laag."
+        ),
+        en=(
+            "In the year you emigrate, a lijfrente premium's deduction is priced with the "
+            "full algemene heffingskorting, where art. 2.7 lid 2 Wet IB 2001 cuts it by "
+            "time. Where the korting phases out, the tax saving reads too high; on a low "
+            "income for the part of the year, too low."
+        ),
+    ),
+    Limitation(
+        direction="understates",
+        nl=(
+            "In het jaar dat je naar Nederland verhuist, krijg je de volle jaarruimte uit "
+            "het inkomen van het jaar ervoor, ook als je dat in het buitenland verdiende, "
+            "en wordt de aftrek berekend over het inkomen van het hele jaar. Het "
+            "belastingvoordeel valt daardoor te hoog uit."
+        ),
+        en=(
+            "In the year you move to the Netherlands, you get the full jaarruimte from the "
+            "year before's income, even if you earned it abroad, and the deduction is "
+            "priced on the whole year's income. The tax saving reads too high."
         ),
     ),
     Limitation(
@@ -437,6 +493,62 @@ class NLTaxRegime:
         share = aow_year_share(owner_state_pension_date, year)
         other = gross_from_net_array(owner_income, aow_share=share, cfg=cfg)
         return pension_withdrawal_tax_array(amount, other_income=other, aow_share=share, cfg=cfg)
+
+    def contribution_room(
+        self,
+        *,
+        prior_income: np.ndarray,
+        owner_state_pension_date: date | None,
+        year: int,
+        cfg: NLTaxConfig,
+        prior_cfg: NLTaxConfig,
+    ) -> np.ndarray:
+        """The jaarruimte (`box1.jaarruimte_array`), from last year's income.
+
+        `prior_income` is take-home pay, grossed up through last year's schedule at last
+        year's AOW share; the cap and the franchise are this year's (art. 3.127 lid 3).
+        Zero from the year that opens five years or more past AOW age (lid 1).
+        """
+        if owner_state_pension_date is not None:
+            five_past = owner_state_pension_date.year + 5
+            if five_past < year or (
+                five_past == year
+                and (owner_state_pension_date.month, owner_state_pension_date.day) == (1, 1)
+            ):
+                return np.zeros_like(prior_income)
+        share = aow_year_share(owner_state_pension_date, year - 1)
+        gross = gross_from_net_array(prior_income, aow_share=share, cfg=prior_cfg)
+        return jaarruimte_array(gross, cfg=cfg)
+
+    def contribution_relief(
+        self,
+        contributed: np.ndarray,
+        *,
+        treatment: str,
+        owner_person_id: int,  # noqa: ARG002  # only the explanation recorder reads it
+        room: np.ndarray,
+        withdrawn: np.ndarray,
+        owner_income: np.ndarray,
+        owner_state_pension_date: date | None,
+        year: int,
+        cfg: NLTaxConfig,
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Box 1 tax saved by a lijfrente premium, deducted up to the jaarruimte.
+
+        Only a premium into the lijfrente (`PENSION`) is deductible, and only up to
+        `room`; the rest is not deductible. `owner_income` is grossed up as in
+        `withdrawal_tax`, and the premium comes off that income plus the year's payouts
+        (`box1.premium_relief_array`).
+        """
+        if treatment != PENSION:
+            return np.zeros_like(contributed), np.zeros_like(contributed)
+        share = aow_year_share(owner_state_pension_date, year)
+        other = gross_from_net_array(owner_income, aow_share=share, cfg=cfg)
+        deducted = np.minimum(contributed, np.maximum(room, 0.0))
+        relief = premium_relief_array(
+            deducted, other_income=other, withdrawn=withdrawn, aow_share=share, cfg=cfg
+        )
+        return relief, deducted
 
     def annual_basis_step_up(self, s: YearState, cfg: NLTaxConfig) -> dict[str, np.ndarray]:
         """None: Box 3 is charged on the wealth itself, so it creates no acquisition cost.
