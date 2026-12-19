@@ -931,6 +931,54 @@ msgstr "Een projectie in deze vergelijking is mislukt, dus er is geen rapport om
 msgid "plan.report.horizonNote"
 msgstr "De projectie voor '{'label'}' eindigt in '{'month'}', dus de tabel stopt daar."
 
+msgid "plan.report.taxEdits"
+msgstr "Zoals gepubliceerd, met de wijzigingen in het belastingpaneel"
+
+msgid "plan.report.previewIncluded"
+msgstr "De niet-opgeslagen mijlpaal die je bewerkt telt mee."
+
+msgid "plan.retire.report.question"
+msgstr "Wanneer kunnen we stoppen met werken?"
+
+msgid "plan.retire.report.answer"
+msgstr "Het antwoord"
+
+msgid "plan.retire.report.earliest"
+msgstr "Vroegste datum gevonden"
+
+msgid "plan.retire.report.odds"
+msgstr "Kans dat het geld genoeg is"
+
+msgid "plan.retire.report.oddsValue"
+msgstr "'{'achieved'}' van '{'runs'}' gesimuleerde marktpaden blijven solvabel tot het eind van het plan (doel '{'target'}')"
+
+msgid "plan.retire.report.after"
+msgstr "Daarna nog verdiend"
+
+msgid "plan.retire.report.afterNone"
+msgstr "Niets: hun inkomen stopt"
+
+msgid "plan.retire.report.afterValue"
+msgstr "'{'amount'}' per maand, in euro''s van '{'month'}'"
+
+msgid "plan.retire.report.planLabel"
+msgstr "Plan zoals het is"
+
+msgid "plan.retire.report.retiredLabel"
+msgstr "Stoppen in '{'month'}'"
+
+msgid "plan.retire.report.fiDate"
+msgstr "FI-datum (4%-regel)"
+
+msgid "plan.retire.report.fiNote"
+msgstr "De FI-datum is het moment dat het vermogen het FIRE-getal van de 4%-regel passeert. De vroegste datum is de gesimuleerde, met AOW-leeftijd, pensioendatum en Box 3 meegerekend. Dit zijn verschillende vragen, dus een verschil is te verwachten."
+
+msgid "plan.retire.report.tableNote"
+msgstr "De tabel volgt één pad met het verwachte rendement van elke rekening, niet de gesimuleerde paden achter de kans hierboven."
+
+msgid "plan.retire.report.asRun"
+msgstr "Cijfers en aannames zoals ze waren bij het uitvoeren."
+
 msgid "plan.crossover.passive"
 msgstr "Passief inkomen"
 

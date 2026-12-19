@@ -931,6 +931,54 @@ msgstr "A projection in this comparison failed, so there is no report to print."
 msgid "plan.report.horizonNote"
 msgstr "The projection for '{'label'}' ends in '{'month'}', so the table stops there."
 
+msgid "plan.report.taxEdits"
+msgstr "As published, with the edits in the tax panel"
+
+msgid "plan.report.previewIncluded"
+msgstr "Includes the unsaved milestone you are editing."
+
+msgid "plan.retire.report.question"
+msgstr "When can we stop working?"
+
+msgid "plan.retire.report.answer"
+msgstr "The answer"
+
+msgid "plan.retire.report.earliest"
+msgstr "Earliest date found"
+
+msgid "plan.retire.report.odds"
+msgstr "Chance the money lasts"
+
+msgid "plan.retire.report.oddsValue"
+msgstr "'{'achieved'}' of '{'runs'}' simulated market paths stay solvent to the end of the plan (target '{'target'}')"
+
+msgid "plan.retire.report.after"
+msgstr "Still earned afterwards"
+
+msgid "plan.retire.report.afterNone"
+msgstr "Nothing: their income stops"
+
+msgid "plan.retire.report.afterValue"
+msgstr "'{'amount'}' a month, in euros of '{'month'}'"
+
+msgid "plan.retire.report.planLabel"
+msgstr "Plan as it is"
+
+msgid "plan.retire.report.retiredLabel"
+msgstr "Stop in '{'month'}'"
+
+msgid "plan.retire.report.fiDate"
+msgstr "FI date (4% rule)"
+
+msgid "plan.retire.report.fiNote"
+msgstr "The FI date is when net worth crosses the 4%-rule FIRE number. The earliest date is the simulated one, with AOW timing, pension unlock and Box 3 in play. They answer different questions, so a gap between them is expected."
+
+msgid "plan.retire.report.tableNote"
+msgstr "The table follows one path at each account''s expected return, not the simulated paths behind the chance above."
+
+msgid "plan.retire.report.asRun"
+msgstr "Figures and assumptions as they were when Run was pressed."
+
 msgid "plan.crossover.passive"
 msgstr "Passive income"
 

@@ -9,13 +9,27 @@
  * would be worse than showing neither. */
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { useCashFlows, usePeople, useRetirement } from "../../lib/api";
+import {
+  type ProjectionResponse,
+  useCashFlows,
+  usePeople,
+  useProjection,
+  useRetirement,
+} from "../../lib/api";
 import { type ResidualUnit, residualMonthly } from "../../lib/baristaResidual";
 import { monthsFromNow } from "../../lib/dates";
+import {
+  liveEdits,
+  realRun0,
+  reportStatus,
+  retirementRequests,
+  taxSource,
+} from "../../lib/decisionReport";
 import { apiErrorText } from "../../lib/fieldErrors";
-import { useT } from "../../lib/i18n";
+import { type MsgKey, useT } from "../../lib/i18n";
 import { formatPercent } from "../../lib/money";
 import type { usePlanState } from "../../lib/usePlanState";
+import { RetirementReport } from "./DecisionReport";
 
 const UNITS: ResidualUnit[] = ["eur", "pct_salary", "pct_expenses"];
 
@@ -52,6 +66,33 @@ export function EarlyRetirementPanel({ plan }: { plan: ReturnType<typeof usePlan
   const expenses = flows
     .filter((f) => f.kind === "expense")
     .reduce((sum, f) => sum + Number(f.amount_monthly), 0);
+
+  // The report prints what the solver ran on, not what the sliders say now: the plan from
+  // the request it was sent, as it is and with work stopping on the date it found. Only the
+  // earliest-date mode has a date to report; testing a named date does not.
+  const sent = mutation.variables;
+  const found =
+    mutation.data?.converged && mutation.data.retire_date && sent?.probability != null
+      ? {
+          ...mutation.data,
+          retire_date: mutation.data.retire_date,
+          probability: sent.probability,
+          sent,
+        }
+      : undefined;
+  const [planSent, retiredSent] = found
+    ? retirementRequests(found.sent, found.retire_date)
+    : [plan.analysisBase, plan.analysisBase];
+  const planReport = useProjection(planSent, found !== undefined);
+  const retiredReport = useProjection(retiredSent, found !== undefined);
+  const reportState = found ? reportStatus([planReport, retiredReport]) : undefined;
+  const reportHint =
+    reportState &&
+    {
+      loading: "plan.report.loadingHint" as MsgKey,
+      failed: "plan.report.failedHint" as MsgKey,
+      ready: undefined,
+    }[reportState];
 
   if (!people.isLoading && roster.length === 0) {
     return (
@@ -120,6 +161,52 @@ export function EarlyRetirementPanel({ plan }: { plan: ReturnType<typeof usePlan
                   ? t("plan.retire.compare").replace("{fi}", result.fi_date.slice(0, 7))
                   : t("plan.retire.noFi")}
               </p>
+              {reportState && (
+                <div className="flex flex-wrap items-center gap-3 pt-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => window.print()}
+                    disabled={reportState !== "ready"}
+                    aria-describedby={reportHint ? "retire-report-hint" : undefined}
+                  >
+                    {t("plan.report.print")}
+                  </Button>
+                  {reportHint && (
+                    <p
+                      id="retire-report-hint"
+                      className="text-ink-navy/70 dark:text-paper/60 text-sm"
+                    >
+                      {t(reportHint)}
+                    </p>
+                  )}
+                </div>
+              )}
+              {reportState === "ready" && found && (
+                <RetirementReport
+                  answer={{
+                    retireDate: found.retire_date,
+                    achieved: found.achieved,
+                    probability: found.probability,
+                    // An absent n_runs is the server's default, 1000.
+                    runs: found.sent.n_runs ?? 1000,
+                    // A person deleted since the run keeps their id rather than vanishing.
+                    who: found.sent.person_ids.map(
+                      (id) => roster.find((p) => p.id === id)?.name ?? `#${id}`,
+                    ),
+                    // An absent residual is the server's default: a full stop.
+                    residualMonthly: Number(found.sent.residual_monthly ?? 0),
+                    fiPlan: planReport.data?.fire.fi_dates[0],
+                    fiRetired: retiredReport.data?.fire.fi_dates[0],
+                  }}
+                  plan={realRun0(planReport.data as ProjectionResponse)}
+                  retired={realRun0(retiredReport.data as ProjectionResponse)}
+                  start={planSent.start}
+                  assumptions={planSent.assumptions ?? {}}
+                  tax={taxSource(planSent)}
+                  preview={liveEdits(planSent).preview}
+                />
+              )}
             </>
           ) : (
             <p className="text-lg">{t("plan.retire.noConverge").replace("{pct}", targetPct)}</p>

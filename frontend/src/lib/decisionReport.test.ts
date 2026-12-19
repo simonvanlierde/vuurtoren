@@ -8,10 +8,14 @@ import {
   realRun0,
   reportRows,
   reportStatus,
+  retirementLabels,
+  retirementRequests,
+  retirementRows,
+  taxSource,
   uniqueLabels,
 } from "./decisionReport";
 import { type MsgKey, translators } from "./i18n";
-import { formatEuros } from "./money";
+import { formatEuros, formatPercent } from "./money";
 
 const t = (key: MsgKey) => translators.en._(key);
 
@@ -103,22 +107,18 @@ describe("uniqueLabels", () => {
 
 describe("reportStatus", () => {
   const ready = { data: {}, isError: false, isPlaceholderData: false };
-  it("asks for one or two scenarios", () => {
-    expect(reportStatus(0, [])).toBe("pick");
-    expect(reportStatus(3, [ready, ready])).toBe("pick");
-  });
   it("waits for every compared projection, including one shown from a previous request", () => {
-    expect(reportStatus(1, [ready, { ...ready, isPlaceholderData: true }])).toBe("loading");
-    expect(reportStatus(2, [ready, { data: undefined, isError: false }])).toBe("loading");
+    expect(reportStatus([ready, { ...ready, isPlaceholderData: true }])).toBe("loading");
+    expect(reportStatus([ready, { data: undefined, isError: false }])).toBe("loading");
   });
   it("waits for a refetch under the same key, whose old data is not a placeholder", () => {
-    expect(reportStatus(2, [ready, { ...ready, isFetching: true }])).toBe("loading");
+    expect(reportStatus([ready, { ...ready, isFetching: true }])).toBe("loading");
   });
   it("says when a projection failed", () => {
-    expect(reportStatus(2, [ready, { data: undefined, isError: true }])).toBe("failed");
+    expect(reportStatus([ready, { data: undefined, isError: true }])).toBe("failed");
   });
   it("is ready when both are current", () => {
-    expect(reportStatus(2, [ready, ready])).toBe("ready");
+    expect(reportStatus([ready, ready])).toBe("ready");
   });
 });
 
@@ -283,5 +283,79 @@ describe("planLabel", () => {
     expect(planLabel(t, [])).toBe(screen);
     expect(planLabel(t, ["plan.report.taxEditsExcluded"])).toBe(`${screen}, published tax figures`);
     expect(planLabel(t, ["plan.report.previewExcluded"])).toBe(`${screen}, published tax figures`);
+  });
+});
+
+describe("taxSource", () => {
+  it("names the tax panel's edits when the request carries them", () => {
+    expect(taxSource({})).toBe("published");
+    expect(taxSource({ overrides: { added_milestones: [{ label: "x" }] } } as never)).toBe(
+      "published",
+    );
+    expect(taxSource({ overrides: { tax: { NL: { 2027: { box3_rate: "0.4" } } } } })).toBe("edits");
+  });
+});
+
+describe("retirementRows", () => {
+  const month = (iso?: string | null) => (iso ? iso.slice(0, 7) : "never");
+  const answer = {
+    retireDate: "2040-01-01",
+    achieved: 0.871,
+    probability: 0.85,
+    runs: 1000,
+    who: ["Alex", "Sam"],
+    residualMonthly: 0,
+    fiPlan: "2045-06-01",
+    fiRetired: null,
+  };
+  const value = (rows: ReturnType<typeof retirementRows>, label: string) =>
+    rows.find((r) => r.label === label)?.value;
+
+  it("states the date, the odds against the target, who stops and the 4%-rule dates", () => {
+    const rows = retirementRows(t, month, answer);
+    const [plan, retired] = retirementLabels(t, month, answer.retireDate);
+    expect(retired).toBe("Stop in 2040-01");
+    expect(value(rows, "Earliest date found")).toBe("2040-01");
+    expect(value(rows, "Chance the money lasts")).toBe(
+      `${formatPercent(0.871)} of 1.000 simulated market paths stay solvent to the end of the plan (target ${formatPercent(0.85)})`,
+    );
+    expect(value(rows, "Who stops")).toBe("Alex, Sam");
+    expect(value(rows, "Still earned afterwards")).toBe("Nothing: their income stops");
+    expect(value(rows, `FI date (4% rule), ${plan}`)).toBe("2045-06");
+    // Not reaching FI is an answer, printed as one.
+    expect(value(rows, `FI date (4% rule), ${retired}`)).toBe("never");
+  });
+
+  it("quotes a residual income in the euros of the retirement month", () => {
+    const rows = retirementRows(t, month, { ...answer, residualMonthly: 1500 });
+    expect(value(rows, "Still earned afterwards")).toBe(
+      `${formatEuros(1500)} a month, in euros of 2040-01`,
+    );
+  });
+
+  it("prints a dash, never 0%, for odds the solver did not return", () => {
+    const rows = retirementRows(t, month, { ...answer, achieved: null });
+    expect(value(rows, "Chance the money lasts")).toMatch(/^– of 1\.000 /);
+  });
+});
+
+describe("retirementRequests", () => {
+  it("runs the solver's plan as it is and retired on the found date, without solver fields", () => {
+    const sent = {
+      start: "2026-01-01",
+      assumptions: { inflation: 0.03 },
+      overrides: { tax: { NL: { 2027: { box3_rate: "0.4" } } } },
+      person_ids: [1, 2],
+      residual_monthly: "1500.00",
+      probability: 0.85,
+      n_runs: 1000,
+    };
+    const [plan, retired] = retirementRequests(sent, "2040-01-01");
+    const { person_ids: _i, residual_monthly: _r, probability: _p, n_runs: _n, ...expected } = sent;
+    expect(plan).toEqual(expected);
+    expect(retired).toEqual({
+      ...expected,
+      retire: { person_ids: [1, 2], residual_monthly: "1500.00", at_date: "2040-01-01" },
+    });
   });
 });

@@ -12,6 +12,9 @@ All notable changes to vuurtoren are listed here. The format follows
   two options, their net worth every ten years in today's euros, the assumptions and the
   limits the plan states, on one page with the date it was made. It uses the browser's print
   dialog, so it works in the browser build and nothing leaves the machine.
+- The same report for early retirement: when can we stop working, the earliest date the
+  solver found and its odds, and the plan as it is against stopping on that date, every ten
+  years in today's euros. `/api/project` takes a `retire` field to run that second plan.
 
 ## [0.4.0] - 2026-12-12
 
