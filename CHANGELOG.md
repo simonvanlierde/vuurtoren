@@ -6,6 +6,13 @@ All notable changes to vuurtoren are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A decision report to print or save as PDF from the scenario comparison: the question, the
+  two options, their net worth every ten years in today's euros, the assumptions and the
+  limits the plan states, on one page with the date it was made. It uses the browser's print
+  dialog, so it works in the browser build and nothing leaves the machine.
+
 ## [0.4.0] - 2026-12-12
 
 ### Upgrading

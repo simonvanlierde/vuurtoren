@@ -790,6 +790,66 @@ msgstr "your plan reads worse than reality"
 msgid "plan.limits.either"
 msgstr "could go either way"
 
+msgid "plan.report.print"
+msgstr "Print decision report"
+
+msgid "plan.report.pickHint"
+msgstr "Pick one or two scenarios to print a report: one is compared with your current plan, two with each other."
+
+msgid "plan.report.title"
+msgstr "Decision report"
+
+msgid "plan.report.madeOn"
+msgstr "Made on '{'date'}'"
+
+msgid "plan.report.question"
+msgstr "'{'a'}' or '{'b'}'?"
+
+msgid "plan.report.options"
+msgstr "The two options"
+
+msgid "plan.report.outcome"
+msgstr "Net worth over time"
+
+msgid "plan.report.year"
+msgstr "Year"
+
+msgid "plan.report.difference"
+msgstr "Difference"
+
+msgid "plan.report.differenceNote"
+msgstr "Difference is '{'b'}' minus '{'a'}'."
+
+msgid "plan.report.assumptions"
+msgstr "Assumptions"
+
+msgid "plan.report.start"
+msgstr "Start"
+
+msgid "plan.report.returns"
+msgstr "Returns"
+
+msgid "plan.report.returnsValue"
+msgstr "Each account''s own expected return, as set in Settings"
+
+msgid "plan.report.taxFigures"
+msgstr "Tax figures"
+
+msgid "plan.report.taxPublished"
+msgstr "As published for each tax year"
+
+msgid "plan.report.taxEdited"
+msgstr "Edited in the tax panel"
+
+msgid "plan.report.guardrailOff"
+msgstr "Off: spending stays as planned"
+
+msgid "plan.report.guardrailOn"
+msgstr "On: spend '{'cut'}' less when the withdrawal rate rises by '{'band'}'"
+
+msgid "plan.report.limits"
+msgstr "What the plan does not cover"
+
 msgid "plan.crossover.passive"
 msgstr "Passive income"
 

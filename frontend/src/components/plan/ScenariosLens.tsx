@@ -37,6 +37,7 @@ import { DataTable } from "../ui/DataTable";
 import { EditedBadge } from "../ui/EditedBadge";
 import { AflossenVsBeleggenForm } from "./AflossenVsBeleggenForm";
 import { AllocationForm } from "./AllocationForm";
+import { DecisionReport, type ReportOption } from "./DecisionReport";
 import { Deck } from "./Deck";
 import { GlidepathForm } from "./GlidepathForm";
 import { formatMonth, type HeadlineSlot } from "./HeadlineStrip";
@@ -65,6 +66,8 @@ interface Column {
   marked: boolean;
   encoding: (typeof LINE_ENCODINGS)[number];
   netWorth?: number[];
+  /** Start-date euros regardless of the toggle: the printed report's basis. */
+  realNetWorth?: number[];
   fiDate?: string | null;
 }
 
@@ -107,6 +110,8 @@ export function ScenariosLens({
   // Real-terms toggle: deflate every overlaid line by its own inflation
   // factor, so the whole comparison — chart and end-state table — reads in one basis.
   const deflate = (nw?: number[], f?: number[]) => (plan.realTerms && nw && f ? toReal(nw, f) : nw);
+  const real = (d?: { net_worth: number[][]; inflation_factor: number[] }) =>
+    d && toReal(d.net_worth[0], d.inflation_factor);
 
   const columns: Column[] = [
     {
@@ -115,6 +120,7 @@ export function ScenariosLens({
       marked: false,
       encoding: LINE_ENCODINGS[0],
       netWorth: deflate(baseline.data?.net_worth[0], baseline.data?.inflation_factor),
+      realNetWorth: real(baseline.data),
       fiDate: baseline.data?.fire.fi_dates[0],
     },
     ...selected.map((s, i): Column => {
@@ -125,10 +131,24 @@ export function ScenariosLens({
         marked: hasUserTaxOverride(s.overrides),
         encoding: LINE_ENCODINGS[(i + 1) % LINE_ENCODINGS.length],
         netWorth: deflate(data?.net_worth[0], data?.inflation_factor),
+        realNetWorth: real(data),
         fiDate: data?.fire.fi_dates[0],
       };
     }),
   ];
+
+  // A report is one decision: a scenario against the plan, or two scenarios against each other.
+  const reportColumns =
+    selected.length === 1 ? columns.slice(0, 2) : selected.length === 2 ? columns.slice(1) : [];
+  const reportOptions = reportColumns.every((c) => c.realNetWorth)
+    ? reportColumns.map(
+        (c): ReportOption => ({
+          label: c.label,
+          realNetWorth: c.realNetWorth ?? [],
+          fiDate: c.fiDate,
+        }),
+      )
+    : [];
 
   const chartColumns: OverlayColumn[] = columns
     .filter((c) => c.netWorth)
@@ -314,6 +334,31 @@ export function ScenariosLens({
               );
             })}
           </ul>
+        )}
+        {!nothingToCompare && (
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => window.print()}
+              disabled={reportOptions.length !== 2}
+              aria-describedby={reportColumns.length === 0 ? "report-hint" : undefined}
+            >
+              {t("plan.report.print")}
+            </Button>
+            {reportColumns.length === 0 && (
+              <p id="report-hint" className="text-ink-navy/70 dark:text-paper/60 text-sm">
+                {t("plan.report.pickHint")}
+              </p>
+            )}
+          </div>
+        )}
+        {reportOptions.length === 2 && (
+          <DecisionReport
+            options={[reportOptions[0], reportOptions[1]]}
+            months={months}
+            plan={plan}
+          />
         )}
       </section>
 
