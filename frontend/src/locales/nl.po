@@ -2000,7 +2000,7 @@ msgid "demo.gate.network"
 msgstr "De Netwerk-tab van je browser laat het zien: verzoeken gaan alleen naar deze site en cdn.jsdelivr.net, en geen ervan bevat je cijfers."
 
 msgid "demo.gate.start"
-msgstr "Start de demo"
+msgstr "Probeer het voorbeeld"
 
 msgid "demo.gate.loading.runtime"
 msgstr "De rekenmotor start. Dat duurt bij elk bezoek een paar seconden…"
@@ -2015,10 +2015,25 @@ msgid "demo.gate.loading.seed"
 msgstr "Voorbeeldhuishouden voorbereiden…"
 
 msgid "demo.gate.error"
-msgstr "De demo kon niet starten. De gecompileerde Python-pakketten komen van cdn.jsdelivr.net: controleer je verbinding en probeer het opnieuw."
+msgstr "vuurtoren kon niet starten. De gecompileerde Python-pakketten komen van cdn.jsdelivr.net: controleer je verbinding en probeer het opnieuw."
 
 msgid "demo.gate.retry"
 msgstr "Opnieuw proberen"
+
+msgid "settings.import.createFirst"
+msgstr "Een import vult een huishouden, dus maak er eerst een aan. Je eigen vuurtoren-export terugzetten kan zonder huishouden: gebruik Importeer JSON… hieronder."
+
+msgid "demo.gate.loading.empty"
+msgstr "Leeg huishouden voorbereiden…"
+
+msgid "demo.gate.keep"
+msgstr "Niets blijft bewaard als je het tabblad sluit: exporteer je huishouden vanuit Instellingen naar een bestand, en importeer dat bestand bij je volgende bezoek."
+
+msgid "demo.gate.import"
+msgstr "Importeer uit een budgetapp"
+
+msgid "demo.gate.empty"
+msgstr "Begin met mijn eigen cijfers"
 
 msgid "demo.exampleData"
 msgstr "Voorbeeldhuishouden, niet het jouwe."

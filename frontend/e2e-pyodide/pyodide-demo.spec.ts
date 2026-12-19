@@ -16,11 +16,11 @@ test("browser build boots the demo and serves the seeded household in wasm", asy
   await expect(page.getByText(/every tax figure shows its source/)).toBeVisible();
   // Started from the keyboard: the button keeps focus while the engine loads, the stage
   // is announced, and focus lands in the app once it is ready (WCAG 4.1.3, 2.4.3).
-  const start = page.getByRole("button", { name: /start the demo/i });
+  const start = page.getByRole("button", { name: "Try the example" });
   await start.focus();
   await page.keyboard.press("Enter");
-  // The gate's own status, not any other live region the page may hold.
-  await expect(start.locator("..").getByRole("status")).toHaveText(/\S/);
+  // Only the gate is mounted until the engine is ready, so its status is the only one.
+  await expect(page.getByRole("status")).toHaveText(/\S/);
   await expect(start).toBeFocused();
   await expect(start).toHaveAttribute("aria-disabled", "true");
 

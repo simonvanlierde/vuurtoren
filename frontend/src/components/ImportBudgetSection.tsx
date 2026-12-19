@@ -1,7 +1,7 @@
 /** Import from Actual Budget: pick an export, map each account, bring spending in as
  * expense flows. The preview writes nothing; Apply writes every mapped row in one
  * transaction, so a refused row leaves the household as it was. */
-import { type ChangeEvent, useId, useState } from "react";
+import { type ChangeEvent, useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   type Account,
@@ -120,8 +120,20 @@ function monthName(iso: string, locale: Locale) {
   });
 }
 
-export function ImportBudgetSection({ household }: { household: Household }) {
+/** `focusHeading`: the start screen's import path landed here, so the heading takes focus
+ * (once the household it needs exists, which is when this mounts). */
+export function ImportBudgetSection({
+  household,
+  focusHeading = false,
+}: {
+  household: Household;
+  focusHeading?: boolean;
+}) {
   const t = useT();
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (focusHeading) headingRef.current?.focus();
+  }, [focusHeading]);
   const [locale] = useLocale();
   const preview = useActualPreview();
   const apply = useApplyActual();
@@ -205,7 +217,9 @@ export function ImportBudgetSection({ household }: { household: Household }) {
 
   return (
     <section className="space-y-3">
-      <h2 className="font-display text-lg">{t("import.actual.title")}</h2>
+      <h2 ref={headingRef} tabIndex={-1} className="font-display text-lg">
+        {t("import.actual.title")}
+      </h2>
       <p className="max-w-prose text-sm text-ink-navy/70 dark:text-paper/70">
         {t("import.actual.intro")}
       </p>

@@ -630,12 +630,12 @@
     "demo.gate.title": "vuurtoren",
     "demo.gate.lede": "A FIRE planner for Dutch households: it projects your net worth and taxes month by month, to the date you can stop working.",
     "demo.gate.body": "Everything runs in your browser, and your numbers never leave it. The first visit downloads about 20 MB, and later visits load it from your browser's cache.",
-    "demo.gate.start": "Start the demo",
+    "demo.gate.start": "Try the example",
     "demo.gate.loading.runtime": "Starting the engine. That takes a few seconds, on every visit…",
     "demo.gate.loading.deps": "Installing the engine…",
     "demo.gate.loading.wheel": "Loading vuurtoren…",
     "demo.gate.loading.seed": "Preparing the example household…",
-    "demo.gate.error": "Could not start the demo. The compiled Python packages download from cdn.jsdelivr.net, so check your connection, then try again.",
+    "demo.gate.error": "Could not start vuurtoren. The compiled Python packages download from cdn.jsdelivr.net, so check your connection, then try again.",
     "demo.gate.retry": "Try again",
     "demo.exampleData": "Example household, not yours.",
     "demo.exampleData.replace": "Replace it in Settings.",
@@ -708,7 +708,12 @@
     "import.actual.currency": "The budget's currency is , not EUR. Amounts are not converted.",
     "import.actual.existingFlows": "You already have NaN expense flows; these are added alongside.",
     "editor.price.fxNoteBrowser": "Converting this price to EUR needs the ECB daily rate, which only the self-hosted version fetches.",
-    "settings.currency.noRateBrowser": "USD needs an ECB exchange rate, which only the self-hosted version fetches."
+    "settings.currency.noRateBrowser": "USD needs an ECB exchange rate, which only the self-hosted version fetches.",
+    "demo.gate.empty": "Start with my own numbers",
+    "demo.gate.import": "Import from a budget app",
+    "demo.gate.keep": "Nothing is kept when you close the tab: export your household to a file from Settings, and import that file next time.",
+    "demo.gate.loading.empty": "Preparing an empty household…",
+    "settings.import.createFirst": "An import fills a household, so create one first. Restoring your own vuurtoren export needs no household: use Import JSON… below."
   },
   "nl": {
     "app.loading": "Laden…",
@@ -1341,12 +1346,12 @@
     "demo.gate.title": "vuurtoren",
     "demo.gate.lede": "Een FIRE-planner voor Nederlandse huishoudens: hij rekent je vermogen en belastingen maand voor maand door, tot de datum waarop je kunt stoppen met werken.",
     "demo.gate.body": "Alles draait in je browser en je cijfers verlaten die nooit. Het eerste bezoek downloadt ongeveer 20 MB, en daarna komt dat uit de cache van je browser.",
-    "demo.gate.start": "Start de demo",
+    "demo.gate.start": "Probeer het voorbeeld",
     "demo.gate.loading.runtime": "De rekenmotor start. Dat duurt bij elk bezoek een paar seconden…",
     "demo.gate.loading.deps": "Engine installeren…",
     "demo.gate.loading.wheel": "vuurtoren laden…",
     "demo.gate.loading.seed": "Voorbeeldhuishouden voorbereiden…",
-    "demo.gate.error": "De demo kon niet starten. De gecompileerde Python-pakketten komen van cdn.jsdelivr.net: controleer je verbinding en probeer het opnieuw.",
+    "demo.gate.error": "vuurtoren kon niet starten. De gecompileerde Python-pakketten komen van cdn.jsdelivr.net: controleer je verbinding en probeer het opnieuw.",
     "demo.gate.retry": "Opnieuw proberen",
     "demo.exampleData": "Voorbeeldhuishouden, niet het jouwe.",
     "demo.exampleData.replace": "Vervang het bij Instellingen.",
@@ -1419,6 +1424,11 @@
     "import.actual.currency": "De valuta van het budget is , niet EUR. Bedragen worden niet omgerekend.",
     "import.actual.existingFlows": "Je hebt al NaN uitgavenstromen; deze komen erbij.",
     "editor.price.fxNoteBrowser": "Voor het omrekenen van deze prijs naar EUR is de dagelijkse ECB-koers nodig, en die haalt alleen de zelf gehoste versie op.",
-    "settings.currency.noRateBrowser": "Voor USD is een ECB-wisselkoers nodig, en die haalt alleen de zelf gehoste versie op."
+    "settings.currency.noRateBrowser": "Voor USD is een ECB-wisselkoers nodig, en die haalt alleen de zelf gehoste versie op.",
+    "demo.gate.empty": "Begin met mijn eigen cijfers",
+    "demo.gate.import": "Importeer uit een budgetapp",
+    "demo.gate.keep": "Niets blijft bewaard als je het tabblad sluit: exporteer je huishouden vanuit Instellingen naar een bestand, en importeer dat bestand bij je volgende bezoek.",
+    "demo.gate.loading.empty": "Leeg huishouden voorbereiden…",
+    "settings.import.createFirst": "Een import vult een huishouden, dus maak er eerst een aan. Je eigen vuurtoren-export terugzetten kan zonder huishouden: gebruik Importeer JSON… hieronder."
   }
 }

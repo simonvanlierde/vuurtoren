@@ -14,7 +14,7 @@ test("the boot fetches only from this site and cdn.jsdelivr.net", async ({ page,
     if (url.host === "cdn.jsdelivr.net") cdnUrls.push(url.pathname);
   });
   await page.goto("/");
-  await page.getByRole("button", { name: /start the demo/i }).click();
+  await page.getByRole("button", { name: "Try the example" }).click();
   await expect(page.getByText(/\d+ tax figures with source/i).first()).toBeVisible({
     timeout: 150_000,
   });
