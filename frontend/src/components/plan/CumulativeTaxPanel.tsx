@@ -78,10 +78,14 @@ export function CumulativeTaxPanel({
     );
   }
 
-  const sentence = t(nl ? "plan.cumtax.sentence" : "plan.cumtax.sentenceOther").replace(
-    "{box3}",
-    formatEuros(cumulativeBox3),
-  );
+  // Box 3 never refunds; Austria's Regelbesteuerungsoption can, so a net total below zero
+  // is a refund and reads as one.
+  const sentenceKey = nl
+    ? "plan.cumtax.sentence"
+    : cumulativeBox3 < 0
+      ? "plan.cumtax.sentenceRefund"
+      : "plan.cumtax.sentenceOther";
+  const sentence = t(sentenceKey).replace("{box3}", formatEuros(Math.abs(cumulativeBox3)));
   const netSwr = data.fire.net_swr;
   const drag = Math.max(0, grossSwr - netSwr);
   const swrSentence = t(nl ? "plan.cumtax.netSwr" : "plan.cumtax.netSwrOther")
