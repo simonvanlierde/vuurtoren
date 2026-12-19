@@ -26,9 +26,11 @@ box1_bracket_1_to:
     2026-01-01: {value: 38883, status: final, verified_on: 2026-10-21}
     2027-01-01:
       value: 39337
-      status: proposed
-      verified_on: 2026-11-14
-      reference: https://www.eerstekamer.nl/behandeling/20261110/vierde_nota_van_wijziging/document3/f=/vn2ick2zbyx0.pdf
+      status: provisional
+      verified_on: 2026-12-19
+      reference:
+        - href: https://www.eerstekamer.nl/behandeling/20261110/vierde_nota_van_wijziging/document3/f=/vn2ick2zbyx0.pdf
+        - href: https://www.eerstekamer.nl/wetsvoorstel/37022_belastingplan_2027
 
 box1_bracket_2_to:
   description: Upper bound of the Box 1 second bracket.
@@ -38,9 +40,11 @@ box1_bracket_2_to:
     2026-01-01: {value: 78426, status: final, verified_on: 2026-10-21}
     2027-01-01:
       value: 80819
-      status: proposed
-      verified_on: 2026-11-14
-      reference: https://www.eerstekamer.nl/behandeling/20261110/vierde_nota_van_wijziging/document3/f=/vn2ick2zbyx0.pdf
+      status: provisional
+      verified_on: 2026-12-19
+      reference:
+        - href: https://www.eerstekamer.nl/behandeling/20261110/vierde_nota_van_wijziging/document3/f=/vn2ick2zbyx0.pdf
+        - href: https://www.eerstekamer.nl/wetsvoorstel/37022_belastingplan_2027
 
 box1_rate_1:
   description: Box 1 first-bracket rate (below AOW age).
@@ -50,12 +54,13 @@ box1_rate_1:
     2026-01-01: {value: 0.3575, status: final, verified_on: 2026-10-21}
     2027-01-01:
       value: 0.3584
-      status: proposed
-      verified_on: 2026-11-14
+      status: provisional
+      verified_on: 2026-12-19
       reference:
         - href: https://www.eerstekamer.nl/behandeling/20261109/nader_gewijzigd_amendement_van_de/document3/f=/vn2lexd287t9.pdf
         - href: https://www.rijksfinancien.nl/sites/default/files/bestanden/belastingplan-2027/pakket-belastingplan-2027/Fiscale-sleuteltabel-2027-incl-correctie-tarieven-energiebelasting-zelfstandigenaftrek.pdf
         - href: https://www.eerstekamer.nl/behandeling/20261111/gewijzigd_amendement_van_de_leden/document3/f=/vn2lemt18mh5.pdf
+        - href: https://www.eerstekamer.nl/wetsvoorstel/37022_belastingplan_2027
 
 box1_rate_2:
   description: Box 1 second-bracket rate (below AOW age).
@@ -65,11 +70,12 @@ box1_rate_2:
     2026-01-01: {value: 0.3756, status: final, verified_on: 2026-10-21}
     2027-01-01:
       value: 0.3802
-      status: proposed
-      verified_on: 2026-11-14
+      status: provisional
+      verified_on: 2026-12-19
       reference:
         - href: https://www.eerstekamer.nl/behandeling/20261109/nader_gewijzigd_amendement_van_de/document3/f=/vn2lexd287t9.pdf
         - href: https://www.rijksfinancien.nl/sites/default/files/bestanden/belastingplan-2027/pakket-belastingplan-2027/Fiscale-sleuteltabel-2027-incl-correctie-tarieven-energiebelasting-zelfstandigenaftrek.pdf
+        - href: https://www.eerstekamer.nl/wetsvoorstel/37022_belastingplan_2027
 
 box1_rate_3:
   description: Box 1 third-bracket rate (below AOW age).
@@ -79,9 +85,11 @@ box1_rate_3:
     2026-01-01: {value: 0.4950, status: final, verified_on: 2026-10-21}
     2027-01-01:
       value: 0.4950
-      status: proposed
-      verified_on: 2026-11-07
-      reference: https://www.rijksfinancien.nl/sites/default/files/bestanden/belastingplan-2027/pakket-belastingplan-2027/Fiscale-sleuteltabel-2027-incl-correctie-tarieven-energiebelasting-zelfstandigenaftrek.pdf
+      status: provisional
+      verified_on: 2026-12-19
+      reference:
+        - href: https://www.rijksfinancien.nl/sites/default/files/bestanden/belastingplan-2027/pakket-belastingplan-2027/Fiscale-sleuteltabel-2027-incl-correctie-tarieven-energiebelasting-zelfstandigenaftrek.pdf
+        - href: https://www.eerstekamer.nl/wetsvoorstel/37022_belastingplan_2027
 
 box3_allowance_per_person:
   description: Box 3 tax-free allowance (heffingvrij vermogen) per person.
@@ -92,7 +100,7 @@ box3_allowance_per_person:
     2027-01-01:
       value: 60280
       status: provisional
-      verified_on: 2026-11-27
+      verified_on: 2026-12-19
       reference:
         - title: Indexatiebestand directe belastingen 2027, 16 November 2026, Output 2027 J139
           href: https://odb.belastingdienst.nl/documentatie/ihz-voorlopige-aanslag-2027-nt20_20260916-v07/
@@ -120,7 +128,7 @@ box3_forfait_bank:
     2027-01-01:
       value: 0.0127
       status: provisional
-      verified_on: 2026-11-27
+      verified_on: 2026-12-19
       reference: https://www.belastingdienst.nl/wps/wcm/connect/nl/voorlopige-aanslag/content/voorlopige-aanslag-tarieven-en-heffingskortingen
 
 box3_forfait_debt:
@@ -132,7 +140,7 @@ box3_forfait_debt:
     2027-01-01:
       value: 0.0285
       status: provisional
-      verified_on: 2026-11-27
+      verified_on: 2026-12-19
       reference: https://www.belastingdienst.nl/wps/wcm/connect/nl/voorlopige-aanslag/content/voorlopige-aanslag-tarieven-en-heffingskortingen
 
 box3_forfait_investments:
@@ -144,7 +152,7 @@ box3_forfait_investments:
     2027-01-01:
       value: 0.0638
       status: provisional
-      verified_on: 2026-11-27
+      verified_on: 2026-12-19
       reference: https://www.belastingdienst.nl/wps/wcm/connect/nl/voorlopige-aanslag/content/voorlopige-aanslag-tarieven-en-heffingskortingen
 
 box3_rate:
@@ -162,9 +170,11 @@ elderly_credit_max:
     2026-01-01: {value: 2067, status: final, verified_on: 2026-11-10}
     2027-01-01:
       value: 2100
-      status: proposed
-      verified_on: 2026-11-27
-      reference: https://www.belastingdienst.nl/wps/wcm/connect/nl/voorlopige-aanslag/content/voorlopige-aanslag-tarieven-en-heffingskortingen
+      status: provisional
+      verified_on: 2026-12-19
+      reference:
+        - href: https://www.belastingdienst.nl/wps/wcm/connect/nl/voorlopige-aanslag/content/voorlopige-aanslag-tarieven-en-heffingskortingen
+        - href: https://www.eerstekamer.nl/wetsvoorstel/37022_belastingplan_2027
 
 elderly_credit_phaseout_from:
   description: Income above which the ouderenkorting phases out.
@@ -174,9 +184,11 @@ elderly_credit_phaseout_from:
     2026-01-01: {value: 46002, status: final, verified_on: 2026-11-10}
     2027-01-01:
       value: 46718
-      status: proposed
-      verified_on: 2026-11-27
-      reference: https://www.belastingdienst.nl/wps/wcm/connect/nl/voorlopige-aanslag/content/voorlopige-aanslag-tarieven-en-heffingskortingen
+      status: provisional
+      verified_on: 2026-12-19
+      reference:
+        - href: https://www.belastingdienst.nl/wps/wcm/connect/nl/voorlopige-aanslag/content/voorlopige-aanslag-tarieven-en-heffingskortingen
+        - href: https://www.eerstekamer.nl/wetsvoorstel/37022_belastingplan_2027
 
 elderly_credit_phaseout_rate:
   description: Ouderenkorting phase-out per euro of income above its threshold.
@@ -186,9 +198,11 @@ elderly_credit_phaseout_rate:
     2026-01-01: {value: 0.15, status: final, verified_on: 2026-11-10}
     2027-01-01:
       value: 0.15
-      status: proposed
-      verified_on: 2026-11-27
-      reference: https://www.belastingdienst.nl/wps/wcm/connect/nl/voorlopige-aanslag/content/voorlopige-aanslag-tarieven-en-heffingskortingen
+      status: provisional
+      verified_on: 2026-12-19
+      reference:
+        - href: https://www.belastingdienst.nl/wps/wcm/connect/nl/voorlopige-aanslag/content/voorlopige-aanslag-tarieven-en-heffingskortingen
+        - href: https://www.eerstekamer.nl/wetsvoorstel/37022_belastingplan_2027
 
 ewf_high_rate:
   description: Eigenwoningforfait rate on value above the threshold.
@@ -226,9 +240,11 @@ general_credit_max:
     2026-01-01: {value: 3115, status: final, verified_on: 2026-10-21}
     2027-01-01:
       value: 3164
-      status: proposed
-      verified_on: 2026-11-27
-      reference: https://www.belastingdienst.nl/wps/wcm/connect/nl/voorlopige-aanslag/content/voorlopige-aanslag-tarieven-en-heffingskortingen
+      status: provisional
+      verified_on: 2026-12-19
+      reference:
+        - href: https://www.belastingdienst.nl/wps/wcm/connect/nl/voorlopige-aanslag/content/voorlopige-aanslag-tarieven-en-heffingskortingen
+        - href: https://www.eerstekamer.nl/wetsvoorstel/37022_belastingplan_2027
 
 general_credit_max_aow:
   description: Algemene heffingskorting at its maximum, from AOW age.
@@ -238,11 +254,12 @@ general_credit_max_aow:
     2026-01-01: {value: 1556, status: final, verified_on: 2026-11-10}
     2027-01-01:
       value: 1585
-      status: proposed
-      verified_on: 2026-11-27
+      status: provisional
+      verified_on: 2026-12-19
       reference:
         - title: Indexatiebestand directe belastingen 2027, 16 November 2026, Output 2027 J182
           href: https://odb.belastingdienst.nl/documentatie/ihz-voorlopige-aanslag-2027-nt20_20260916-v07/
+        - href: https://www.eerstekamer.nl/wetsvoorstel/37022_belastingplan_2027
 
 general_credit_phaseout_from:
   description: Income above which the algemene heffingskorting phases out.
@@ -252,9 +269,11 @@ general_credit_phaseout_from:
     2026-01-01: {value: 29736, status: final, verified_on: 2026-11-10}
     2027-01-01:
       value: 30910
-      status: proposed
-      verified_on: 2026-11-27
-      reference: https://www.belastingdienst.nl/wps/wcm/connect/nl/voorlopige-aanslag/content/voorlopige-aanslag-tarieven-en-heffingskortingen
+      status: provisional
+      verified_on: 2026-12-19
+      reference:
+        - href: https://www.belastingdienst.nl/wps/wcm/connect/nl/voorlopige-aanslag/content/voorlopige-aanslag-tarieven-en-heffingskortingen
+        - href: https://www.eerstekamer.nl/wetsvoorstel/37022_belastingplan_2027
 
 general_credit_phaseout_rate:
   description: Algemene heffingskorting phase-out per euro above its threshold, below AOW age.
@@ -264,9 +283,11 @@ general_credit_phaseout_rate:
     2026-01-01: {value: 0.06398, status: final, verified_on: 2026-11-10}
     2027-01-01:
       value: 0.06340
-      status: proposed
-      verified_on: 2026-11-27
-      reference: https://www.belastingdienst.nl/wps/wcm/connect/nl/voorlopige-aanslag/content/voorlopige-aanslag-tarieven-en-heffingskortingen
+      status: provisional
+      verified_on: 2026-12-19
+      reference:
+        - href: https://www.belastingdienst.nl/wps/wcm/connect/nl/voorlopige-aanslag/content/voorlopige-aanslag-tarieven-en-heffingskortingen
+        - href: https://www.eerstekamer.nl/wetsvoorstel/37022_belastingplan_2027
 
 general_credit_phaseout_rate_aow:
   description: Algemene heffingskorting phase-out per euro above its threshold, from AOW age.
@@ -276,11 +297,12 @@ general_credit_phaseout_rate_aow:
     2026-01-01: {value: 0.03195, status: final, verified_on: 2026-11-10}
     2027-01-01:
       value: 0.03174
-      status: proposed
-      verified_on: 2026-11-27
+      status: provisional
+      verified_on: 2026-12-19
       reference:
         - title: Indexatiebestand directe belastingen 2027, 16 November 2026, Output 2027 J183
           href: https://odb.belastingdienst.nl/documentatie/ihz-voorlopige-aanslag-2027-nt20_20260916-v07/
+        - href: https://www.eerstekamer.nl/wetsvoorstel/37022_belastingplan_2027
 
 gift_exemption_annual:
   description: Annual gift exemption per recipient.
@@ -332,11 +354,12 @@ hra_max_rate:
     2026-01-01: {value: 0.3756, status: final, verified_on: 2026-10-21}
     2027-01-01:
       value: 0.3802
-      status: proposed
-      verified_on: 2026-11-14
+      status: provisional
+      verified_on: 2026-12-19
       reference:
         - href: https://www.eerstekamer.nl/behandeling/20261109/nader_gewijzigd_amendement_van_de/document3/f=/vn2lexd287t9.pdf
         - href: https://www.rijksfinancien.nl/sites/default/files/bestanden/belastingplan-2027/pakket-belastingplan-2027/Fiscale-sleuteltabel-2027-incl-correctie-tarieven-energiebelasting-zelfstandigenaftrek.pdf
+        - href: https://www.eerstekamer.nl/wetsvoorstel/37022_belastingplan_2027
 
 labour_credit_base_2:
   description: Arbeidskorting where its second segment starts.
@@ -346,9 +369,11 @@ labour_credit_base_2:
     2026-01-01: {value: 996, status: final, verified_on: 2026-11-10}
     2027-01-01:
       value: 1029
-      status: proposed
-      verified_on: 2026-11-27
-      reference: https://www.belastingdienst.nl/wps/wcm/connect/nl/voorlopige-aanslag/content/voorlopige-aanslag-tarieven-en-heffingskortingen
+      status: provisional
+      verified_on: 2026-12-19
+      reference:
+        - href: https://www.belastingdienst.nl/wps/wcm/connect/nl/voorlopige-aanslag/content/voorlopige-aanslag-tarieven-en-heffingskortingen
+        - href: https://www.eerstekamer.nl/wetsvoorstel/37022_belastingplan_2027
 
 labour_credit_base_3:
   description: Arbeidskorting where its third segment starts.
@@ -358,9 +383,11 @@ labour_credit_base_3:
     2026-01-01: {value: 5300, status: final, verified_on: 2026-11-10}
     2027-01-01:
       value: 5400
-      status: proposed
-      verified_on: 2026-11-27
-      reference: https://www.belastingdienst.nl/wps/wcm/connect/nl/voorlopige-aanslag/content/voorlopige-aanslag-tarieven-en-heffingskortingen
+      status: provisional
+      verified_on: 2026-12-19
+      reference:
+        - href: https://www.belastingdienst.nl/wps/wcm/connect/nl/voorlopige-aanslag/content/voorlopige-aanslag-tarieven-en-heffingskortingen
+        - href: https://www.eerstekamer.nl/wetsvoorstel/37022_belastingplan_2027
 
 labour_credit_knot_1:
   description: Labour income ending the arbeidskorting's first segment.
@@ -370,9 +397,11 @@ labour_credit_knot_1:
     2026-01-01: {value: 11965, status: final, verified_on: 2026-11-10}
     2027-01-01:
       value: 12438
-      status: proposed
-      verified_on: 2026-11-27
-      reference: https://www.belastingdienst.nl/wps/wcm/connect/nl/voorlopige-aanslag/content/voorlopige-aanslag-tarieven-en-heffingskortingen
+      status: provisional
+      verified_on: 2026-12-19
+      reference:
+        - href: https://www.belastingdienst.nl/wps/wcm/connect/nl/voorlopige-aanslag/content/voorlopige-aanslag-tarieven-en-heffingskortingen
+        - href: https://www.eerstekamer.nl/wetsvoorstel/37022_belastingplan_2027
 
 labour_credit_knot_2:
   description: Labour income ending the arbeidskorting's second segment.
@@ -382,9 +411,11 @@ labour_credit_knot_2:
     2026-01-01: {value: 25845, status: final, verified_on: 2026-11-10}
     2027-01-01:
       value: 26865
-      status: proposed
-      verified_on: 2026-11-27
-      reference: https://www.belastingdienst.nl/wps/wcm/connect/nl/voorlopige-aanslag/content/voorlopige-aanslag-tarieven-en-heffingskortingen
+      status: provisional
+      verified_on: 2026-12-19
+      reference:
+        - href: https://www.belastingdienst.nl/wps/wcm/connect/nl/voorlopige-aanslag/content/voorlopige-aanslag-tarieven-en-heffingskortingen
+        - href: https://www.eerstekamer.nl/wetsvoorstel/37022_belastingplan_2027
 
 labour_credit_knot_3:
   description: Labour income at which the arbeidskorting peaks and starts to phase out.
@@ -394,9 +425,11 @@ labour_credit_knot_3:
     2026-01-01: {value: 45592, status: final, verified_on: 2026-11-10}
     2027-01-01:
       value: 47784
-      status: proposed
-      verified_on: 2026-11-27
-      reference: https://www.belastingdienst.nl/wps/wcm/connect/nl/voorlopige-aanslag/content/voorlopige-aanslag-tarieven-en-heffingskortingen
+      status: provisional
+      verified_on: 2026-12-19
+      reference:
+        - href: https://www.belastingdienst.nl/wps/wcm/connect/nl/voorlopige-aanslag/content/voorlopige-aanslag-tarieven-en-heffingskortingen
+        - href: https://www.eerstekamer.nl/wetsvoorstel/37022_belastingplan_2027
 
 labour_credit_max:
   description: Arbeidskorting at its maximum.
@@ -406,9 +439,11 @@ labour_credit_max:
     2026-01-01: {value: 5685, status: final, verified_on: 2026-10-21}
     2027-01-01:
       value: 5791
-      status: proposed
-      verified_on: 2026-11-27
-      reference: https://www.belastingdienst.nl/wps/wcm/connect/nl/voorlopige-aanslag/content/voorlopige-aanslag-tarieven-en-heffingskortingen
+      status: provisional
+      verified_on: 2026-12-19
+      reference:
+        - href: https://www.belastingdienst.nl/wps/wcm/connect/nl/voorlopige-aanslag/content/voorlopige-aanslag-tarieven-en-heffingskortingen
+        - href: https://www.eerstekamer.nl/wetsvoorstel/37022_belastingplan_2027
 
 labour_credit_phaseout_rate:
   description: Arbeidskorting phase-out per euro of labour income past its peak.
@@ -418,9 +453,11 @@ labour_credit_phaseout_rate:
     2026-01-01: {value: 0.0651, status: final, verified_on: 2026-11-10}
     2027-01-01:
       value: 0.0651
-      status: proposed
-      verified_on: 2026-11-27
-      reference: https://www.belastingdienst.nl/wps/wcm/connect/nl/voorlopige-aanslag/content/voorlopige-aanslag-tarieven-en-heffingskortingen
+      status: provisional
+      verified_on: 2026-12-19
+      reference:
+        - href: https://www.belastingdienst.nl/wps/wcm/connect/nl/voorlopige-aanslag/content/voorlopige-aanslag-tarieven-en-heffingskortingen
+        - href: https://www.eerstekamer.nl/wetsvoorstel/37022_belastingplan_2027
 
 labour_credit_rate_1:
   description: Arbeidskorting build-up rate in its first segment.
@@ -430,9 +467,11 @@ labour_credit_rate_1:
     2026-01-01: {value: 0.08324, status: final, verified_on: 2026-11-10}
     2027-01-01:
       value: 0.08273
-      status: proposed
-      verified_on: 2026-11-27
-      reference: https://www.belastingdienst.nl/wps/wcm/connect/nl/voorlopige-aanslag/content/voorlopige-aanslag-tarieven-en-heffingskortingen
+      status: provisional
+      verified_on: 2026-12-19
+      reference:
+        - href: https://www.belastingdienst.nl/wps/wcm/connect/nl/voorlopige-aanslag/content/voorlopige-aanslag-tarieven-en-heffingskortingen
+        - href: https://www.eerstekamer.nl/wetsvoorstel/37022_belastingplan_2027
 
 labour_credit_rate_2:
   description: Arbeidskorting build-up rate in its second segment.
@@ -442,9 +481,11 @@ labour_credit_rate_2:
     2026-01-01: {value: 0.31009, status: final, verified_on: 2026-11-10}
     2027-01-01:
       value: 0.30297
-      status: proposed
-      verified_on: 2026-11-27
-      reference: https://www.belastingdienst.nl/wps/wcm/connect/nl/voorlopige-aanslag/content/voorlopige-aanslag-tarieven-en-heffingskortingen
+      status: provisional
+      verified_on: 2026-12-19
+      reference:
+        - href: https://www.belastingdienst.nl/wps/wcm/connect/nl/voorlopige-aanslag/content/voorlopige-aanslag-tarieven-en-heffingskortingen
+        - href: https://www.eerstekamer.nl/wetsvoorstel/37022_belastingplan_2027
 
 labour_credit_rate_3:
   description: Arbeidskorting build-up rate in its third segment.
@@ -454,9 +495,11 @@ labour_credit_rate_3:
     2026-01-01: {value: 0.0195, status: final, verified_on: 2026-11-10}
     2027-01-01:
       value: 0.01869
-      status: proposed
-      verified_on: 2026-11-27
-      reference: https://www.belastingdienst.nl/wps/wcm/connect/nl/voorlopige-aanslag/content/voorlopige-aanslag-tarieven-en-heffingskortingen
+      status: provisional
+      verified_on: 2026-12-19
+      reference:
+        - href: https://www.belastingdienst.nl/wps/wcm/connect/nl/voorlopige-aanslag/content/voorlopige-aanslag-tarieven-en-heffingskortingen
+        - href: https://www.eerstekamer.nl/wetsvoorstel/37022_belastingplan_2027
 
 regime_switch_year:
   description: Year the Box 3 forfaitair regime switches to werkelijk rendement (WWR).
@@ -492,9 +535,11 @@ transfer_tax_general_rate:
     2026-01-01: {value: 0.08, status: final, verified_on: 2026-07-23}
     2027-01-01:
       value: 0.07
-      status: proposed
-      verified_on: 2026-11-07
-      reference: https://www.rijksoverheid.nl/themas/belastingen-uitkeringen-en-toeslagen/belastingplan/plan-kabinet-voor-verlagen-overdrachtsbelasting-voor-woning-die-koper-niet-zelf-bewoont
+      status: provisional
+      verified_on: 2026-12-19
+      reference:
+        - href: https://www.rijksoverheid.nl/themas/belastingen-uitkeringen-en-toeslagen/belastingplan/plan-kabinet-voor-verlagen-overdrachtsbelasting-voor-woning-die-koper-niet-zelf-bewoont
+        - href: https://www.eerstekamer.nl/wetsvoorstel/37022_belastingplan_2027
 
 transfer_tax_own_home_rate:
   description: Overdrachtsbelasting rate for an owner-occupied home.

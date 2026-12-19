@@ -1,6 +1,6 @@
 # Which tax figures does the plan use?
 
-Checked on 27 November 2026, and the Austrian pension section on 11 December 2026. The tax
+Checked on 19 December 2026, and the Austrian pension section on 11 December 2026. The tax
 panel shows each figure's source, verification date, status and source year. Proposed and provisional figures can still change.
 
 What the model leaves out is listed under the Plan's model limits, with the direction
@@ -10,16 +10,16 @@ each gap bends the answer. That list is the full one; this page explains the fig
 
 | Figure | 2027 value | Status and source |
 | --- | --- | --- |
-| Box 1 rates below AOW age | 35.84%, 38.02%, 49.50% | Proposed; amendments 42 and 80 below applied to the [fiscal key table](https://www.rijksfinancien.nl/sites/default/files/bestanden/belastingplan-2027/pakket-belastingplan-2027/Fiscale-sleuteltabel-2027-incl-correctie-tarieven-energiebelasting-zelfstandigenaftrek.pdf) |
-| Maximum hypotheekrenteaftrek rate | 38.02% | Proposed; second-bracket rate after amendment 42 |
-| Box 1 bracket limits | €39,337 and €80,819 | Proposed; [fourth note of amendment, replacement tables](https://www.eerstekamer.nl/behandeling/20261110/vierde_nota_van_wijziging/document3/f=/vn2ick2zbyx0.pdf) |
-| Algemene heffingskorting, arbeidskorting and ouderenkorting | 2027 amounts, thresholds and rates | Proposed under [Belastingplan 2027](https://www.eerstekamer.nl/wetsvoorstel/37022_belastingplan_2027). See the [provisional assessment tables](https://www.belastingdienst.nl/wps/wcm/connect/nl/voorlopige-aanslag/content/voorlopige-aanslag-tarieven-en-heffingskortingen) and workbook J178–J200, J228–J230 |
+| Box 1 rates below AOW age | 35.84%, 38.02%, 49.50% | Provisional; amendments 42 and 80 below applied to the [fiscal key table](https://www.rijksfinancien.nl/sites/default/files/bestanden/belastingplan-2027/pakket-belastingplan-2027/Fiscale-sleuteltabel-2027-incl-correctie-tarieven-energiebelasting-zelfstandigenaftrek.pdf) |
+| Maximum hypotheekrenteaftrek rate | 38.02% | Provisional; second-bracket rate after amendment 42 |
+| Box 1 bracket limits | €39,337 and €80,819 | Provisional; [fourth note of amendment, replacement tables](https://www.eerstekamer.nl/behandeling/20261110/vierde_nota_van_wijziging/document3/f=/vn2ick2zbyx0.pdf) |
+| Algemene heffingskorting, arbeidskorting and ouderenkorting | 2027 amounts, thresholds and rates | Provisional under [Belastingplan 2027](https://www.eerstekamer.nl/wetsvoorstel/37022_belastingplan_2027). See the [provisional assessment tables](https://www.belastingdienst.nl/wps/wcm/connect/nl/voorlopige-aanslag/content/voorlopige-aanslag-tarieven-en-heffingskortingen) and workbook J178–J200, J228–J230 |
 | AOW premium | 17.90% | Provisional. Workbook J414 |
 | Box 3 allowance and debt threshold per person | €60,280 and €3,900 | Provisional. Workbook J139 and J136 |
 | Box 3 bank, investment and debt forfaits | 1.27%, 6.38%, 2.85% | Provisional. Assessment tables and workbook J129–J131 |
 | High eigenwoningforfait threshold | €1,370,000 | Provisional. Workbook J263 |
 | Startersvrijstelling property cap | €615,000 | Final; [Staatscourant 2025, 40375, articles I and VII](https://zoek.officielebekendmakingen.nl/stcrt-2025-40375.html) |
-| Transfer tax on a home the buyer will not occupy | 7% | Proposed; [updated government proposal](https://www.rijksoverheid.nl/themas/belastingen-uitkeringen-en-toeslagen/belastingplan/plan-kabinet-voor-verlagen-overdrachtsbelasting-voor-woning-die-koper-niet-zelf-bewoont) |
+| Transfer tax on a home the buyer will not occupy | 7% | Provisional; [part of Belastingplan 2027](https://www.rijksoverheid.nl/themas/belastingen-uitkeringen-en-toeslagen/belastingplan/plan-kabinet-voor-verlagen-overdrachtsbelasting-voor-woning-die-koper-niet-zelf-bewoont) |
 
 The workbook is the 16 November indexation file in the
 [Belastingdienst 2027 software package v07](https://odb.belastingdienst.nl/documentatie/ihz-voorlopige-aanslag-2027-nt20_20260916-v07/),
@@ -27,8 +27,10 @@ sheet `Output 2027`. It includes the amendments adopted on 12 November.
 It uses the indexation factor of 1.015548 from the
 [third note of amendment](https://www.tweedekamer.nl/downloads/document?id=2026D55208).
 
-The Tweede Kamer passed the bill on 12 November. The Eerste Kamer is still reviewing it,
-with a vote [provisionally scheduled for 15 December](https://www.eerstekamer.nl/commissievergadering/20261124_fin_2).
+The Tweede Kamer passed the bill on 12 November and the
+[Eerste Kamer adopted it on 15 December](https://www.eerstekamer.nl/wetsvoorstel/37022_belastingplan_2027).
+It was not yet in the Staatsblad on 19 December, so its figures stay provisional until it is.
+The Belastingdienst still calls the 2027 Box 3 forfaits provisional.
 [Amendment 42](https://www.eerstekamer.nl/behandeling/20261109/nader_gewijzigd_amendement_van_de/document3/f=/vn2lexd287t9.pdf)
 reduces the first two Box 1 rates by 0.14 percentage points.
 [Amendment 80](https://www.eerstekamer.nl/behandeling/20261111/gewijzigd_amendement_van_de_leden/document3/f=/vn2lemt18mh5.pdf)
@@ -80,7 +82,7 @@ the [algemene heffingskorting](https://www.belastingdienst.nl/wps/wcm/connect/bl
 the [arbeidskorting](https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/prive/inkomstenbelasting/heffingskortingen_boxen_tarieven/heffingskortingen/arbeidskorting/tabel-arbeidskorting-2026)
 and the [ouderenkorting](https://www.belastingdienst.nl/wps/wcm/connect/fisin/fisin2026/heffingskortingen),
 and the AOW premium from [Staatscourant 2025, 42324](https://zoek.officielebekendmakingen.nl/stcrt-2025-42324.html).
-In 2027 the AOW-age first-bracket rate follows the proposed 35.84% minus that premium.
+In 2027 the AOW-age first-bracket rate follows the adopted 35.84% minus that premium.
 
 The other income is what you entered as income flows, which are take-home pay, so the
 plan grosses them back up through the same schedule. Below AOW age it counts as wages,
@@ -134,8 +136,11 @@ planning estimate once indexed, rather than a published 2027 allowance.
 
 The baseline retains the earlier WWR proposal from 2028 as an explicit assumption.
 The government's [3 November 2026 letter](https://www.tweedekamer.nl/downloads/document?id=2026D55209)
-proposes a different tax based on realized gains, aimed at 2029. The plan does not
-implement that proposal or amendment 80's progressive Box 3 rates from 2029.
+proposes a different tax based on realized gains, aimed at 2029. The Eerste Kamer adopted
+the [WWR](https://www.eerstekamer.nl/wetsvoorstel/36748_wet_werkelijk_rendement_box) and that
+[novelle](https://www.eerstekamer.nl/nieuws/20261215/senaat_kiest_voor) on 15 December 2026;
+a royal decree sets the start date. The plan does not implement the novelle or
+amendment 80's progressive Box 3 rates from 2029.
 Those rates are 35.5% up to €60,000 taxable income and 38.5% above.
 Future tax and FI results can change substantially if these rules take effect.
 

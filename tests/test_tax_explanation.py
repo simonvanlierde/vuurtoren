@@ -720,10 +720,10 @@ def test_step_cites_each_parameter_with_its_source() -> None:
 
 
 def test_step_cites_every_source_of_a_parameter() -> None:
-    """The 2027 first-bracket rate rests on three parliamentary documents; all are cited."""
+    """The 2027 first-bracket rate rests on four parliamentary documents; all are cited."""
     cfg = defaults_for("NL", 2027, expect=NLTaxConfig)
     step = NLTaxExplanation._step(cfg, "r", np.zeros(1), ("box1_rate_1",))  # noqa: SLF001
     used = step.parameters["box1_rate_1"]
     assert used.source_year == 2027
-    assert len(used.sources) == 3
+    assert len(used.sources) == 4
     assert used.sources[0] == used.source

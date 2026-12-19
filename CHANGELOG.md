@@ -6,6 +6,12 @@ All notable changes to vuurtoren are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The 2027 Box 1 rates and limits, heffingskortingen, hypotheekrenteaftrek cap and 7%
+  transfer tax are now `provisional`, not `proposed`: the Eerste Kamer adopted
+  Belastingplan 2027 on 15 December 2026. They become `final` once it is in the Staatsblad.
+
 ## [0.4.0] - 2026-12-12
 
 ### Upgrading
