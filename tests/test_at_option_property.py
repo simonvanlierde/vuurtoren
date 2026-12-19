@@ -175,6 +175,26 @@ def _household(rng: np.random.Generator) -> PlanInput:
     )
 
 
+def _with_markets(plan: PlanInput, rng: np.random.Generator) -> PlanInput:
+    """Give each fund its own return, volatility and distributions, so runs differ.
+
+    A separate stream, so the households above stay the ones the review found.
+    """
+    accounts = [
+        a
+        if a.kind is AccountKind.CASH
+        else a.model_copy(
+            update={
+                "return_assumption": float(rng.uniform(-0.02, 0.10)),
+                "volatility_assumption": float(rng.uniform(0.0, 0.25)),
+                "distribution_yield": float(rng.uniform(0.0, 0.04)),
+            }
+        )
+        for a in plan.accounts
+    ]
+    return replace(plan, accounts=accounts)
+
+
 def _settles(plan: PlanInput, seed: int, monkeypatch: pytest.MonkeyPatch) -> list[dict]:
     """Project `plan`, recording each Austrian settle's booked parts and their bounds."""
     settle = vuurtoren.engine.run._settle_refund  # noqa: SLF001
@@ -186,11 +206,23 @@ def _settles(plan: PlanInput, seed: int, monkeypatch: pytest.MonkeyPatch) -> lis
             settle(r, year)
             return
         yi = r.year_index[year]
-        s, _ = r.closing_states
+        s, without = r.closing_states
         ty = r.tax_year
         final = replace(s, by_owner=ty.pool_gains(s.by_owner))
+        cfg = r.regime.cfg(year)
+        if without is None:
+            # The guardrail's annual tax is then the year's own, after the refund.
+            annual_without = None
+        else:
+            pools = ty.pool_gains(without.by_owner, without_rebalance=True)
+            annual_without = (
+                regime.annual_investment_tax(without, cfg)
+                - (regime.annual_refund(replace(without, by_owner=pools), cfg)[0])
+            )
         record = {
-            "single": np.add(*regime.annual_refund(final, r.regime.cfg(year))),
+            "annual_without": annual_without,
+            "cash_before": r.balances[r.cash_id].copy(),
+            "single": np.add(*regime.annual_refund(final, cfg)),
             "annual_kest": r.tax_paid["investment_tax"][:, yi].copy(),
             "sale_kest": sum(
                 (v for k, v in ty.withdrawal_tax_charged.items() if k[0] in _SECURITIES),
@@ -199,6 +231,7 @@ def _settles(plan: PlanInput, seed: int, monkeypatch: pytest.MonkeyPatch) -> lis
             "withdrawal_before": r.tax_paid["withdrawal_tax"][:, yi].copy(),
         }
         settle(r, year)
+        record["cash"] = r.balances[r.cash_id] - record["cash_before"]
         record["holdings"] = record["annual_kest"] - r.tax_paid["investment_tax"][:, yi]
         record["sales"] = record["withdrawal_before"] - r.tax_paid["withdrawal_tax"][:, yi]
         record["withdrawal"] = r.tax_paid["withdrawal_tax"][:, yi].copy()
@@ -224,12 +257,18 @@ def test_the_option_books_one_comparison_and_never_a_negative_charge(
     rng = np.random.default_rng(stream)
     for _ in range(case + 1):
         plan = _household(rng)
+    plan = _with_markets(plan, np.random.default_rng([stream, case]))
     with pytest.MonkeyPatch.context() as m:
         settles = _settles(plan, case, m)
     for r in settles:
         assert np.all(r["holdings"] >= -_TOL)
         assert np.all(r["sales"] >= -_TOL)
         np.testing.assert_allclose(r["holdings"] + r["sales"], r["single"], atol=_TOL)
+        # What comes back is paid into cash, once.
+        np.testing.assert_allclose(r["cash"], r["single"], atol=_TOL)
+        # The guardrail prices the year's annual tax without the rebalance, refund included.
+        if r["annual_without"] is not None:
+            np.testing.assert_allclose(r["annual_net"], r["annual_without"], atol=_TOL)
         # The year's tax never drops below what the option leaves: neither part gives
         # back more than its own charge took.
         assert np.all(r["holdings"] <= r["annual_kest"] + _TOL)

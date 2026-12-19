@@ -27,8 +27,8 @@ fund, Austria's higher purchase costs, and the Regelpensionsalter.
    - A child's own account keeps the flat rate, though a child could elect: **overstates**.
    - The refund is worked out once, in December after the year's last sale, by the
      regime of the day, and split over the annual and the sale KESt (`annual_refund`).
-     A household that leaves Austria mid-year loses the Austrian months' refund:
-     **overstates**.
+     A household that leaves Austria mid-year loses the refund of the KESt on the
+     Austrian months' sales: **overstates**. (Their annual KESt is never charged: see 8.)
    - The December sweep that pays the year's tax sells before the refund comes back, so
      it sells up to the refund too much and holds the rest as cash into January:
      **overstates**, and small.
@@ -116,17 +116,18 @@ _LIMITATIONS = (
             "goedkoper is dan KESt. Het tarief rekent zonder Absetzbetraege (te hoog). "
             "Uitkeringen uit een Pensionskasse tellen niet mee en de grens bij een "
             "Alleinverdiener- of Kinderabsetzbetrag ontbreekt (te laag). Wie halverwege het "
-            "jaar uit Oostenrijk vertrekt, krijgt de teruggave niet (te hoog). De verkoop in "
-            "december die de belasting betaalt, verkoopt tot de teruggave te veel (te hoog, "
-            "klein). In het jaar van een verhuizing kan het beide kanten op."
+            "jaar uit Oostenrijk vertrekt, krijgt de KESt op verkopen niet terug (te "
+            "hoog). De verkoop in december die de belasting betaalt, verkoopt tot de "
+            "teruggave te veel (te hoog, klein). In het jaar van een verhuizing kan het "
+            "beide kanten op."
         ),
         en=(
             "The Regelbesteuerungsoption (§ 27a Abs 5 EStG) takes the tariff when it beats "
             "KESt. The tariff leaves out the Absetzbetraege (too high). Pensionskasse "
             "payouts are not counted and the Alleinverdiener- or Kinderabsetzbetrag limit is "
-            "missing (too low). Leaving Austria mid-year loses the refund (too high). The "
-            "December sale that pays the tax sells up to the refund too much (too high, "
-            "small). In a move year it can go either way."
+            "missing (too low). Leaving Austria mid-year loses the refund of KESt on sales "
+            "(too high). The December sale that pays the tax sells up to the refund too "
+            "much (too high, small). In a move year it can go either way."
         ),
     ),
     Limitation(

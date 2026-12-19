@@ -578,8 +578,8 @@ def test_a_projection_that_starts_in_austria_never_charges_a_wealth_tax() -> Non
         assumptions=plan.assumptions,
     )
     p = project(austrian)
-    # Never a charge. With no other income the Regelbesteuerungsoption refunds the sale
-    # KESt at the close, so a year can come out below zero.
+    # Never a charge. With no other income the Regelbesteuerungsoption gives back the
+    # year's annual KESt in December, after the year's last sale.
     assert np.all(p.tax_paid["investment_tax"][0] <= 1e-9)
     # But funding the spending by selling does trigger KESt on the gain.
     assert p.tax_paid["withdrawal_tax"][0].sum() > 0.0
@@ -1508,7 +1508,7 @@ def test_a_one_off_gain_is_refunded_whichever_month_the_plan_starts(start: date)
     top bands (December), and the refund shrank to nothing.
     """
     p = project(_december_rebalance(start))
-    # 2,750 KESt at the sale, all of it refunded at the close.
+    # 2,750 KESt at the sale, all of it refunded in December after the year's last sale.
     assert float(p.tax_paid["withdrawal_tax"][0][0]) == pytest.approx(0.0, abs=0.01)
     assert float(p.tax_paid["investment_tax"][0][0]) == pytest.approx(0.0, abs=0.01)
     earning = replace(_december_rebalance(start), cash_flows=_salary_spent(1))
@@ -1810,8 +1810,8 @@ def test_a_rebalance_keeps_its_kest_when_the_household_leaves_austria(
 def test_a_loss_sold_after_the_close_is_not_refunded_twice() -> None:
     """The post-close sweep's loss lowers the pool's charge; the option refunds the rest.
 
-    The option refunded the year's sale KESt at the close, then the post-close sale at a
-    loss had the pool give it back a second time: -893.53 for the year.
+    When the option refunded the year's sale KESt at the close, the post-close sale at a
+    loss then had the pool give it back a second time: -893.53 for the year.
     """
 
     def held(
