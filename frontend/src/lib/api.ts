@@ -267,6 +267,16 @@ export function useCashFlows() {
   });
 }
 
+/** One month's actual spending, stored by a budgeting-app import. */
+export type ActualMonth = Schemas["ActualMonth"];
+
+export function useActualMonths() {
+  return useQuery({
+    queryKey: ["actual-months"],
+    queryFn: ({ signal }) => apiGet<ActualMonth[]>("actual-months", signal),
+  });
+}
+
 export function useMilestones() {
   return useQuery({
     queryKey: ["milestones"],

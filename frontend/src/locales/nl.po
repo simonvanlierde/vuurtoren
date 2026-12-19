@@ -1759,6 +1759,24 @@ msgstr "Verwachte stromen per jaar"
 msgid "flows.chartNote"
 msgstr "Inkomen stapelt boven de as; uitgaven, inleg en wonen (hypotheek + VvE) eronder. Lichtere balken zijn onvolledige jaren."
 
+msgid "flows.planActual.heading"
+msgstr "Plan tegenover werkelijk"
+
+msgid "flows.planActual.month"
+msgstr "Maand"
+
+msgid "flows.planActual.plan"
+msgstr "Plan"
+
+msgid "flows.planActual.actual"
+msgstr "Werkelijk"
+
+msgid "flows.planActual.difference"
+msgstr "Verschil"
+
+msgid "flows.planActual.note"
+msgstr "Direct na een import is het plan hier het gemiddelde van diezelfde maanden, dus het verschil laat zien hoe elke maand daarvan afweek. De vergelijking zegt meer over maanden die binnenkomen nadat het plan is vastgesteld. Werkelijk is wat Actual Budget of Sure die maand aan uitgaven vastlegde, zoals je laatste import ervan het mat, getoond zoals geïmporteerd en niet omgerekend uit een andere valuta. Plan is de som van de uitgavenstromen die die maand lopen, tegen de ingevoerde bedragen (euro's van vandaag). Overboekingen en betalingen op leningen tellen in geen van beide mee; een hypotheek die in Actual Budget als gewone uitgave is geboekt, telt als uitgave. Een positief verschil betekent dat je meer uitgaf dan gepland."
+
 msgid "flows.partialYear"
 msgstr "'{'year'}' ('{'months'}' van 12 maanden)"
 
@@ -2120,13 +2138,13 @@ msgid "import.chooseTreatment"
 msgstr "Kies eerst voor elke nieuwe rekening een fiscale behandeling."
 
 msgid "import.done"
-msgstr "Geïmporteerd: {created, plural, one {# nieuwe rekening} other {# nieuwe rekeningen}}, {updated} bijgewerkt, {flows, plural, one {# uitgavenstroom} other {# uitgavenstromen}}."
+msgstr "Geïmporteerd: {created, plural, one {# nieuwe rekening} other {# nieuwe rekeningen}}, {updated} bijgewerkt, {flows, plural, one {# uitgavenstroom} other {# uitgavenstromen}}, {months, plural, one {# maand} other {# maanden}} werkelijke uitgaven."
 
 msgid "import.actual.currency"
 msgstr "De valuta van het budget is {code}, niet EUR. Bedragen worden niet omgerekend."
 
 msgid "import.existingFlows"
-msgstr "Je hebt al {count, plural, one {# uitgavenstroom} other {# uitgavenstromen}}; deze komen erbij."
+msgstr "Je hebt al {count, plural, one {# uitgavenstroom} other {# uitgavenstromen}}. De import voegt deze stromen eraan toe, dus het plan telt beide: verwijder een oude stroom die de import vervangt."
 
 msgid "import.sure.title"
 msgstr "Importeren uit Sure"

@@ -704,9 +704,9 @@
     "import.actual.notImported": "Not imported: single transactions, budgets, transfers to off-budget accounts, and inflows with no category ({inflow} per month). Income is left out too: add it per person under Flows, so it stops when they retire.",
     "import.apply": "Import",
     "import.chooseTreatment": "Choose a tax treatment for each new account first.",
-    "import.done": "Imported: NaN new accounts,  updated, NaN expense flows.",
+    "import.done": "Imported: NaN new accounts,  updated, NaN expense flows, NaN months of actual spending.",
     "import.actual.currency": "The budget's currency is , not EUR. Amounts are not converted.",
-    "import.existingFlows": "You already have NaN expense flows; these are added alongside.",
+    "import.existingFlows": "You already have NaN expense flows. Importing adds these flows alongside them, so the plan counts both: remove any old flow the import replaces.",
     "editor.price.fxNoteBrowser": "Converting this price to EUR needs the ECB daily rate, which only the self-hosted version fetches.",
     "settings.currency.noRateBrowser": "USD needs an ECB exchange rate, which only the self-hosted version fetches.",
     "import.sure.title": "Import from Sure",
@@ -716,7 +716,13 @@
     "import.sure.mode.groups": "One expense flow per top-level category",
     "import.sure.spendingTotal": "Spending (Sure)",
     "import.sure.notImported": "Not imported: single transactions, trades, budgets, and money in with no category ({inflow} per month). Spending leaves out transfers, card payments, one-off rows, rows you excluded, investment contributions, loan payments and disabled accounts. Sure's budget counts those two payments as spending; here the plan's accounts already hold them. Income is left out too: add it per person under Flows, so it stops when they retire.",
-    "import.sure.currency": "Some amounts are in , not EUR. Amounts are not converted."
+    "import.sure.currency": "Some amounts are in , not EUR. Amounts are not converted.",
+    "flows.planActual.actual": "Actual",
+    "flows.planActual.difference": "Difference",
+    "flows.planActual.heading": "Plan against actual",
+    "flows.planActual.month": "Month",
+    "flows.planActual.note": "Right after an import, the plan here is the average of these same months, so the difference shows how each month varied around that average. The comparison says more for months that arrive after the plan was set. Actual is the spending Actual Budget or Sure recorded that month, as your last import of it measured, shown as imported and not converted from another currency. Plan is the expense flows that run that month, at the amounts entered (today's euros). Transfers and loan payments are left out of both; a mortgage booked as ordinary spending in Actual Budget counts as spending. A positive difference means you spent more than planned.",
+    "flows.planActual.plan": "Plan"
   },
   "nl": {
     "app.loading": "Laden…",
@@ -1423,9 +1429,9 @@
     "import.actual.notImported": "Niet geïmporteerd: losse transacties, budgetten, overboekingen naar rekeningen buiten het budget, en ontvangsten zonder categorie ({inflow} per maand). Inkomen ook niet: voeg dat per persoon toe onder Kasstromen, zodat het stopt als die persoon met pensioen gaat.",
     "import.apply": "Importeren",
     "import.chooseTreatment": "Kies eerst voor elke nieuwe rekening een fiscale behandeling.",
-    "import.done": "Geïmporteerd: NaN nieuwe rekeningen,  bijgewerkt, NaN uitgavenstromen.",
+    "import.done": "Geïmporteerd: NaN nieuwe rekeningen,  bijgewerkt, NaN uitgavenstromen, NaN maanden werkelijke uitgaven.",
     "import.actual.currency": "De valuta van het budget is , niet EUR. Bedragen worden niet omgerekend.",
-    "import.existingFlows": "Je hebt al NaN uitgavenstromen; deze komen erbij.",
+    "import.existingFlows": "Je hebt al NaN uitgavenstromen. De import voegt deze stromen eraan toe, dus het plan telt beide: verwijder een oude stroom die de import vervangt.",
     "editor.price.fxNoteBrowser": "Voor het omrekenen van deze prijs naar EUR is de dagelijkse ECB-koers nodig, en die haalt alleen de zelf gehoste versie op.",
     "settings.currency.noRateBrowser": "Voor USD is een ECB-wisselkoers nodig, en die haalt alleen de zelf gehoste versie op.",
     "import.sure.title": "Importeren uit Sure",
@@ -1435,6 +1441,12 @@
     "import.sure.mode.groups": "Eén uitgavenstroom per hoofdcategorie",
     "import.sure.spendingTotal": "Uitgaven (Sure)",
     "import.sure.notImported": "Niet geïmporteerd: losse transacties, effectentransacties, budgetten, en ontvangsten zonder categorie ({inflow} per maand). Uitgaven laten overboekingen, creditcardbetalingen, eenmalige posten, uitgesloten posten, beleggingsinleg, aflossingen en uitgeschakelde rekeningen weg. Het budget van Sure telt die twee betalingen als uitgaven; hier zitten ze al in de rekeningen van het plan. Inkomen ook niet: voeg dat per persoon toe onder Kasstromen, zodat het stopt als die persoon met pensioen gaat.",
-    "import.sure.currency": "Een deel van de bedragen is in , niet in EUR. Bedragen worden niet omgerekend."
+    "import.sure.currency": "Een deel van de bedragen is in , niet in EUR. Bedragen worden niet omgerekend.",
+    "flows.planActual.actual": "Werkelijk",
+    "flows.planActual.difference": "Verschil",
+    "flows.planActual.heading": "Plan tegenover werkelijk",
+    "flows.planActual.month": "Maand",
+    "flows.planActual.note": "Direct na een import is het plan hier het gemiddelde van diezelfde maanden, dus het verschil laat zien hoe elke maand daarvan afweek. De vergelijking zegt meer over maanden die binnenkomen nadat het plan is vastgesteld. Werkelijk is wat Actual Budget of Sure die maand aan uitgaven vastlegde, zoals je laatste import ervan het mat, getoond zoals geïmporteerd en niet omgerekend uit een andere valuta. Plan is de som van de uitgavenstromen die die maand lopen, tegen de ingevoerde bedragen (euro's van vandaag). Overboekingen en betalingen op leningen tellen in geen van beide mee; een hypotheek die in Actual Budget als gewone uitgave is geboekt, telt als uitgave. Een positief verschil betekent dat je meer uitgaf dan gepland.",
+    "flows.planActual.plan": "Plan"
   }
 }

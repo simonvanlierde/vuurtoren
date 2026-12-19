@@ -1759,6 +1759,24 @@ msgstr "Projected flows by year"
 msgid "flows.chartNote"
 msgstr "Income stacks above the axis; expenses, contributions and housing (mortgage + VvE) stack below it. Lighter bars are partial years."
 
+msgid "flows.planActual.heading"
+msgstr "Plan against actual"
+
+msgid "flows.planActual.month"
+msgstr "Month"
+
+msgid "flows.planActual.plan"
+msgstr "Plan"
+
+msgid "flows.planActual.actual"
+msgstr "Actual"
+
+msgid "flows.planActual.difference"
+msgstr "Difference"
+
+msgid "flows.planActual.note"
+msgstr "Right after an import, the plan here is the average of these same months, so the difference shows how each month varied around that average. The comparison says more for months that arrive after the plan was set. Actual is the spending Actual Budget or Sure recorded that month, as your last import of it measured, shown as imported and not converted from another currency. Plan is the expense flows that run that month, at the amounts entered (today's euros). Transfers and loan payments are left out of both; a mortgage booked as ordinary spending in Actual Budget counts as spending. A positive difference means you spent more than planned."
+
 msgid "flows.partialYear"
 msgstr "'{'year'}' ('{'months'}' of 12 months)"
 
@@ -2120,13 +2138,13 @@ msgid "import.chooseTreatment"
 msgstr "Choose a tax treatment for each new account first."
 
 msgid "import.done"
-msgstr "Imported: {created, plural, one {# new account} other {# new accounts}}, {updated} updated, {flows, plural, one {# expense flow} other {# expense flows}}."
+msgstr "Imported: {created, plural, one {# new account} other {# new accounts}}, {updated} updated, {flows, plural, one {# expense flow} other {# expense flows}}, {months, plural, one {# month} other {# months}} of actual spending."
 
 msgid "import.actual.currency"
 msgstr "The budget''s currency is {code}, not EUR. Amounts are not converted."
 
 msgid "import.existingFlows"
-msgstr "You already have {count, plural, one {# expense flow} other {# expense flows}}; these are added alongside."
+msgstr "You already have {count, plural, one {# expense flow} other {# expense flows}}. Importing adds these flows alongside them, so the plan counts both: remove any old flow the import replaces."
 
 msgid "import.sure.title"
 msgstr "Import from Sure"

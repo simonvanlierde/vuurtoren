@@ -136,6 +136,20 @@ class CashFlowRow(Base):
         return _from_columns(self, domain.CashFlow)
 
 
+class ActualMonthRow(Base):
+    """One month's actual spending, as a budgeting-app import measured it.
+
+    Keyed by month, so importing a month again replaces it. Has no `to_domain`: the engine
+    never sees it; the cash-flow view sets it beside the plan.
+    """
+
+    __tablename__ = "actual_month"
+
+    household_id: Mapped[int] = mapped_column(ForeignKey("household.id"), primary_key=True)
+    month: Mapped[date] = mapped_column(primary_key=True)
+    spending: Mapped[Decimal] = mapped_column(Money)
+
+
 class MilestoneRow(Base):
     """A one-off plan event. `params` is the JSON blob `domain.MilestoneParams` discriminates."""
 

@@ -42,13 +42,17 @@ test("an Actual export is previewed, mapped and imported in wasm", async ({ page
     .check();
   // The demo household has its own expense flows; the import adds to them.
   await expect(
-    page.getByText(/You already have \d+ expense flows; these are added alongside/),
+    page.getByText(
+      /You already have \d+ expense flows\. Importing adds these flows alongside them/,
+    ),
   ).toBeVisible();
   await page.getByRole("button", { name: "Import", exact: true }).click();
 
-  await expect(page.getByText("Imported: 1 new account, 1 updated, 1 expense flow.")).toBeVisible({
-    timeout: 30_000,
-  });
+  await expect(
+    page.getByText(
+      /^Imported: 1 new account, 1 updated, 1 expense flow, \d+ months of actual spending\.$/,
+    ),
+  ).toBeVisible({ timeout: 30_000 });
   // An import is a write the visitor has not exported yet.
   await expect(page.getByText(/Unsaved changes: export them/)).toBeVisible();
   expect([...hosts].filter((h) => h !== new URL(baseURL ?? "").host)).toEqual([]);
@@ -57,4 +61,14 @@ test("an Actual export is previewed, mapped and imported in wasm", async ({ page
     window.location.hash = "#today";
   });
   await expect(page.getByText("Tidewater Index Fund").first()).toBeVisible({ timeout: 20_000 });
+
+  // Each imported month stands beside the plan's expense flows for that month.
+  await page.evaluate(() => {
+    window.location.hash = "#flows";
+  });
+  const months = page.getByRole("table", { name: "Plan against actual" });
+  await expect(months).toBeVisible({ timeout: 20_000 });
+  const january = months.getByRole("row", { name: /^January 2026/ });
+  await expect(january.getByRole("cell")).toHaveCount(4);
+  await expect(january).toContainText(/€\s?[\d.]+,\d\d/);
 });

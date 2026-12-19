@@ -8,6 +8,7 @@ import {
   formatMoney,
   formatPercent,
   formatShare,
+  formatSignedCents,
   parseAmountInput,
   parsePercentInput,
   percentInputText,
@@ -181,4 +182,12 @@ describe("formatBalance", () => {
     expect(formatBalance(-100_000).replace(/\s/g, " ")).toBe("€ -1.000");
     expect(formatBalance(99_999).replace(/\s/g, " ")).toBe("€ 999,99");
   });
+});
+
+it("a signed amount puts + and − on the same side, and zero unsigned", () => {
+  const plus = formatSignedCents(5050);
+  const minus = formatSignedCents(-5000);
+  expect(plus.replace("+", "-").replace("50,50", "50,00")).toBe(minus);
+  expect(plus).toContain("+");
+  expect(formatSignedCents(0)).not.toMatch(/[+-]/);
 });

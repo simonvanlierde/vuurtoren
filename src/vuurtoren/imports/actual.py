@@ -30,6 +30,7 @@ from vuurtoren.imports.common import (
     ExportFileError,
     GroupSpending,
     month_start,
+    monthly_spending,
     read_members,
     suggested_kind,
     window,
@@ -203,6 +204,7 @@ def _read(db: sqlite3.Connection, budget_name: str | None, today: date) -> Budge
     first_month, last_month, months = span
     end = month_start(last_month, 1)
     spent: dict[str | None, int] = {}
+    by_month: dict[tuple[date, str | None], int] = {}
     earned = inflow = 0
     for day, amount, group, is_income, categorized in rows:
         if not first_month <= day < end:
@@ -213,14 +215,20 @@ def _read(db: sqlite3.Connection, budget_name: str | None, today: date) -> Budge
             inflow += amount
         else:
             spent[group] = spent.get(group, 0) - amount
+            key = (month_start(day), group)
+            by_month[key] = by_month.get(key, 0) - amount
+    spending = [GroupSpending(g, _from_cents(total, months)) for g, total in spent.items()]
     return BudgetPreview(
         budget_name=budget_name,
         first_month=first_month,
         last_month=last_month,
         months=months,
         accounts=accounts,
-        spending=[GroupSpending(g, _from_cents(total, months)) for g, total in spent.items()],
+        spending=spending,
         income_monthly_average=_from_cents(earned, months),
         uncategorized_inflow_monthly_average=_from_cents(inflow, months),
         currency=currency,
+        monthly_spending=monthly_spending(
+            {k: _from_cents(v) for k, v in by_month.items()}, spending, first_month, months
+        ),
     )

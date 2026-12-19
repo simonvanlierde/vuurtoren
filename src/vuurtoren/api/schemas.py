@@ -211,6 +211,55 @@ class PricePointOut(PricePointIn):
     id: domain.Id
 
 
+class ActualMonth(ApiModel):
+    """One month's actual spending, net of refunds, from a budgeting-app import."""
+
+    model_config = ConfigDict(from_attributes=True)
+    household_id: domain.Id
+    month: date
+    """The month's first day."""
+    spending: Annotated[domain.Amount, Field(decimal_places=2)]
+
+    @field_validator("month")
+    @classmethod
+    def _first_of_month(cls, value: date) -> date:
+        if value.day != 1:
+            msg = "a month is stored by its first day"
+            raise ValueError(msg)
+        return value
+
+
+MAX_STORED_MONTHS = 1200
+"""A household's stored months: far past one import's, since they accumulate over years.
+Apply stops there, and import refuses past it, so every export can be restored."""
+
+
+class ActualMonthIn(ActualMonth):
+    """A month to store, from 1900 to the current month.
+
+    The bound is on input only: a stored month past a clock that was set back, or on
+    another machine, must still list and export.
+    """
+
+    @field_validator("month")
+    @classmethod
+    def _in_range(cls, value: date) -> date:
+        if value.year < 1900:
+            msg = f"month {value} is before 1900"
+            raise ValueError(msg)
+        if value > date.today().replace(day=1):  # noqa: DTZ011 -- a calendar day
+            msg = f"month {value} is after the current month"
+            raise ValueError(msg)
+        return value
+
+
+def check_one_row_per_month(months: list[ActualMonthIn]) -> None:
+    """Refuse two rows for one household's month: the second would be stored over the first."""
+    if len({(m.household_id, m.month) for m in months}) < len(months):
+        msg = "two actual months share a month"
+        raise ValueError(msg)
+
+
 class ManualPriceIn(ApiModel):
     """Request body for /api/price-points/manual: the server does the FX."""
 
@@ -432,6 +481,8 @@ class ExportDocument(ApiModel):
     cash_flows: list[domain.CashFlow]
     milestones: list[domain.Milestone]
     scenarios: list[domain.Scenario]
+    actual_months: list[ActualMonth] = Field(default=[], exclude_if=lambda months: not months)
+    """Left out when empty, so an export from before it existed keeps its bytes."""
 
 
 class ImportDocument(ExportDocument):
@@ -448,6 +499,7 @@ class ImportDocument(ExportDocument):
     cash_flows: list[domain.CashFlow] = []
     milestones: list[domain.Milestone] = []
     scenarios: list[domain.Scenario] = []
+    actual_months: list[ActualMonthIn] = Field(default=[], max_length=MAX_STORED_MONTHS)  # ty: ignore[incompatible-attribute-override] -- import checks the input bound; export reads without it
 
     @model_validator(mode="before")
     @classmethod
@@ -515,6 +567,11 @@ class ImportDocument(ExportDocument):
         for p in self.people:
             _check_country(p.tax_residence)
         _check_references(self)
+        for m in self.actual_months:
+            if m.household_id != self.household.id:
+                msg = f"actual month {m.month}: household_id points outside the document"
+                raise ValueError(msg)
+        check_one_row_per_month(self.actual_months)
         for s in self.scenarios:
             # The checks a scenario save runs, so a stored scenario can always project.
             try:
@@ -792,6 +849,7 @@ class ImportedCountsOut(ApiModel):
     cash_flows: int
     milestones: int
     scenarios: int
+    actual_months: int
 
 
 class ImportOut(ApiModel):

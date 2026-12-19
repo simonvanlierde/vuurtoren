@@ -18,8 +18,9 @@ import {
   usePricePoints,
   useTaxConfig,
 } from "../lib/api";
+import { monthName } from "../lib/dates";
 import { apiErrorText } from "../lib/fieldErrors";
-import { type Locale, type MsgKey, useLocale, useT } from "../lib/i18n";
+import { type MsgKey, useLocale, useT } from "../lib/i18n";
 import { formatCents, formatMoney, toCents } from "../lib/money";
 import { treatmentLabel } from "./editor/AccountDrawer";
 import { NativeSelect } from "./editor/fields";
@@ -66,8 +67,8 @@ export function spendingFlows(
   return [{ label: totalLabel, cents: groups.reduce((sum, g) => sum + g.cents, 0) }];
 }
 
-/** The apply request: one new account or one new value per mapped account, and the
- * expense flows of `spendingFlows`. */
+/** The apply request: one new account or one new value per mapped account, the expense
+ * flows of `spendingFlows`, and each month's spending for plan against actual. */
 export function applyBody(
   preview: BudgetPreview,
   choices: Record<string, Choice>,
@@ -76,7 +77,15 @@ export function applyBody(
   totalLabel: string,
   uncategorizedLabel: string,
 ): ImportApplyIn {
-  const body: Required<ImportApplyIn> = { new_accounts: [], updates: [], cash_flows: [] };
+  const body: Required<ImportApplyIn> = {
+    new_accounts: [],
+    updates: [],
+    cash_flows: [],
+    actual_months: (preview.monthly_spending ?? []).map((m) => ({
+      household_id: householdId,
+      ...m,
+    })),
+  };
   for (const a of preview.accounts) {
     const c = choices[a.id];
     if (c?.action === "new") {
@@ -111,13 +120,6 @@ function readBase64(file: File): Promise<string> {
     };
     reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(file);
-  });
-}
-
-function monthName(iso: string, locale: Locale) {
-  return new Date(`${iso}T00:00:00`).toLocaleDateString(locale === "nl" ? "nl-NL" : "en-GB", {
-    month: "long",
-    year: "numeric",
   });
 }
 
@@ -233,6 +235,7 @@ export function ImportBudgetSection({
               created: done.accounts_created,
               updated: done.accounts_updated,
               flows: done.cash_flows_created,
+              months: done.actual_months_stored,
             })
           : data?.currency
             ? t(`import.${source}.currency`, { code: data.currency })

@@ -14,6 +14,7 @@ from vuurtoren.api.deps import (
     scenario_from_row,
 )
 from vuurtoren.api.schemas import (
+    ActualMonth,
     ExportDocument,
     ImportDocument,
     ImportedCountsOut,
@@ -22,6 +23,7 @@ from vuurtoren.api.schemas import (
 )
 from vuurtoren.tables import (
     AccountRow,
+    ActualMonthRow,
     CashFlowRow,
     HouseholdRow,
     MilestoneRow,
@@ -74,6 +76,12 @@ def _export_household(session: Session, household_id: int | None) -> ExportDocum
         cash_flows=[r.to_domain() for r in household_rows(session, CashFlowRow, hh_id)],
         milestones=[r.to_domain() for r in household_rows(session, MilestoneRow, hh_id)],
         scenarios=scenarios,
+        actual_months=[
+            ActualMonth.model_validate(r)
+            for r in session.query(ActualMonthRow)
+            .filter_by(household_id=hh_id)
+            .order_by(ActualMonthRow.month)
+        ],
     )
 
 
@@ -152,6 +160,7 @@ def import_document(session: Session, doc: ImportDocument) -> ImportOut:
     session.add_all(CashFlowRow(**c.model_dump()) for c in doc.cash_flows)
     session.add_all(_milestone_row(m) for m in doc.milestones)
     session.add_all(_scenario_row(s, legacy=doc.version == 1) for s in doc.scenarios)
+    session.add_all(ActualMonthRow(**m.model_dump()) for m in doc.actual_months)
     session.commit()
 
     return ImportOut(
@@ -163,6 +172,7 @@ def import_document(session: Session, doc: ImportDocument) -> ImportOut:
             cash_flows=len(doc.cash_flows),
             milestones=len(doc.milestones),
             scenarios=len(doc.scenarios),
+            actual_months=len(doc.actual_months),
         ),
     )
 
@@ -196,7 +206,14 @@ def delete_household_and_everything(household_id: domain.Id, session: SessionDep
     account_ids = [a for (a,) in session.query(AccountRow.id).filter_by(household_id=hh_id)]
     if account_ids:
         session.query(PricePointRow).filter(PricePointRow.account_id.in_(account_ids)).delete()
-    for row_cls in (CashFlowRow, MilestoneRow, ScenarioRow, AccountRow, PersonRow):
+    for row_cls in (
+        ActualMonthRow,
+        CashFlowRow,
+        MilestoneRow,
+        ScenarioRow,
+        AccountRow,
+        PersonRow,
+    ):
         session.query(row_cls).filter_by(household_id=hh_id).delete()
     session.query(HouseholdRow).filter_by(id=hh_id).delete()
     session.commit()
