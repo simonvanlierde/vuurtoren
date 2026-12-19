@@ -465,7 +465,7 @@ def test_translated_configs_keep_independent_source_years(method: str) -> None:
 
 
 BELASTINGPLAN_2027 = "https://www.eerstekamer.nl/wetsvoorstel/37022_belastingplan_2027"
-ADOPTED = date(2026, 12, 19)
+VERIFIED = date(2026, 12, 19)
 
 
 def test_no_2027_figure_is_still_a_proposal() -> None:
@@ -476,7 +476,7 @@ def test_no_2027_figure_is_still_a_proposal() -> None:
     for field in adopted:
         assert cfg.source_years[field] == 2027
         assert cfg.provenance[field].status == "provisional"
-        assert cfg.provenance[field].verified_on == ADOPTED
+        assert cfg.provenance[field].verified_on == VERIFIED
     proposed = {f for f, p in cfg.provenance.items() if p.status == "proposed"}
     assert all(cfg.source_years[f] < 2027 for f in proposed)
 
@@ -494,7 +494,7 @@ def test_sourced_2027_rates_are_adopted_not_final() -> None:
     for field, value in expected.items():
         assert getattr(cfg, field) == value
         assert cfg.provenance[field].status == "provisional"
-        assert cfg.provenance[field].verified_on == ADOPTED
+        assert cfg.provenance[field].verified_on == VERIFIED
     assert _shipped(2026).box1_rate_1 == Decimal("0.3575")
     assert _shipped(2026).transfer_tax_general_rate == Decimal("0.08")
 
@@ -532,7 +532,9 @@ def test_post_amendment_2027_figures_keep_their_source_year() -> None:
         assert cfg.source_years[field] == 2027
         provenance = cfg.provenance[field]
         assert provenance.status == "provisional"
-        assert provenance.verified_on == (date(2026, 11, 27) if field in workbook_only else ADOPTED)
+        assert provenance.verified_on == (
+            date(2026, 11, 27) if field in workbook_only else VERIFIED
+        )
 
 
 @pytest.mark.parametrize(
@@ -552,7 +554,7 @@ def test_official_2027_assessment_forfaits_remain_provisional(
     assert getattr(cfg, field) == Decimal(new)
     provenance = cfg.provenance[field]
     assert provenance.status == "provisional"
-    assert provenance.verified_on == ADOPTED
+    assert provenance.verified_on == VERIFIED
     assert provenance.source.endswith("/voorlopige-aanslag-tarieven-en-heffingskortingen")
 
 
@@ -582,7 +584,7 @@ def test_fourth_note_publishes_2027_brackets_without_reindexing_2026() -> None:
         assert getattr(cfg, field) == Decimal(current)
         assert cfg.source_years[field] == 2027
         assert cfg.provenance[field].status == "provisional"
-        assert cfg.provenance[field].verified_on == ADOPTED
+        assert cfg.provenance[field].verified_on == VERIFIED
         assert "vn2ick2zbyx0.pdf" in cfg.provenance[field].source
 
 

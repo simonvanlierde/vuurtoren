@@ -134,7 +134,7 @@ planning estimate once indexed, rather than a published 2027 allowance.
 
 ## Future Box 3 and AOW assumptions
 
-The baseline retains the earlier WWR proposal from 2028 as an explicit assumption.
+The baseline keeps the WWR as first proposed, from 2028, as an explicit assumption.
 The government's [3 November 2026 letter](https://www.tweedekamer.nl/downloads/document?id=2026D55209)
 proposes a different tax based on realized gains, aimed at 2029. The Eerste Kamer adopted
 the [WWR](https://www.eerstekamer.nl/wetsvoorstel/36748_wet_werkelijk_rendement_box) and that
@@ -142,7 +142,7 @@ the [WWR](https://www.eerstekamer.nl/wetsvoorstel/36748_wet_werkelijk_rendement_
 a royal decree sets the start date. The plan does not implement the novelle or
 amendment 80's progressive Box 3 rates from 2029.
 Those rates are 35.5% up to €60,000 taxable income and 38.5% above.
-Future tax and FI results can change substantially if these rules take effect.
+Future tax and FI results can change substantially once these rules take effect.
 
 The [fixed AOW schedule](https://www.rijksoverheid.nl/themas/belastingen-uitkeringen-en-toeslagen/algemene-ouderdomswet-aow/aow-leeftijd)
 holds at 67 years and 3 months through 2032. Beyond 2032, the plan uses its growth assumption.

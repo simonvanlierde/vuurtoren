@@ -102,14 +102,16 @@ _LIMITATIONS = (
     Limitation(
         direction="either",
         nl=(
-            "Box 3 vanaf 2028 volgt het eerdere voorstel om het werkelijk rendement "
-            "(WWR) te belasten. Het kabinetsvoorstel van 3 november 2026 voor een "
-            "vermogenswinstbelasting vanaf 2029 is niet gemodelleerd."
+            "Box 3 vanaf 2028 volgt de Wet werkelijk rendement (WWR) zoals eerst "
+            "voorgesteld. De Eerste Kamer nam de WWR en de novelle met een "
+            "vermogenswinstbelasting op 15 december 2026 aan; de novelle en de "
+            "startdatum (verwacht 2029) zijn niet gemodelleerd."
         ),
         en=(
-            "Box 3 from 2028 follows the older proposal to tax werkelijk rendement (WWR). "
-            "The government's 3 November 2026 proposal for a realization-based tax from "
-            "2029 is not modelled."
+            "Box 3 from 2028 follows the Wet werkelijk rendement (WWR) as first proposed. "
+            "The Eerste Kamer adopted the WWR and the novelle that adds a tax on realized "
+            "gains on 15 December 2026; the novelle and the start date (2029 expected) "
+            "are not modelled."
         ),
     ),
     Limitation(

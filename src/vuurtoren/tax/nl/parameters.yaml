@@ -104,6 +104,8 @@ box3_allowance_per_person:
       reference:
         - title: Indexatiebestand directe belastingen 2027, 16 November 2026, Output 2027 J139
           href: https://odb.belastingdienst.nl/documentatie/ihz-voorlopige-aanslag-2027-nt20_20260916-v07/
+        - title: Belastingdienst, voorlopige aanslag 2027 tarieven en heffingskortingen
+          href: https://www.belastingdienst.nl/wps/wcm/connect/nl/voorlopige-aanslag/content/voorlopige-aanslag-tarieven-en-heffingskortingen
 
 box3_debt_threshold_per_person:
   description: Box 3 debt threshold (drempel) per person.
