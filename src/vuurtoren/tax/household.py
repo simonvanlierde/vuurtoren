@@ -203,6 +203,10 @@ class HouseholdTax:
         """Delegated: where a home sits is a residence question."""
         return self.residence.annual_housing_adjustment(s, self.cfg(s.year))
 
+    def annual_sale_refund(self, s: YearState) -> np.ndarray:
+        """Delegated: a refund of residence withdrawal tax is the residence regime's."""
+        return self.residence.annual_sale_refund(s, self.cfg(s.year))
+
     def annual_basis_step_up(self, s: YearState) -> dict[StepUpKey, np.ndarray]:
         """Delegated. An overlay's own step-up lands with its own charge, in phase 3."""
         return self.residence.annual_basis_step_up(s, self.cfg(s.year))

@@ -25,17 +25,16 @@ fund, Austria's higher purchase costs, and the Regelpensionsalter.
      reads too cheap: **understates**. Nor is the refund limited where the person passes
      on an Alleinverdiener- or Kinderabsetzbetrag: **understates**.
    - A child's own account keeps the flat rate, though a child could elect: **overstates**.
-   - The refund is paid at the December close by the regime of the day, so a household
-     that leaves Austria mid-year loses the Austrian months' refund: **overstates**.
+   - The refund is paid at the December close by the regime of the day, the annual
+     part against the annual charge and the sale part against the year's withdrawal
+     tax (`annual_sale_refund`), so a household that leaves Austria mid-year loses the
+     Austrian months' refund: **overstates**.
    - In a move year the whole year's income is compared with the capital income since
-     the move: **either**. A December sale after the close counts towards next year's
-     comparison: **either**, and small.
+     the move: **either**. A December sale after the close, to pay the year's tax, is in
+     neither year's comparison, so its KESt is never refunded: **overstates**, and small.
    - Losses are netted inside the option; outside it see 9.
    - Sales in an earlier Austrian spell of the same year, before a move out and back,
      are left out of the option's comparison: **overstates**.
-   - A US person's foreign tax credit is the annual residence charge, which the refund
-     reduces while the sale KESt it refunds was never in it, so the credit reads low and
-     US tax **overstates**.
 
 3. Depot transfers where the acquisition cost is not transmitted, and the grandfathering
    cutoffs for pre-2011 holdings. Dead weight for a forward-looking projection.
@@ -461,10 +460,14 @@ class ATTaxRegime:
             (_kest(*_owner_bases(maps, cfg), cfg) for maps in s.by_owner.values()),
             start=np.zeros_like(s.home_value),
         )
-        return kest - self._option_saving(s, cfg)
+        return kest - self._option_saving(s, cfg)[0]
 
-    def _option_saving(self, s: YearState, cfg: ATTaxConfig) -> np.ndarray:
-        """What the Regelbesteuerungsoption (§ 27a Abs 5 EStG) saves the household.
+    def annual_sale_refund(self, s: YearState, cfg: ATTaxConfig) -> np.ndarray:
+        """The sale KESt the Regelbesteuerungsoption gives back: see `_option_saving`."""
+        return self._option_saving(s, cfg)[1]
+
+    def _option_saving(self, s: YearState, cfg: ATTaxConfig) -> tuple[np.ndarray, np.ndarray]:
+        """What the Regelbesteuerungsoption (§ 27a Abs 5 EStG) saves: (annual, sale) parts.
 
         Per adult, because each person is assessed on their own: the tariff on all of
         their capital income at a special rate, stacked on their other income, against
@@ -495,9 +498,9 @@ class ATTaxRegime:
         joint = s.by_owner.get(None)
         annual = 12.0 / s.months
         rate = float(cfg.kest_rate)
-        saving = zero
+        saving = sale_saving = zero
         for person_id, other_net in people.items():
-            kest = securities = bank = zero
+            kest = sale_kest = securities = bank = zero
             for maps, share in ((s.by_owner.get(person_id), 1.0), (joint, 1.0 / len(people))):
                 if maps is None:
                     continue
@@ -505,13 +508,19 @@ class ATTaxRegime:
                 sold = [maps.realized_gains.get(k, zero) for k in _SECURITIES]
                 charged_sales = sum((np.maximum(0.0, g) for g in sold), start=zero) * rate
                 kest = kest + share * (_kest(held, interest, cfg) + charged_sales)
+                sale_kest = sale_kest + share * charged_sales
                 securities = securities + share * sum([*held.values(), *sold], start=zero)
                 bank = bank + share * interest
             capital = np.maximum(0.0, securities) + bank
             other = gross_from_net_array(other_net * annual, cfg=cfg)
             tariff = income_tax_array(other + capital, cfg=cfg) - income_tax_array(other, cfg=cfg)
-            saving = saving + np.clip(kest - tariff, 0.0, kest)
-        return saving
+            saved = np.clip(kest - tariff, 0.0, kest)
+            on_sales = np.divide(
+                saved * sale_kest, kest, out=np.zeros_like(saved), where=kest > 0.0
+            )
+            saving = saving + saved - on_sales
+            sale_saving = sale_saving + on_sales
+        return saving, sale_saving
 
     def next_carry(self, s: YearState, cfg: ATTaxConfig) -> None:
         """None: the annual charge carries nothing into the next year."""

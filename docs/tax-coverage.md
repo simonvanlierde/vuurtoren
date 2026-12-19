@@ -136,8 +136,8 @@ sale loss and dividends can read too high. A jointly held account is split equal
 adults (18 or older by the end of the year). In a first year that starts after January,
 the other income is scaled up to a full year to place you in the right band; the capital
 income is the year's own. The KESt
-already paid on a sale comes back at the year end, so a year's annual tax can be
-negative. The model limits on the Plan say which way each gap in this bends the answer.
+already paid on a sale comes back at the year end and comes off that year's tax on
+sales, which can then be negative. The model limits on the Plan say which way each gap in this bends the answer.
 
 ## Austrian pension age
 

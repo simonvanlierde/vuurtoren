@@ -1092,6 +1092,11 @@ def _salary_spent(owner: int | None, monthly: int = 8_000) -> list[CashFlow]:
     ]
 
 
+def _net(regime: ATTaxRegime, s: YearState, cfg: ATTaxConfig) -> np.ndarray:
+    """The year's KESt after the option: the annual charge less the sale KESt it refunds."""
+    return regime.annual_investment_tax(s, cfg) - regime.annual_sale_refund(s, cfg)
+
+
 def _person_state(
     *,
     other_net: float,
@@ -1140,7 +1145,7 @@ def test_the_tariff_replaces_kest_only_when_it_is_cheaper(
     s = _person_state(
         other_net=other_net, owned=TreatmentMaps(income={INVESTMENT: np.array([capital])})
     )
-    assert ATTaxRegime().annual_investment_tax(s, CFG)[0] == pytest.approx(expected)
+    assert _net(ATTaxRegime(), s, CFG)[0] == pytest.approx(expected)
 
 
 @pytest.mark.parametrize(("offset", "option_wins"), [(-500.0, True), (0.0, False), (500.0, False)])
@@ -1148,7 +1153,7 @@ def test_the_option_stops_paying_at_the_breakeven(offset: float, option_wins: bo
     """Below the breakeven the tariff is cheaper; at and above it, 27.5% is."""
     capital = _breakeven() + offset
     s = _person_state(other_net=0.0, owned=TreatmentMaps(income={INVESTMENT: np.array([capital])}))
-    charge = ATTaxRegime().annual_investment_tax(s, CFG)[0]
+    charge = _net(ATTaxRegime(), s, CFG)[0]
     if option_wins:
         assert charge == pytest.approx(_tariff_on(capital))
         assert charge < 0.275 * capital
@@ -1159,8 +1164,8 @@ def test_the_option_stops_paying_at_the_breakeven(offset: float, option_wins: bo
 def test_the_option_covers_bank_interest_and_sale_gains_all_or_nothing() -> None:
     """One election over everything at a special rate: 25% interest, 27.5% income, sales.
 
-    The sale's KESt was charged when it happened, so the option comes back as a credit
-    against the year's annual charge.
+    The sale's KESt was charged when it happened, so its share of the saving comes back
+    as a refund of that sale tax.
     """
     owned = TreatmentMaps(
         value_growth={BANK: np.array([2_000.0])},
@@ -1170,9 +1175,7 @@ def test_the_option_covers_bank_interest_and_sale_gains_all_or_nothing() -> None
     s = _person_state(other_net=0.0, owned=owned)
     annual_kest = 0.25 * 2_000.0 + 0.275 * 3_000.0
     sale_kest = 0.275 * 5_000.0
-    assert ATTaxRegime().annual_investment_tax(s, CFG)[0] == pytest.approx(
-        _tariff_on(10_000.0) - sale_kest
-    )
+    assert _net(ATTaxRegime(), s, CFG)[0] == pytest.approx(_tariff_on(10_000.0) - sale_kest)
     assert _tariff_on(10_000.0) == 0.0
     assert annual_kest > 0.0
 
@@ -1187,7 +1190,7 @@ def test_the_option_is_per_person_and_a_joint_account_is_split_equally() -> None
         owned=TreatmentMaps(income={INVESTMENT: np.array([10_000.0])}),
         partner_net=0.0,
     )
-    assert ATTaxRegime().annual_investment_tax(high_earner_owns, CFG)[0] == pytest.approx(2_750.0)
+    assert _net(ATTaxRegime(), high_earner_owns, CFG)[0] == pytest.approx(2_750.0)
 
     joint = _person_state(
         other_net=80_000.0,
@@ -1195,13 +1198,13 @@ def test_the_option_is_per_person_and_a_joint_account_is_split_equally() -> None
         partner_net=0.0,
     )
     # The high earner's half keeps KESt; the partner's half falls in the 0% band.
-    assert ATTaxRegime().annual_investment_tax(joint, CFG)[0] == pytest.approx(1_375.0)
+    assert _net(ATTaxRegime(), joint, CFG)[0] == pytest.approx(1_375.0)
 
 
 def test_a_household_with_no_known_people_keeps_kest() -> None:
     """With no person to assess, there is no tariff to compare with: 27.5% stands."""
     s = _state(income_by_treatment={INVESTMENT: np.array([10_000.0])})
-    assert ATTaxRegime().annual_investment_tax(s, CFG)[0] == pytest.approx(2_750.0)
+    assert _net(ATTaxRegime(), s, CFG)[0] == pytest.approx(2_750.0)
 
 
 def test_a_projection_refunds_kest_to_a_person_with_no_other_income() -> None:
@@ -1246,10 +1249,10 @@ def test_the_option_refunds_only_kest_charged_after_a_move_to_austria() -> None:
     dutch = _drawdown(_vienna_plan(), "NL", _TO_NL)
     move = _move("AT", _TO_AT).model_copy(update={"on_date": date(2026, 7, 1)})
     p = project(replace(dutch, milestones=[move]))
-    kest = p.tax_paid["withdrawal_tax"][0][0]
-    refund = -p.tax_paid["investment_tax"][0][0]
-    assert kest > 0.0
-    assert refund == pytest.approx(kest)
+    # Refunded in full, and no more: the year's sale tax nets to zero, not below.
+    assert p.tax_paid["withdrawal_tax"][0][0] == pytest.approx(0.0, abs=0.01)
+    earning = replace(dutch, milestones=[move], cash_flows=[*dutch.cash_flows, *_salary_spent(1)])
+    assert project(earning).tax_paid["withdrawal_tax"][0][0] > 0.0
 
 
 def test_the_option_never_refunds_a_non_reporting_charge_that_was_not_made() -> None:
@@ -1272,9 +1275,9 @@ def test_the_option_never_refunds_a_non_reporting_charge_that_was_not_made() -> 
     )
     regime = ATTaxRegime()
     # 90% of 10,000 for one, the 10% floor of 50,000 for the other.
-    assert regime.annual_investment_tax(s, CFG)[0] == pytest.approx(0.275 * 14_000.0)
+    assert _net(regime, s, CFG)[0] == pytest.approx(0.275 * 14_000.0)
     with_people = replace(s, income_by_person={1: _zeros(), 2: _zeros()})
-    assert regime.annual_investment_tax(with_people, CFG)[0] == pytest.approx(0.0)
+    assert _net(regime, with_people, CFG)[0] == pytest.approx(0.0)
 
 
 _AMOUNT = st.floats(-60_000.0, 60_000.0, allow_nan=False)
@@ -1325,14 +1328,11 @@ _SPLIT_FUNDS = _state(
 def test_the_option_never_refunds_more_kest_than_the_year_charged(s: YearState) -> None:
     """The saving lies between zero and the KESt charged: annual, plus every sale pool."""
     regime = ATTaxRegime()
-    charged = regime.annual_investment_tax(replace(s, income_by_person={}), CFG)[0]
+    charged = _net(regime, replace(s, income_by_person={}), CFG)[0]
     for maps in s.by_owner.values():
         for k in (INVESTMENT, NONREPORTING):
             charged += max(0.0, maps.realized_gains.get(k, _zeros())[0]) * float(CFG.kest_rate)
-    saving = (
-        regime.annual_investment_tax(replace(s, income_by_person={}), CFG)[0]
-        - regime.annual_investment_tax(s, CFG)[0]
-    )
+    saving = _net(regime, replace(s, income_by_person={}), CFG)[0] - _net(regime, s, CFG)[0]
     assert -1e-6 <= saving <= charged + 1e-6
 
 
@@ -1347,7 +1347,7 @@ def test_a_sale_loss_offsets_the_years_dividends_inside_the_option() -> None:
         realized_gains={INVESTMENT: np.array([-5_000.0])},
     )
     s = _person_state(other_net=40_000.0, owned=owned)
-    assert ATTaxRegime().annual_investment_tax(s, CFG)[0] == pytest.approx(0.0)
+    assert _net(ATTaxRegime(), s, CFG)[0] == pytest.approx(0.0)
 
 
 def test_a_child_does_not_take_a_share_of_a_joint_account() -> None:
@@ -1512,9 +1512,11 @@ def test_a_one_off_gain_is_refunded_whichever_month_the_plan_starts(start: date)
     top bands (December), and the refund shrank to nothing.
     """
     p = project(_december_rebalance(start))
-    sale_kest = float(p.tax_paid["withdrawal_tax"][0][0])
-    assert sale_kest == pytest.approx(2_750.0)
-    assert float(p.tax_paid["investment_tax"][0][0]) == pytest.approx(-sale_kest)
+    # 2,750 KESt at the sale, all of it refunded at the close.
+    assert float(p.tax_paid["withdrawal_tax"][0][0]) == pytest.approx(0.0, abs=0.01)
+    assert float(p.tax_paid["investment_tax"][0][0]) == pytest.approx(0.0, abs=0.01)
+    earning = replace(_december_rebalance(start), cash_flows=_salary_spent(1))
+    assert float(project(earning).tax_paid["withdrawal_tax"][0][0]) == pytest.approx(2_750.0)
 
 
 @given(_households(), st.integers(1, 11))
@@ -1525,8 +1527,8 @@ def test_without_other_income_the_saving_does_not_depend_on_the_months(
     """A part year annualises the other income only, so with none the months do not matter."""
     s = replace(s, income_by_person={p: _zeros() for p in s.income_by_person})
     regime = ATTaxRegime()
-    full = regime.annual_investment_tax(replace(s, months=12), CFG)[0]
-    part = regime.annual_investment_tax(replace(s, months=months), CFG)[0]
+    full = _net(regime, replace(s, months=12), CFG)[0]
+    part = _net(regime, replace(s, months=months), CFG)[0]
     assert part == pytest.approx(full, abs=1e-6)
 
 
@@ -1623,7 +1625,7 @@ def test_a_sale_after_the_close_is_not_refunded_by_next_year() -> None:
     assert s.by_owner[1].realized_gains.get(INVESTMENT, _zeros())[0] == pytest.approx(0.0)
     # A citizenship overlay still counts it in the year it was recorded.
     assert s.by_person[1].owned.realized_gains[None][0] == pytest.approx(5_000.0)
-    assert ATTaxRegime().annual_investment_tax(s, CFG)[0] == pytest.approx(0.0)
+    assert _net(ATTaxRegime(), s, CFG)[0] == pytest.approx(0.0)
 
 
 def test_a_child_takes_no_share_of_the_income_a_payout_is_stacked_on() -> None:

@@ -236,6 +236,17 @@ class TaxRegime[ConfigT: TaxConfigBase](Protocol):
         """
         ...
 
+    def annual_sale_refund(self, s: YearState, cfg: ConfigT) -> np.ndarray:
+        """Withdrawal tax charged on the year's sales that the year's close gives back.
+
+        Austria's Regelbesteuerungsoption is assessed once the year is over, and can
+        hand back KESt already withheld on sales. It is the sale tax's own correction, so
+        the engine books it against the year's withdrawal tax, not the annual charge:
+        anything that prices the tax on what a sale raised sees the net figure. Zero for a
+        regime with no such election.
+        """
+        ...
+
     def next_carry(self, s: YearState, cfg: ConfigT) -> Any:  # noqa: ANN401  # opaque per regime
         """The per-run state `annual_investment_tax` needs next year, such as a loss pool.
 
@@ -345,8 +356,10 @@ class TaxRegime[ConfigT: TaxConfigBase](Protocol):
         offset a gain their partner realises.
 
         `owner_income` is the owner's income flows this tax year to date, as entered
-        (take-home pay), plus an equal share of the flows nobody owns: the model records
-        no ownership fractions. `owner_state_pension_date` is the owner's statutory state
+        (take-home pay), plus an equal share among the adults (18 or older by the end of
+        the year) of the flows nobody owns: the model records no ownership fractions, and
+        a child's income is its own, so a child gets no share. With no adult the flows
+        are shared among everyone. `owner_state_pension_date` is the owner's statutory state
         pension date (`state_pension_date`), never `Person.pension_age_override`, which
         moves a pension's unlock and not the person's age for tax. Both are for a regime
         that taxes a payout as income on top of everything else; each is zero or None

@@ -265,6 +265,10 @@ class ZeroRegime:
         """Taking money out is never a taxable event."""
         return np.zeros_like(amount)
 
+    def annual_sale_refund(self, s: YearState, cfg: object) -> np.ndarray:
+        """Nothing was charged on a sale, so nothing comes back."""
+        return np.zeros_like(s.home_value)
+
     def annual_basis_step_up(self, s: YearState, cfg: object) -> dict[StepUpKey, np.ndarray]:
         """Nothing was taxed while held, so no basis is created."""
         return {}
