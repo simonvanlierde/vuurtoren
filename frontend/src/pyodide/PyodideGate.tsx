@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { type MsgKey, useT } from "../lib/i18n";
 import { PYODIDE } from "./flag";
+import { markSaved, writeCount } from "./unsaved";
 
 /** `boot`: the engine did not start (most often the CDN). `reset`: it started, but the
  * example household could not be removed. */
@@ -17,12 +18,33 @@ const WAYS = {
 type Way = keyof typeof WAYS;
 
 /** The status line for a worker stage. `ready` arrives before the gate is done (the empty
- * ways still clear the example), so it keeps the last stage's message. */
+ * ways still clear the example), so it never names a message of its own. */
 export function statusKey(stage: string, way: Way): MsgKey {
   if ((stage === "seed" || stage === "ready") && way !== "example") {
     return "demo.gate.loading.empty";
   }
-  return `demo.gate.loading.${stage === "ready" ? "seed" : stage}` as MsgKey;
+  // The example is seeded by `ready`; a retry after a failed reset only loads the app.
+  return `demo.gate.loading.${stage === "ready" ? "wheel" : stage}` as MsgKey;
+}
+
+/** Removes the example the boot always seeds, with the same reset as Settings' "Start
+ * with an empty household". Throws on any failed request. */
+export async function clearExample(
+  fetchFn: (method: string, path: string) => Promise<Response>,
+): Promise<void> {
+  try {
+    const res = await fetchFn("GET", "households");
+    if (!res.ok) throw new Error(`GET households: ${res.status}`);
+    for (const { id } of (await res.json()) as { id: number }[]) {
+      const del = await fetchFn("DELETE", `households/${id}/all`);
+      if (!del.ok) throw new Error(`DELETE household ${id}: ${del.status}`);
+    }
+  } catch (e) {
+    // A failed DELETE counts as a write (it may have committed), but the app has not
+    // mounted yet, so the visitor has made no edit an export could keep.
+    markSaved(writeCount());
+    throw e;
+  }
 }
 
 /** The ways in, under the reason the last try failed, if it did. Any way retries a failed
@@ -94,6 +116,7 @@ export function PyodideGate({ children }: { children: ReactNode }) {
       // chunk's graph and shipped it with the server build.
       client = await import("./client");
       if (!booted.current) {
+        setStage("runtime");
         await client.bootWorker((s) => (s === "error" ? setPhase("boot") : setStage(s)));
         booted.current = true;
       }
@@ -101,17 +124,9 @@ export function PyodideGate({ children }: { children: ReactNode }) {
       setPhase("boot");
       return;
     }
-    const { pyodideFetch } = client;
     if (next !== "example") {
       try {
-        // The boot always seeds the example; the same reset as Settings' "Start with an
-        // empty household" removes it.
-        const res = await pyodideFetch("GET", "households");
-        if (!res.ok) throw new Error(`GET households: ${res.status}`);
-        for (const { id } of (await res.json()) as { id: number }[]) {
-          const del = await pyodideFetch("DELETE", `households/${id}/all`);
-          if (!del.ok) throw new Error(`DELETE household ${id}: ${del.status}`);
-        }
+        await clearExample(client.pyodideFetch);
       } catch (e) {
         console.error(e);
         setPhase("reset");
@@ -127,7 +142,9 @@ export function PyodideGate({ children }: { children: ReactNode }) {
   const loading = phase === "loading";
   return (
     // Centred text is hard to read in long lines on a phone, so it centres from `sm` up.
-    <div aria-busy={loading} className="mx-auto max-w-prose px-4 py-16 sm:text-center">
+    // No aria-busy here: some screen readers hold back a busy region's live updates,
+    // and the stage messages are the point of the status line.
+    <div className="mx-auto max-w-prose px-4 py-16 sm:text-center">
       <h1 className="font-display text-2xl font-bold">{t("demo.gate.title")}</h1>
       <p className="mt-4 text-lg">{t("demo.gate.lede")}</p>
       <p className="mt-4">{t("demo.gate.proof")}</p>

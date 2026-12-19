@@ -2027,7 +2027,7 @@ msgid "demo.gate.loading.empty"
 msgstr "Leeg huishouden voorbereiden…"
 
 msgid "demo.gate.keep"
-msgstr "Je huishouden is weg zodra je het tabblad sluit of herlaadt, dus exporteer het vanuit Instellingen naar een bestand. Begin de volgende keer met je eigen cijfers en importeer dat bestand daar."
+msgstr "Je huishouden is weg zodra je het tabblad sluit of herlaadt, dus exporteer het vanuit Instellingen naar een bestand. Begin de volgende keer met je eigen cijfers en importeer dat bestand in Instellingen."
 
 msgid "demo.gate.import"
 msgstr "Importeer uit een budgetapp"

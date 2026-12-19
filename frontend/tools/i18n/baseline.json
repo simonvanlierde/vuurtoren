@@ -710,7 +710,7 @@
     "settings.currency.noRateBrowser": "USD needs an ECB exchange rate, which only the self-hosted version fetches.",
     "demo.gate.empty": "Start with my own numbers",
     "demo.gate.import": "Import from a budget app",
-    "demo.gate.keep": "Your household is gone when you close or reload the tab, so export it to a file from Settings. Next time, start with your own numbers and import that file there.",
+    "demo.gate.keep": "Your household is gone when you close or reload the tab, so export it to a file from Settings. Next time, start with your own numbers and import that file in Settings.",
     "demo.gate.loading.empty": "Preparing an empty household…",
     "settings.import.createFirst": "An import fills a household, so create one first. Restoring your own vuurtoren export needs no household: use Import JSON… below.",
     "demo.gate.resetError": "vuurtoren started, but could not clear the example household. Pick a way in to try again."
@@ -1426,7 +1426,7 @@
     "settings.currency.noRateBrowser": "Voor USD is een ECB-wisselkoers nodig, en die haalt alleen de zelf gehoste versie op.",
     "demo.gate.empty": "Begin met mijn eigen cijfers",
     "demo.gate.import": "Importeer uit een budgetapp",
-    "demo.gate.keep": "Je huishouden is weg zodra je het tabblad sluit of herlaadt, dus exporteer het vanuit Instellingen naar een bestand. Begin de volgende keer met je eigen cijfers en importeer dat bestand daar.",
+    "demo.gate.keep": "Je huishouden is weg zodra je het tabblad sluit of herlaadt, dus exporteer het vanuit Instellingen naar een bestand. Begin de volgende keer met je eigen cijfers en importeer dat bestand in Instellingen.",
     "demo.gate.loading.empty": "Leeg huishouden voorbereiden…",
     "settings.import.createFirst": "Een import vult een huishouden, dus maak er eerst een aan. Je eigen vuurtoren-export terugzetten kan zonder huishouden: gebruik Importeer JSON… hieronder.",
     "demo.gate.resetError": "vuurtoren is gestart, maar kon het voorbeeldhuishouden niet weghalen. Kies een manier om opnieuw te beginnen."
