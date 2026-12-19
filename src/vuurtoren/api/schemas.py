@@ -288,17 +288,13 @@ class RetireIn(ApiModel):
     model_config = ConfigDict(extra="forbid")
 
     person_ids: list[domain.Id] = Field(min_length=1)
-    residual_monthly: domain.Amount = Decimal(0)
+    residual_monthly: Annotated[domain.Amount, Field(ge=0)] = Decimal(0)
     """What they still earn afterwards, in the euros of the retirement month."""
     at_date: date
 
 
-class ProjectRequest(PlanRequestBase):
-    """Request body for /api/project."""
-
-    retire: RetireIn | None = None
-    """Run the plan with these people retired, so a report can print the plan the
-    retirement solver found. Applied after the scenario or overrides."""
+class ProjectionRequestBase(PlanRequestBase):
+    """The projection knobs /api/project and the FBAR worksheet share."""
 
     n_runs: int = Field(1, ge=1, le=_MAX_PROJECT_RUNS)
     seed: int | None = Field(None, ge=0, le=2**53 - 1)
@@ -315,6 +311,14 @@ class ProjectRequest(PlanRequestBase):
     """Bequest floor / die-with-zero: a run counts as a success only if it ends with at
     least this much net worth. None keeps plain solvency. Monte Carlo only — it shapes
     `success_probability`, which the deterministic run does not report."""
+
+
+class ProjectRequest(ProjectionRequestBase):
+    """Request body for /api/project."""
+
+    retire: RetireIn | None = None
+    """Run the plan with these people retired, so a report can print the plan the
+    retirement solver found. Applied after the scenario or overrides."""
 
 
 class TaxExplanationRequest(PlanRequestBase):
@@ -366,7 +370,7 @@ class RetirementRequest(PlanRequestBase):
     person_ids: list[domain.Id] = Field(min_length=1)
     """Whose income stops. One id solves one person's date; several solve a shared one —
     "retire together" is a longer list, not a second mode."""
-    residual_monthly: domain.Amount = Decimal(0)
+    residual_monthly: Annotated[domain.Amount, Field(ge=0)] = Decimal(0)
     """What the named people still earn afterwards. 0 is full retirement; a positive
     figure is baristaFIRE. The UI's %-of-salary / %-of-expenses toggles resolve to this
     absolute amount before sending, so the server has no opinion about which produced it."""
@@ -393,10 +397,10 @@ class SweepRequest(PlanRequestBase):
     n_runs: int = Field(500, ge=1, le=MAX_SOLVE_RUNS)
 
 
-class FbarRequest(ProjectRequest):
+class FbarRequest(ProjectionRequestBase):
     """A projection request plus the reporting year to read off it.
 
-    Subclasses `ProjectRequest` rather than repeating it: the worksheet is a *reading* of
+    Subclasses `ProjectionRequestBase` rather than repeating it: the worksheet is a *reading* of
     a projection, so it must be built from the same plan, the same assumptions and the
     same start date the user is looking at. Monte Carlo fields are inherited and ignored —
     a filing obligation is not a distribution, so run 0 is what gets read.

@@ -2509,6 +2509,85 @@ def test_a_projection_can_retire_people_on_a_date(client: TestClient) -> None:
         assert client.post("/api/project", json={**base, "retire": bad}).status_code == 400
 
 
+def test_retiring_after_a_stored_retire_revives_no_income(client: TestClient) -> None:
+    """A `retire` after a stored Retire has no salary left to cut.
+
+    The plan is unchanged, not paid the residual again.
+    """
+    hh_id, person_id = _seed_retirable_household(client)
+    client.post(
+        "/api/milestones",
+        json={
+            "household_id": hh_id,
+            "label": "Retire",
+            "on_date": "2030-01-01",
+            "params": {"type": "retire", "person_id": person_id},
+        },
+    )
+    base = {"start": "2026-01-01"}
+    retire = {"person_ids": [person_id], "residual_monthly": "1000", "at_date": "2036-03-01"}
+    plan = client.post("/api/project", json=base).json()
+    retired = client.post("/api/project", json={**base, "retire": retire}).json()
+    assert retired["net_worth"] == plan["net_worth"]
+    odds = {**base, **retire, "n_runs": 10}
+    plan_odds = client.post("/api/retirement", json={**odds, "at_date": "2029-01-01"}).json()
+    late_odds = client.post("/api/retirement", json=odds).json()
+    # Retiring in 2029 still cuts the salary to the residual; in 2036 there is none to cut.
+    assert late_odds["achieved"] <= plan_odds["achieved"]
+
+
+def test_the_retirement_fi_date_is_the_expected_path_the_report_prints(
+    client: TestClient,
+) -> None:
+    """The solver's FI date is the retired plan's deterministic one, as /api/project has it.
+
+    Not one random Monte Carlo path's.
+    """
+    hh_id, person_id = _seed_retirable_household(client)
+    # A volatile pot, so one random path reaches FI in another month than the expected one.
+    client.post(
+        "/api/accounts",
+        json={
+            "household_id": hh_id,
+            "name": "Big equity",
+            "kind": "equity",
+            "tax_treatment": "nl.box3_investment",
+            "manual_value": "300000.00",
+            "return_assumption": 0.05,
+            "volatility_assumption": 0.2,
+        },
+    )
+    retire = {"person_ids": [person_id], "residual_monthly": "0", "at_date": "2045-06-01"}
+    solved = client.post(
+        "/api/retirement", json={"start": "2026-01-01", **retire, "n_runs": 50}
+    ).json()
+    projected = client.post("/api/project", json={"start": "2026-01-01", "retire": retire}).json()
+    assert solved["fi_date"] == projected["fire"]["fi_dates"][0]
+
+
+@pytest.mark.parametrize("path", ["/api/project", "/api/retirement"])
+def test_a_negative_residual_income_is_a_422(client: TestClient, path: str) -> None:
+    """Earning less than nothing after stopping is a typo, not a plan."""
+    _, person_id = _seed_retirable_household(client)
+    retire = {"person_ids": [person_id], "residual_monthly": "-100", "at_date": "2040-01-01"}
+    body = (
+        {"start": "2026-01-01", "retire": retire}
+        if path == "/api/project"
+        else {"start": "2026-01-01", **retire, "n_runs": 10}
+    )
+    assert client.post(path, json=body).status_code == 422
+
+
+def test_the_fbar_worksheet_refuses_a_retire_field(client: TestClient) -> None:
+    """`retire` belongs to /api/project; the worksheet would ignore it silently."""
+    _, person_id = _seed_retirable_household(client)
+    retire = {"person_ids": [person_id], "at_date": "2040-01-01"}
+    resp = client.post(
+        "/api/reporting/fbar", json={"start": "2026-01-01", "year": 2026, "retire": retire}
+    )
+    assert resp.status_code == 422
+
+
 def test_retirement_needs_exactly_one_of_date_or_probability(client: TestClient) -> None:
     """Both or neither is a caller error, not a silently-picked default."""
     _, person_id = _seed_retirable_household(client)

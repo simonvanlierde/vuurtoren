@@ -3484,17 +3484,6 @@
             ],
             "description": "Inline scenario overrides, applied through `apply_scenario` and never persisted."
           },
-          "retire": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/RetireIn"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Run the plan with these people retired, so a report can print the plan the\nretirement solver found. Applied after the scenario or overrides."
-          },
           "n_runs": {
             "type": "integer",
             "maximum": 10000.0,
@@ -3569,7 +3558,7 @@
           "year"
         ],
         "title": "FbarRequest",
-        "description": "A projection request plus the reporting year to read off it.\n\nSubclasses `ProjectRequest` rather than repeating it: the worksheet is a *reading* of\na projection, so it must be built from the same plan, the same assumptions and the\nsame start date the user is looking at. Monte Carlo fields are inherited and ignored —\na filing obligation is not a distribution, so run 0 is what gets read."
+        "description": "A projection request plus the reporting year to read off it.\n\nSubclasses `ProjectionRequestBase` rather than repeating it: the worksheet is a *reading* of\na projection, so it must be built from the same plan, the same assumptions and the\nsame start date the user is looking at. Monte Carlo fields are inherited and ignored —\na filing obligation is not a distribution, so run 0 is what gets read."
       },
       "FbarWorksheetOut": {
         "properties": {
@@ -5446,17 +5435,6 @@
             ],
             "description": "Inline scenario overrides, applied through `apply_scenario` and never persisted."
           },
-          "retire": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/RetireIn"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Run the plan with these people retired, so a report can print the plan the\nretirement solver found. Applied after the scenario or overrides."
-          },
           "n_runs": {
             "type": "integer",
             "maximum": 10000.0,
@@ -5500,6 +5478,17 @@
             ],
             "title": "Min End Net Worth",
             "description": "Bequest floor / die-with-zero: a run counts as a success only if it ends with at\nleast this much net worth. None keeps plain solvency. Monte Carlo only — it shapes\n`success_probability`, which the deterministic run does not report."
+          },
+          "retire": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RetireIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Run the plan with these people retired, so a report can print the plan the\nretirement solver found. Applied after the scenario or overrides."
           }
         },
         "additionalProperties": false,
@@ -5788,7 +5777,7 @@
               {
                 "type": "number",
                 "maximum": 10000000000000.0,
-                "minimum": -10000000000000.0
+                "minimum": 0.0
               },
               {
                 "type": "string"
@@ -5942,7 +5931,7 @@
               {
                 "type": "number",
                 "maximum": 10000000000000.0,
-                "minimum": -10000000000000.0
+                "minimum": 0.0
               },
               {
                 "type": "string"

@@ -1390,7 +1390,7 @@ export interface components {
          * FbarRequest
          * @description A projection request plus the reporting year to read off it.
          *
-         *     Subclasses `ProjectRequest` rather than repeating it: the worksheet is a *reading* of
+         *     Subclasses `ProjectionRequestBase` rather than repeating it: the worksheet is a *reading* of
          *     a projection, so it must be built from the same plan, the same assumptions and the
          *     same start date the user is looking at. Monte Carlo fields are inherited and ignored —
          *     a filing obligation is not a distribution, so run 0 is what gets read.
@@ -1426,11 +1426,6 @@ export interface components {
             assumptions?: components["schemas"]["AssumptionsIn"];
             /** @description Inline scenario overrides, applied through `apply_scenario` and never persisted. */
             overrides?: components["schemas"]["ScenarioOverrides-Input"] | null;
-            /**
-             * @description Run the plan with these people retired, so a report can print the plan the
-             *     retirement solver found. Applied after the scenario or overrides.
-             */
-            retire?: components["schemas"]["RetireIn"] | null;
             /**
              * N Runs
              * @default 1
@@ -2236,11 +2231,6 @@ export interface components {
             /** @description Inline scenario overrides, applied through `apply_scenario` and never persisted. */
             overrides?: components["schemas"]["ScenarioOverrides-Input"] | null;
             /**
-             * @description Run the plan with these people retired, so a report can print the plan the
-             *     retirement solver found. Applied after the scenario or overrides.
-             */
-            retire?: components["schemas"]["RetireIn"] | null;
-            /**
              * N Runs
              * @default 1
              */
@@ -2270,6 +2260,11 @@ export interface components {
              *     `success_probability`, which the deterministic run does not report.
              */
             min_end_net_worth?: number | null;
+            /**
+             * @description Run the plan with these people retired, so a report can print the plan the
+             *     retirement solver found. Applied after the scenario or overrides.
+             */
+            retire?: components["schemas"]["RetireIn"] | null;
         };
         /**
          * ProjectionOut
