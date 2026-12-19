@@ -35,7 +35,7 @@ from vuurtoren.domain import (
 )
 from vuurtoren.engine import project
 from vuurtoren.engine.run import _open_run, _with_pension_unlocks
-from vuurtoren.engine.state import _TaxYear
+from vuurtoren.engine.state import _Run, _TaxYear
 from vuurtoren.engine.tax_year import _apply_basis_move, _step_up_basis
 from vuurtoren.tax.at.config import ATTaxConfig
 from vuurtoren.tax.at.income import (
@@ -1413,12 +1413,8 @@ def test_a_part_year_compares_annual_figures() -> None:
     assert charged == pytest.approx(0.25 * interest, rel=1e-6)
 
 
-def test_a_rebalance_before_a_move_is_not_taken_off_the_sales_after_it() -> None:
-    """The what-if without rebalancing removes only the rebalance gains since the move.
-
-    A Dutch rebalance in March realized 1,000; the move in July set that aside already. A
-    sale of 3,000 in Austria must stay 3,000, not lose the March 1,000 a second time.
-    """
+def test_the_what_if_without_rebalancing_removes_only_the_rebalance_s_gains() -> None:
+    """The year's sale pools, less what the rebalance put in them: the sweep's 3,000 stays."""
     plan = PlanInput(
         household=Household(id=1, name="T", tax_country="AT"),
         people=[Person(id=1, household_id=1, name="A", birth_date=date(1990, 1, 1))],
@@ -1439,10 +1435,10 @@ def test_a_rebalance_before_a_move_is_not_taken_off_the_sales_after_it() -> None
         assumptions=Assumptions(inflation=0.0),
     )
     ty = _TaxYear(1, [1], _zeros())
-    ty.record_sale(1, np.array([1_000.0]))
-    ty.rebalance_gain_by_account[1] = np.array([1_000.0])
-    ty.reopen_base(_zeros())
-    ty.record_sale(1, np.array([3_000.0]))
+    key = (INVESTMENT, 1)
+    ty.add_sale(key, np.array([4_000.0]), np.array([1_000.0]))
+    ty.rebalance_pool_gain[key] = np.array([1_000.0])
+    ty.add_sale(key, np.array([9_000.0]), np.array([3_000.0]))
     s, _ = ty.year_state(
         plan,
         {1: np.array([100_000.0])},
@@ -1616,8 +1612,10 @@ def test_a_sale_after_the_close_is_not_refunded_by_next_year() -> None:
     )
     ty = _TaxYear(1, [1], _zeros())
     ty.record_sale(1, np.array([-10_000.0]))
+    ty.add_sale((INVESTMENT, 1), np.array([20_000.0]), np.array([-10_000.0]))
     ty.close(_zeros())
     ty.record_sale(1, np.array([5_000.0]))
+    ty.add_sale((INVESTMENT, 1), np.array([15_000.0]), np.array([5_000.0]))
     ty.close_payouts()
     s, _ = ty.year_state(
         plan, {1: np.array([100_000.0])}, _zeros(), HouseholdTax(residence=ATTaxRegime()), 2027
@@ -1644,3 +1642,201 @@ def test_a_child_takes_no_share_of_the_income_a_payout_is_stacked_on() -> None:
     ty.earn(None, 30_000.0)
     np.testing.assert_allclose(ty.income_of(1, plan, 2026), [30_000.0])
     np.testing.assert_allclose(ty.income_of(2, plan, 2026), [0.0])
+
+
+def _project_keeping_run(plan: PlanInput, monkeypatch: pytest.MonkeyPatch) -> _Run:
+    """Project `plan` and return its engine state, for the per-year rebalance figures."""
+    kept: list[_Run] = []
+    close = vuurtoren.engine.run._close_tax_year  # noqa: SLF001
+
+    def keep(run: _Run, when: date) -> None:
+        kept[:] = [run]
+        close(run, when)
+
+    monkeypatch.setattr(vuurtoren.engine.run, "_close_tax_year", keep)
+    project(plan)
+    return kept[0]
+
+
+def _loss_then_gain(*, rebalance: bool) -> PlanInput:
+    """No income: a January rebalance sells equity at a loss, the sweep bonds at a gain."""
+
+    def held(i: int, name: str, kind: AccountKind, value: int, basis: int) -> Account:
+        return Account(
+            id=i,
+            household_id=1,
+            name=name,
+            kind=kind,
+            tax_treatment=INVESTMENT if kind is not AccountKind.CASH else "at.none",
+            owner_person_id=1,
+            manual_value=Decimal(value),
+            cost_basis=Decimal(basis),
+        )
+
+    return PlanInput(
+        household=Household(id=1, name="T", tax_country="AT"),
+        people=[Person(id=1, household_id=1, name="A", birth_date=date(1980, 1, 1))],
+        accounts=[
+            held(1, "Cash", AccountKind.CASH, 0, 0),
+            held(2, "Equity", AccountKind.EQUITY, 50_000, 70_000),
+            held(3, "Bonds", AccountKind.BOND, 100_000, 50_000),
+        ],
+        cash_flows=[
+            CashFlow(
+                id=1,
+                household_id=1,
+                owner_person_id=1,
+                label="living",
+                amount_monthly=Decimal(3_000),
+                kind=CashFlowKind.EXPENSE,
+                inflation_linked=False,
+            )
+        ],
+        milestones=[
+            Milestone(
+                id=1,
+                household_id=1,
+                label="rebalance",
+                on_date=date(2026, 1, 1),
+                params=Rebalance(equity_share=Decimal(0)),
+            )
+        ]
+        if rebalance
+        else [],
+        start=TODAY,
+        assumptions=Assumptions(
+            inflation=0.0,
+            cash_buffer_mode="fixed",
+            cash_buffer_fixed=Decimal(0),
+            cash_sweep_order="safest_first",
+        ),
+    )
+
+
+def test_a_rebalance_s_tax_is_what_it_adds_to_the_years_net_sale_tax(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The rebalance's loss nets away the sweep's gain, so its share of the tax is nil.
+
+    The pool charge was split by sale order and the refund by a with/without comparison,
+    so the rebalance took +3,300 and the sweep's sales -3,300.
+    """
+    run = _project_keeping_run(_loss_then_gain(rebalance=True), monkeypatch)
+    assert run.tax_paid["withdrawal_tax"][0, 0] == pytest.approx(0.0, abs=0.01)
+    assert run.rebalance_tax[0, 0] == pytest.approx(0.0, abs=0.01)
+
+
+def test_a_loss_sold_after_the_close_is_not_refunded_twice() -> None:
+    """The post-close sweep's loss lowers the pool's charge; the option refunds the rest.
+
+    The option refunded the year's sale KESt at the close, then the post-close sale at a
+    loss had the pool give it back a second time: -893.53 for the year.
+    """
+
+    def held(
+        i: int, kind: AccountKind, treatment: str, owner: int, value: int, basis: int, unlock: date
+    ) -> Account:
+        return Account(
+            id=i,
+            household_id=1,
+            name=f"a{i}",
+            kind=kind,
+            tax_treatment=treatment,
+            owner_person_id=owner,
+            manual_value=Decimal(value),
+            cost_basis=Decimal(basis),
+            liquid_from=unlock,
+        )
+
+    plan = PlanInput(
+        household=Household(id=1, name="T", tax_country="AT"),
+        people=[
+            Person(id=1, household_id=1, name="A", birth_date=date(1980, 1, 1)),
+            Person(id=2, household_id=1, name="C", birth_date=date(2020, 1, 1)),
+        ],
+        accounts=[
+            held(1, AccountKind.CASH, "at.none", 1, 2_000, 2_000, TODAY),
+            held(2, AccountKind.EQUITY, INVESTMENT, 1, 100_000, 90_000, TODAY),
+            held(3, AccountKind.BOND, INVESTMENT, 1, 0, 0, TODAY),
+            held(4, AccountKind.EQUITY, INVESTMENT, 1, 100_000, 200_000, date(2026, 12, 1)),
+            # A child's fund whose annual KESt the December close debits from the cash.
+            held(5, AccountKind.EQUITY, NONREPORTING, 2, 300_000, 300_000, date(2040, 1, 1)),
+        ],
+        cash_flows=[],
+        milestones=[
+            Milestone(
+                id=1,
+                household_id=1,
+                label="rebalance",
+                on_date=date(2026, 6, 1),
+                params=Rebalance(equity_share=Decimal("0.5")),
+            )
+        ],
+        start=TODAY,
+        assumptions=Assumptions(
+            inflation=0.0, cash_buffer_mode="fixed", cash_buffer_fixed=Decimal(0)
+        ),
+    )
+    assert project(plan).tax_paid["withdrawal_tax"][0, 0] == pytest.approx(0.0, abs=0.01)
+
+
+@pytest.mark.parametrize("share", ["0.2", "0.9"])
+@pytest.mark.parametrize("basis", [50_000, 150_000])
+def test_in_a_move_year_the_sweep_s_sale_tax_is_never_negative(
+    share: str, basis: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A Dutch rebalance, a move to Austria, an Austrian rebalance: the sweep pays >= 0."""
+
+    def held(i: int, kind: AccountKind, treatment: str, value: int, cost: int) -> Account:
+        return Account(
+            id=i,
+            household_id=1,
+            name=f"a{i}",
+            kind=kind,
+            tax_treatment=treatment,
+            owner_person_id=1,
+            manual_value=Decimal(value),
+            cost_basis=Decimal(cost),
+        )
+
+    def step(i: int, on: date, params: Rebalance | ChangeTaxResidence) -> Milestone:
+        return Milestone(id=i, household_id=1, label=f"m{i}", on_date=on, params=params)
+
+    plan = PlanInput(
+        household=Household(id=1, name="T", tax_country="NL"),
+        people=[Person(id=1, household_id=1, name="A", birth_date=date(1980, 1, 1))],
+        accounts=[
+            held(1, AccountKind.CASH, "nl.box3_bank", 0, 0),
+            held(2, AccountKind.EQUITY, "nl.box3_investment", 100_000, basis),
+            held(3, AccountKind.BOND, "nl.box3_investment", 100_000, 60_000),
+        ],
+        cash_flows=[
+            CashFlow(
+                id=1,
+                household_id=1,
+                owner_person_id=1,
+                label="living",
+                amount_monthly=Decimal(2_000),
+                kind=CashFlowKind.EXPENSE,
+                inflation_linked=False,
+            )
+        ],
+        milestones=[
+            step(1, date(2026, 2, 1), Rebalance(equity_share=Decimal("0.6"))),
+            step(
+                2,
+                date(2026, 4, 1),
+                ChangeTaxResidence(
+                    country="AT", retag={1: "at.none", 2: INVESTMENT, 3: INVESTMENT}
+                ),
+            ),
+            step(3, date(2026, 9, 1), Rebalance(equity_share=Decimal(share))),
+        ],
+        start=TODAY,
+        assumptions=Assumptions(
+            inflation=0.0, cash_buffer_mode="fixed", cash_buffer_fixed=Decimal(0)
+        ),
+    )
+    run = _project_keeping_run(plan, monkeypatch)
+    sweep = run.tax_paid["withdrawal_tax"][0, 0] - run.rebalance_tax[0, 0]
+    assert sweep >= -0.01

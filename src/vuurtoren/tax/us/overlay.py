@@ -68,6 +68,18 @@ _LIMITATIONS = (
     Limitation(
         direction="overstates",
         nl=(
+            "Oostenrijkse KESt op een verkoop telt niet mee voor de Amerikaanse foreign "
+            "tax credit. Wie in Oostenrijk woont en verkoopt, betaalt hier te veel "
+            "Amerikaanse belasting."
+        ),
+        en=(
+            "Austrian KESt on a US person's sale never reaches the US foreign tax credit. "
+            "For a sale while living in Austria, US tax here is too high."
+        ),
+    ),
+    Limitation(
+        direction="overstates",
+        nl=(
             "De NIIT (3,8%) wordt zonder foreign tax credit berekend. Twee rechtszaken "
             "over het verdrag met Nederland lopen nog; winnen de belastingplichtigen, dan "
             "is de Amerikaanse belasting hier te hoog."
@@ -445,8 +457,10 @@ class USCitizenshipOverlay:
         already is. The engine hands the year's realized gains to `annual_tax` through
         `PersonSlice.realized_gains`.
 
-        It stays implemented rather than removed because the protocol has it and a future
-        residence country might tax a US person's sale at the moment it happens.
+        It stays implemented rather than removed because the protocol has it. Austria
+        already taxes a sale at the moment it happens, as KESt in the residence regime's
+        own `withdrawal_tax`; that KESt never reaches this overlay's `residence_tax`, so
+        the credit misses it (the matching entry in `_LIMITATIONS`).
         """
         return np.zeros_like(realized_gain)
 

@@ -487,12 +487,21 @@ def _rebalance(run: _Run, milestone: Milestone, params: Rebalance, when: date) -
             new = total * fraction * weight
             moved[i] = new - balances[i]
             balances[i] = new
-    yi = run.year_index[when.year]
-    charged = run.tax_paid["withdrawal_tax"][:, yi].copy()
     ty = run.tax_year
     gains = dict(ty.realized_gain_by_account)
+    pool_gains, pool_withdrawn = dict(ty.realized_gain), dict(ty.withdrawn)
     _book_moves(run, when, moved)
-    run.rebalance_tax[:, yi] += run.tax_paid["withdrawal_tax"][:, yi] - charged
+    # What the rebalance put in each sale pool; `_settle_sale_refund` prices the year
+    # without it.
+    for key, gain in ty.realized_gain.items():
+        ty.rebalance_pool_gain[key] = (
+            ty.rebalance_pool_gain.get(key, 0.0) + gain - pool_gains.get(key, 0.0)
+        )
+        ty.rebalance_pool_withdrawn[key] = (
+            ty.rebalance_pool_withdrawn.get(key, 0.0)
+            + ty.withdrawn[key]
+            - pool_withdrawn.get(key, 0.0)
+        )
     for i, gain in ty.realized_gain_by_account.items():
         ty.rebalance_gain_by_account[i] = (
             ty.rebalance_gain_by_account.get(i, 0.0) + gain - gains.get(i, 0.0)

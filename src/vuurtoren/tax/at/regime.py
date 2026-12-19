@@ -25,16 +25,13 @@ fund, Austria's higher purchase costs, and the Regelpensionsalter.
      reads too cheap: **understates**. Nor is the refund limited where the person passes
      on an Alleinverdiener- or Kinderabsetzbetrag: **understates**.
    - A child's own account keeps the flat rate, though a child could elect: **overstates**.
-   - The refund is paid at the December close by the regime of the day, the annual
-     part against the annual charge and the sale part against the year's withdrawal
-     tax (`annual_sale_refund`), so a household that leaves Austria mid-year loses the
-     Austrian months' refund: **overstates**.
-   - In a move year the whole year's income is compared with the capital income since
-     the move: **either**. A December sale after the close, to pay the year's tax, is in
-     neither year's comparison, so its KESt is never refunded: **overstates**, and small.
+   - The refund is paid in December by the regime of the day, the annual part at the
+     close and the sale part after the year's last sale, against the KESt charged on
+     the person's sales that year (`annual_sale_refund`). A household that leaves
+     Austria mid-year loses the Austrian months' refund: **overstates**.
+   - In a move year the whole year's other income is compared with the fund income and
+     interest since the move plus the year's sales on Austrian treatments: **either**.
    - Losses are netted inside the option; outside it see 9.
-   - Sales in an earlier Austrian spell of the same year, before a move out and back,
-     are left out of the option's comparison: **overstates**.
 
 3. Depot transfers where the acquisition cost is not transmitted, and the grandfathering
    cutoffs for pre-2011 holdings. Dead weight for a forward-looking projection.

@@ -137,7 +137,8 @@ adults (18 or older by the end of the year). In a first year that starts after J
 the other income is scaled up to a full year to place you in the right band; the capital
 income is the year's own. The KESt
 already paid on a sale comes back at the year end and comes off that year's tax on
-sales, which can then be negative. The model limits on the Plan say which way each gap in this bends the answer.
+sales. It is never more than that year's KESt on the person's sales, so the year's tax
+on sales is never negative. The model limits on the Plan say which way each gap in this bends the answer.
 
 ## Austrian pension age
 

@@ -64,10 +64,7 @@ def _close_tax_year(run: _Run, when: date) -> None:
     s, invested = run.tax_year.year_state(run.plan, run.balances, run.home.value, regime, when.year)
     yi = run.year_index[when.year]
     run.tax_paid["investment_tax"][:, yi], run.regime = regime.close_year(s)
-    # A correction of the year's sale tax, so it nets there (`annual_sale_refund`).
-    refund = regime.annual_sale_refund(s)
-    run.tax_paid["withdrawal_tax"][:, yi] -= refund
-    run.balances[run.cash_id] += refund
+    without = None
     if run.tax_year.rebalance_gain_by_account:
         # A what-if on the same carry, so `annual_investment_tax` on the pre-close regime.
         without, _ = run.tax_year.year_state(
@@ -75,8 +72,8 @@ def _close_tax_year(run: _Run, when: date) -> None:
         )
         due = run.tax_paid["investment_tax"][:, yi]
         run.rebalance_annual_tax[:, yi] = due - regime.annual_investment_tax(without)
-        # The part of the refund that gave back the rebalance's own sale tax.
-        run.rebalance_tax[:, yi] -= refund - regime.annual_sale_refund(without)
+    # The sale refund waits for the year's last sale: `_settle_sale_refund`.
+    run.closing_states = (s, without)
     run.tax_paid["housing_adjustment"][:, yi] = regime.annual_housing_adjustment(s)
     # The drag is a what-if on this year's state, so it needs the carry `close_year` read
     # (the regime before it advanced), or a loss year's offset goes missing.
@@ -248,18 +245,72 @@ def _true_up_withdrawal_tax(run: _Run, year: int) -> None:
             _charge_pool(run, key, year)
 
 
-def _charge_pool(run: _Run, key: _SaleKey, year: int) -> None:
-    """Charge what the pool's year-to-date tax adds to what it has already been charged."""
+def _pool_due(
+    run: _Run, key: _SaleKey, year: int, *, without_rebalance: bool = False
+) -> np.ndarray:
+    """The pool's year-to-date withdrawal tax, optionally as if nothing was rebalanced."""
     treatment, owner = key
-    due = run.regime.withdrawal_tax(
-        run.tax_year.withdrawn[key],
+    ty = run.tax_year
+    withdrawn, gain = ty.withdrawn[key], ty.realized_gain[key]
+    if without_rebalance:
+        withdrawn = withdrawn - ty.rebalance_pool_withdrawn.get(key, 0.0)
+        gain = gain - ty.rebalance_pool_gain.get(key, 0.0)
+    return run.regime.withdrawal_tax(
+        withdrawn,
         treatment=treatment,
-        realized_gain=run.tax_year.realized_gain[key],
+        realized_gain=gain,
         owner_person_id=owner,
-        owner_income=run.tax_year.income_of(owner, run.plan, year),
+        owner_income=ty.income_of(owner, run.plan, year),
         owner_state_pension_date=None if owner is None else run.state_pension_dates.get(owner),
         year=year,
     )
+
+
+def _settle_sale_refund(run: _Run, year: int) -> None:
+    """Book the regime's sale refund and the rebalance's share of the year's sale tax.
+
+    Runs after the true-up, once the year's last sale (December's post-close sweep) is in
+    the pools, so the refund reads the pools as finally charged and can never give back
+    more than they took (`TaxRegime.annual_sale_refund`).
+
+    The rebalance's share is the year's net sale tax less what it would have been
+    without the rebalance, on one basis: every taxed pool recharged without the
+    rebalance's gains and withdrawals, and the refund recomputed on those pools. Split by
+    the order of sales instead, a rebalance loss before a sweep gain took the tax and
+    left the sweep a negative one. Pools a later move left untaxed keep their charge on
+    both sides.
+    """
+    if run.closing_states is None:
+        return
+    s, without = run.closing_states
+    run.closing_states = None
+    ty = run.tax_year
+    yi = run.year_index[year]
+    refund = run.regime.annual_sale_refund(replace(s, by_owner=ty.pool_gains(s.by_owner)))
+    run.tax_paid["withdrawal_tax"][:, yi] -= refund
+    run.balances[run.cash_id] += refund
+    if without is None:
+        return
+    taxed = run.regime.withdrawal_taxed_treatments()
+    charged = sum(ty.withdrawal_tax_charged.values(), start=np.zeros(run.n_runs))
+    charged_without = sum(
+        (
+            _pool_due(run, key, year, without_rebalance=True)
+            if key[0] in taxed
+            else ty.withdrawal_tax_charged[key]
+            for key in ty.withdrawal_tax_charged
+        ),
+        start=np.zeros(run.n_runs),
+    )
+    refund_without = run.regime.annual_sale_refund(
+        replace(without, by_owner=ty.pool_gains(without.by_owner, without_rebalance=True))
+    )
+    run.rebalance_tax[:, yi] = (charged - refund) - (charged_without - refund_without)
+
+
+def _charge_pool(run: _Run, key: _SaleKey, year: int) -> None:
+    """Charge what the pool's year-to-date tax adds to what it has already been charged."""
+    due = _pool_due(run, key, year)
     charge = run.tax_year.charge_withdrawal(key, due)
     run.balances[run.cash_id] -= charge
     run.tax_paid["withdrawal_tax"][:, run.year_index[year]] += charge

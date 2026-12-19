@@ -519,7 +519,5 @@ def test_the_regelbesteuerungsoption_refund_nets_against_the_tax_on_spending(
     monkeypatch.setattr(month, "_portfolio_tax", spy)
     project(plan)
     assert priced
-    # Never negative. Not quite zero: the sweep after the rebalance year's close sells
-    # 11 of gain whose KESt no year's option sees (`_TaxYear.sold_after_close`).
-    assert min(priced) >= -0.01
-    assert max(priced) < 5.0
+    # The option refunds every euro of sale KESt, so the sweeps' net sale tax is nil.
+    assert max(map(abs, priced)) < 0.01
