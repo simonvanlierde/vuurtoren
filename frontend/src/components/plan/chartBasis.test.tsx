@@ -89,6 +89,21 @@ describe("the cumulative tax chart", () => {
     expect(html).toContain(`net refund of ${formatEuros(500)}`);
     expect(html).not.toContain("costs you");
   });
+
+  it("calls a net refund a refund for a Dutch household that lived in Austria too", () => {
+    const refund = { ...tax, tax_paid: { investment_tax: [[-100, -400]] } } as ProjectionResponse;
+    const html = en(
+      <CumulativeTaxPanel
+        data={refund}
+        grossSwr={0.04}
+        country="NL"
+        request={{ start: "2040-01-01" }}
+        real={false}
+      />,
+    );
+    expect(html).toContain(`net refund of ${formatEuros(500)}`);
+    expect(html).not.toContain("Box 3 costs you");
+  });
 });
 
 describe("the sensitivity tornado", () => {
