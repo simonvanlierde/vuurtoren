@@ -308,3 +308,38 @@ def test_every_numeric_assumption_override_is_range_checked(name: str, value: fl
     """An unbounded field saved a NaN scenario with a 201 that every projection then 500s on."""
     with pytest.raises(ValueError, match=name):
         check_assumption_overrides({name: value})
+
+
+_BOOL_ASSUMPTIONS = [
+    f.name for f in dataclasses.fields(Assumptions) if type(getattr(Assumptions(), f.name)) is bool
+]
+
+
+@pytest.mark.parametrize("name", _BOOL_ASSUMPTIONS)
+@pytest.mark.parametrize("value", ["false", "true", 0, 1, None])
+def test_a_bool_assumption_override_takes_only_a_real_bool(name: str, value: object) -> None:
+    """`bool("false")` is True, so a string once silently inverted the setting."""
+    with pytest.raises(ValueError, match=name):
+        check_assumption_overrides({name: value})
+
+
+@pytest.mark.parametrize("name", _BOOL_ASSUMPTIONS)
+def test_a_bool_assumption_override_keeps_its_value(name: str) -> None:
+    """A real `false` still turns the setting off (the standard set's frozen allowances)."""
+    applied, _ = apply_scenario(baseline_plan(), _scenario(assumptions={name: False}))
+    assert getattr(applied.assumptions, name) is False
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("state_pension_growth_months_per_decade", "3.0"),
+        ("inflation", "abc"),
+        ("usd_to_eur", "abc"),
+        ("swr", None),
+    ],
+)
+def test_an_ill_typed_assumption_override_names_its_field(name: str, value: object) -> None:
+    """`int("3.0")` fails with a message that names no field; the 422 must say which."""
+    with pytest.raises(ValueError, match=name):
+        check_assumption_overrides({name: value})

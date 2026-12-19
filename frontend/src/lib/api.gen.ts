@@ -973,6 +973,14 @@ export interface components {
              */
             usd_to_eur?: number | string;
             /**
+             * Pension Draw
+             * @description Whether the unlocked pension pots are sold before the other investments, after
+             *     them, or alongside them. See `domain.PensionDraw`.
+             * @default alongside
+             * @enum {string}
+             */
+            pension_draw?: "alongside" | "first" | "last";
+            /**
              * Spending Rule
              * @description See `Assumptions.spending_rule`.
              * @default fixed
@@ -1418,6 +1426,7 @@ export interface components {
              *       "state_pension_growth_months_per_decade": 3,
              *       "index_tax_allowances": true,
              *       "usd_to_eur": "0.851",
+             *       "pension_draw": "alongside",
              *       "spending_rule": "fixed",
              *       "guardrail_band": 0.2,
              *       "guardrail_cut": 0.1
@@ -2222,6 +2231,7 @@ export interface components {
              *       "state_pension_growth_months_per_decade": 3,
              *       "index_tax_allowances": true,
              *       "usd_to_eur": "0.851",
+             *       "pension_draw": "alongside",
              *       "spending_rule": "fixed",
              *       "guardrail_band": 0.2,
              *       "guardrail_cut": 0.1
@@ -2447,6 +2457,7 @@ export interface components {
              *       "state_pension_growth_months_per_decade": 3,
              *       "index_tax_allowances": true,
              *       "usd_to_eur": "0.851",
+             *       "pension_draw": "alongside",
              *       "spending_rule": "fixed",
              *       "guardrail_band": 0.2,
              *       "guardrail_cut": 0.1
@@ -2746,6 +2757,7 @@ export interface components {
              *       "state_pension_growth_months_per_decade": 3,
              *       "index_tax_allowances": true,
              *       "usd_to_eur": "0.851",
+             *       "pension_draw": "alongside",
              *       "spending_rule": "fixed",
              *       "guardrail_band": 0.2,
              *       "guardrail_cut": 0.1
@@ -2865,6 +2877,7 @@ export interface components {
              *       "state_pension_growth_months_per_decade": 3,
              *       "index_tax_allowances": true,
              *       "usd_to_eur": "0.851",
+             *       "pension_draw": "alongside",
              *       "spending_rule": "fixed",
              *       "guardrail_band": 0.2,
              *       "guardrail_cut": 0.1
@@ -2950,6 +2963,7 @@ export interface components {
              *       "state_pension_growth_months_per_decade": 3,
              *       "index_tax_allowances": true,
              *       "usd_to_eur": "0.851",
+             *       "pension_draw": "alongside",
              *       "spending_rule": "fixed",
              *       "guardrail_band": 0.2,
              *       "guardrail_cut": 0.1
@@ -3055,6 +3069,7 @@ export interface components {
              *       "state_pension_growth_months_per_decade": 3,
              *       "index_tax_allowances": true,
              *       "usd_to_eur": "0.851",
+             *       "pension_draw": "alongside",
              *       "spending_rule": "fixed",
              *       "guardrail_band": 0.2,
              *       "guardrail_cut": 0.1

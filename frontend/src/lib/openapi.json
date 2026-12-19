@@ -2502,6 +2502,17 @@
             "description": "Euros per dollar, the assumed yearly average — the rate the IRS mandates for\ntranslating income and creditable foreign taxes. Only a household with a US person\nreads it. See `Assumptions.usd_to_eur`.",
             "default": "0.851"
           },
+          "pension_draw": {
+            "type": "string",
+            "enum": [
+              "alongside",
+              "first",
+              "last"
+            ],
+            "title": "Pension Draw",
+            "description": "Whether the unlocked pension pots are sold before the other investments, after\nthem, or alongside them. See `domain.PensionDraw`.",
+            "default": "alongside"
+          },
           "spending_rule": {
             "type": "string",
             "enum": [
@@ -3468,6 +3479,7 @@
               "state_pension_growth_months_per_decade": 3,
               "index_tax_allowances": true,
               "usd_to_eur": "0.851",
+              "pension_draw": "alongside",
               "spending_rule": "fixed",
               "guardrail_band": 0.2,
               "guardrail_cut": 0.1
@@ -5419,6 +5431,7 @@
               "state_pension_growth_months_per_decade": 3,
               "index_tax_allowances": true,
               "usd_to_eur": "0.851",
+              "pension_draw": "alongside",
               "spending_rule": "fixed",
               "guardrail_band": 0.2,
               "guardrail_cut": 0.1
@@ -5846,6 +5859,7 @@
               "state_pension_growth_months_per_decade": 3,
               "index_tax_allowances": true,
               "usd_to_eur": "0.851",
+              "pension_draw": "alongside",
               "spending_rule": "fixed",
               "guardrail_band": 0.2,
               "guardrail_cut": 0.1
@@ -6318,6 +6332,7 @@
               "state_pension_growth_months_per_decade": 3,
               "index_tax_allowances": true,
               "usd_to_eur": "0.851",
+              "pension_draw": "alongside",
               "spending_rule": "fixed",
               "guardrail_band": 0.2,
               "guardrail_cut": 0.1
@@ -6577,6 +6592,7 @@
               "state_pension_growth_months_per_decade": 3,
               "index_tax_allowances": true,
               "usd_to_eur": "0.851",
+              "pension_draw": "alongside",
               "spending_rule": "fixed",
               "guardrail_band": 0.2,
               "guardrail_cut": 0.1
@@ -6743,6 +6759,7 @@
               "state_pension_growth_months_per_decade": 3,
               "index_tax_allowances": true,
               "usd_to_eur": "0.851",
+              "pension_draw": "alongside",
               "spending_rule": "fixed",
               "guardrail_band": 0.2,
               "guardrail_cut": 0.1
@@ -6965,6 +6982,7 @@
               "state_pension_growth_months_per_decade": 3,
               "index_tax_allowances": true,
               "usd_to_eur": "0.851",
+              "pension_draw": "alongside",
               "spending_rule": "fixed",
               "guardrail_band": 0.2,
               "guardrail_cut": 0.1

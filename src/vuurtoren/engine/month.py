@@ -4,11 +4,12 @@ Flows (steps 1-3), growth (5), housing (6) and the cash-buffer sweep (8), with t
 withdrawal rule that scales spending.
 """
 
+from functools import partial
 from typing import TYPE_CHECKING
 
 import numpy as np
 
-from vuurtoren.domain import CashFlowKind, PlanInput
+from vuurtoren.domain import AccountKind, CashFlowKind, PlanInput
 from vuurtoren.engine.calendar import flow_active
 from vuurtoren.engine.state import _component_of, _FlowState, _Run
 from vuurtoren.engine.tax_year import _book_moves
@@ -253,11 +254,22 @@ def _sweep_cash(run: _Run, when: date, inflation_factor: float, vve_now: float) 
     # a realization tax every ordinary brokerage account is taxed on the way out and is
     # still exactly where cash belongs. Set membership only — the engine still does not
     # know what any treatment string means.
-    moved = apply_sweep(
+    buy_targets = [a for a in sources if a.tax_treatment not in sweep_excluded]
+    # The pension pots `Assumptions.pension_draw` orders: PENSION by kind, or any wrapper
+    # the regime keeps surplus cash out of (a lijfrente held as EQUITY). Kind and set
+    # membership only, as above (invariant 2).
+    pots = [
+        a for a in sources if a.kind is AccountKind.PENSION or a.tax_treatment in sweep_excluded
+    ]
+    rest = [a for a in sources if a not in pots]
+    tiers = {"first": [pots, rest], "last": [rest, pots]}.get(plan.assumptions.pension_draw)
+    # One pass when either group is empty: `apply_sweep` skips its buy pass on no sources.
+    if tiers is None or not pots or not rest:
+        tiers = [sources]
+    sweep = partial(
+        apply_sweep,
         run.balances,
         run.cash_id,
-        sources,
-        buy_targets=[a for a in sources if a.tax_treatment not in sweep_excluded],
         # Once the mortgage is repaid the payment stops leaving cash, so it must stop
         # sizing the buffer too — `payment` is set at purchase and never cleared, and
         # step 6 zeroes only the debit, not the variable.
@@ -272,6 +284,13 @@ def _sweep_cash(run: _Run, when: date, inflation_factor: float, vve_now: float) 
         # `pro_rata` is a SweepOrder member, not a magic value.
         pro_rata=plan.assumptions.cash_sweep_order == "pro_rata",
     )
+    # Every tier but the last only sells: the floor is reached tier by tier, and the
+    # surplus pass runs once, on the last call.
+    moved: dict[int, np.ndarray] = {}
+    for n, tier in enumerate(tiers, start=1):
+        flows = sweep(tier, buy_targets=buy_targets if n == len(tiers) else [])
+        for i, delta in flows.items():
+            moved[i] = moved[i] + delta if i in moved else delta
     for delta in moved.values():
         run.sold[:, run.year_index[when.year]] += np.maximum(-delta, 0.0)
     _book_moves(run, when, moved)

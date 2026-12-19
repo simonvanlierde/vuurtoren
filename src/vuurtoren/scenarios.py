@@ -110,20 +110,34 @@ engine, not to second-guess a plan."""
 
 
 def check_assumption_overrides(patch: dict[str, object]) -> None:
-    """Refuse an unknown assumption field, or a rate outside `ASSUMPTION_RANGES`."""
+    """Refuse an unknown field, an out-of-range rate, or a value `Assumptions` refuses.
+
+    The ranges are `ASSUMPTION_RANGES`; `Assumptions.__post_init__` refuses an unknown choice.
+    """
     unknown = set(patch) - {f.name for f in dataclasses.fields(Assumptions)}
     if unknown:
         msg = f"unknown assumptions override field(s): {sorted(unknown)}"
         raise ValueError(msg)
+    defaults = Assumptions()
     for name, (lo, hi) in ASSUMPTION_RANGES.items():
+        if name not in patch:
+            continue
+        value = float(_coerce(name, getattr(defaults, name), patch[name]))  # ty: ignore[invalid-argument-type]
         # `not lo <= v <= hi` also refuses NaN, which compares false to everything.
-        if name in patch and not lo <= float(str(patch[name])) <= hi:
+        if not lo <= value <= hi:
             msg = f"{name} must be between {lo} and {hi}, got {patch[name]}"
             raise ValueError(msg)
+    # Building the patched dataclass runs its own checks, so a choice no projection
+    # accepts (`pension_draw: "never"`) is refused here, at save or import, not on every run.
+    _apply_patch(defaults, patch)
 
 
 def _apply_assumptions(assumptions: Assumptions, patch: dict[str, object]) -> Assumptions:
     check_assumption_overrides(patch)
+    return _apply_patch(assumptions, patch)
+
+
+def _apply_patch(assumptions: Assumptions, patch: dict[str, object]) -> Assumptions:
     # Assumptions is a plain dataclass of float/int/bool/str/Decimal; the override group
     # arrives untyped from JSON. Coerce each value to the field's existing type so
     # the engine's float arithmetic never meets a Decimal.
@@ -132,14 +146,26 @@ def _apply_assumptions(assumptions: Assumptions, patch: dict[str, object]) -> As
     # and yields 0.8599999999999999866773237045... — the exact loss of precision
     # invariant #4 exists to prevent, on a field (`usd_to_eur`) that translates every US
     # figure in the projection.
-    coerced = {k: _coerce(getattr(assumptions, k), v) for k, v in patch.items()}
+    coerced = {k: _coerce(k, getattr(assumptions, k), v) for k, v in patch.items()}
     return dataclasses.replace(assumptions, **coerced)
 
 
-def _coerce(current: object, value: object) -> object:
-    """Cast an override to the type the assumption already holds. See `_apply_assumptions`."""
+def _coerce(name: str, current: object, value: object) -> object:
+    """Cast override `name` to the type the assumption already holds. See `_apply_patch`.
+
+    A bool takes only a real bool: `bool("false")` is True, so casting would invert it.
+    """
     target = type(current)
-    return target(str(value)) if target is Decimal else target(value)
+    if target is bool:
+        if not isinstance(value, bool):
+            msg = f"{name} must be true or false, got {value!r}"
+            raise ValueError(msg)
+        return value
+    try:
+        return target(str(value)) if target is Decimal else target(value)
+    except (ValueError, TypeError, ArithmeticError) as exc:
+        msg = f"{name} must be a {target.__name__}, got {value!r}"
+        raise ValueError(msg) from exc
 
 
 def apply_scenario(plan: PlanInput, scenario: Scenario) -> tuple[PlanInput, TaxOverrides]:

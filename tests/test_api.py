@@ -678,6 +678,43 @@ def test_monte_carlo_reports_how_often_the_guardrail_cut_spending(client: TestCl
         assert client.post("/api/project", json={**req, "assumptions": bad}).status_code == 422
 
 
+def test_project_draws_the_pension_in_the_requested_order(client: TestClient) -> None:
+    """`pension_draw` reaches the engine; an unknown order is a 422, not a 500."""
+    hh_id = _seed_projectable_household(client)
+    person = client.get("/api/people").json()[0]["id"]
+    client.post(
+        "/api/accounts",
+        json={
+            "household_id": hh_id,
+            "owner_person_id": person,
+            "name": "Lijfrente",
+            "kind": "pension",
+            "tax_treatment": "nl.box1_pension",
+            "manual_value": "100000.00",
+            "liquid_from": "2020-01-01",
+        },
+    )
+    client.post(
+        "/api/cash-flows",
+        json={
+            "household_id": hh_id,
+            "label": "Living",
+            "amount_monthly": "3000",
+            "kind": "expense",
+        },
+    )
+
+    def pension_after_a_year(draw: str) -> float:
+        req = {"start": "2026-01-01", "assumptions": {"pension_draw": draw}}
+        resp = client.post("/api/project", json=req)
+        assert resp.status_code == 200, resp.text
+        return resp.json()["components"]["pension"][0][12]
+
+    assert pension_after_a_year("first") < pension_after_a_year("last")
+    bad = {"start": "2026-01-01", "assumptions": {"pension_draw": "never"}}
+    assert client.post("/api/project", json=bad).status_code == 422
+
+
 def test_solve_success_goal_honours_the_bequest_floor(client: TestClient) -> None:
     """The success goal counts the floor the way /api/project does."""
     hh_id = _seed_projectable_household(client)
@@ -1206,6 +1243,19 @@ def test_import_rejects_bad_tax_price_years(
     }
     assert client.delete(f"/api/households/{hh_id}/all").status_code == 204
     assert client.post("/api/import", json=doc).status_code == 422
+    assert client.get("/api/households").json() == []
+
+
+@pytest.mark.parametrize("field", ["pension_draw", "spending_rule", "cash_sweep_order"])
+def test_import_rejects_an_unknown_assumption_choice(client: TestClient, field: str) -> None:
+    """A saved choice no projection accepts is a 422 at import, not a 400 on every run."""
+    hh_id = _seed_rich_household(client)
+    doc = client.get("/api/export").json()
+    doc["scenarios"][0]["overrides"]["assumptions"] = {field: "never"}
+    assert client.delete(f"/api/households/{hh_id}/all").status_code == 204
+    resp = client.post("/api/import", json=doc)
+    assert resp.status_code == 422
+    assert field in resp.text
     assert client.get("/api/households").json() == []
 
 

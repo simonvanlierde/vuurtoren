@@ -383,7 +383,7 @@ msgid "plan.assumptions.reset"
 msgstr "Reset to defaults"
 
 msgid "plan.assumptions.more"
-msgstr "Display and sharing"
+msgstr "More settings"
 
 msgid "plan.assumptions.inflation"
 msgstr "Inflation"
@@ -414,6 +414,21 @@ msgstr "Cut when the withdrawal rate rises by"
 
 msgid "plan.assumptions.guardrailCut"
 msgstr "Cut spending by"
+
+msgid "plan.assumptions.pensionDraw"
+msgstr "Pension draw order"
+
+msgid "plan.assumptions.pensionDrawHint"
+msgstr "When spending needs more than your cash, this decides whether a pension you can already draw is sold before your other investments, after them, or together with them. Pension payouts and other investments are usually taxed differently, so the order changes which tax you pay in which year."
+
+msgid "plan.assumptions.pensionDrawAlongside"
+msgstr "Together with other investments"
+
+msgid "plan.assumptions.pensionDrawFirst"
+msgstr "Before other investments"
+
+msgid "plan.assumptions.pensionDrawLast"
+msgstr "After other investments"
 
 msgid "plan.assumptions.bequestFloor"
 msgstr "Bequest floor (€)"

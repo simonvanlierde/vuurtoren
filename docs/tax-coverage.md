@@ -90,6 +90,10 @@ kortingen phase out on Box 1 income only, not on Box 3 income, and the
 alleenstaande-ouderenkorting is not included. A lijfrente premium is not deducted on the
 way in, so a plan that pays into a lijfrente and draws it later overstates the tax.
 
+A withdrawal happens when spending needs more than your cash holds. You choose whether an
+unlocked pension or lijfrente is drawn before your other investments, after them, or
+together with them (the default). The plan does not pick the order that pays the least tax.
+
 ## Tax on an Austrian pension withdrawal
 
 In Austria a pension payout is Einkommensteuer income at the [§ 33 EStG](https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10004570&Paragraf=33)

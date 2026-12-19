@@ -28,7 +28,7 @@ describe("SpendingCuts", () => {
 });
 
 describe("AssumptionsRail guardrail", () => {
-  const plan = (guardrail: boolean) =>
+  const plan = (guardrail: boolean, pensionPot = false) =>
     ({
       inflation: 0.02,
       swr: 0.04,
@@ -39,6 +39,8 @@ describe("AssumptionsRail guardrail", () => {
       assumptionsAreDefault: !guardrail,
       realTerms: false,
       minEndNetWorth: "",
+      pensionDraw: "alongside",
+      pensionPot,
     }) as unknown as ReturnType<typeof usePlanState>;
 
   it("shows the cut and the line only while the guardrail is on", () => {
@@ -49,5 +51,10 @@ describe("AssumptionsRail guardrail", () => {
     const on = wrap(<AssumptionsRail plan={plan(true)} />);
     expect(on).toContain("Cut when the withdrawal rate rises by");
     expect(on).toContain("Cut spending by");
+  });
+
+  it("offers the pension draw order only to a household with a pension pot", () => {
+    expect(wrap(<AssumptionsRail plan={plan(false)} />)).not.toContain("Pension draw order");
+    expect(wrap(<AssumptionsRail plan={plan(false, true)} />)).toContain("Pension draw order");
   });
 });
