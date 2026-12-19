@@ -25,6 +25,7 @@ from .domain import (
     ExpenseChange,
     IncomeChange,
     Milestone,
+    Retire,
     Scenario,
     ScenarioOverrides,
     TaxOverrides,
@@ -354,7 +355,8 @@ class RetirementResult:
     retire_date: date | None
     achieved: float | None
     fi_date: date | None
-    """The 4%-rule FI date from the same run, for the UI to show *beside* this one.
+    """The FI date (the plan's SWR) of the retired plan on its expected path, the
+    deterministic run, for the UI to show *beside* this one.
 
     They answer different questions and routinely disagree: `fi_date` is net worth
     crossing `fire_number`, `retire_date` is the simulated date that clears a chosen
@@ -380,8 +382,10 @@ def retire_at(
     quoted in the euros of the retirement month). `residual_monthly=0` is full
     retirement and a positive figure is baristaFIRE, one code path rather than two;
     joint flows keep flowing, and so does owned income whose first payment falls in or
-    after the retirement month (their own AOW). A flow that ended before it is left alone. Nothing
-    to retire from returns the plan untouched rather than dividing by zero.
+    after the retirement month (their own AOW). A flow that ended before it is left alone,
+    and so is one a stored `Retire` already stopped by then: the engine stops it by id at
+    runtime, so its residual copy would otherwise pay again. Nothing to retire from
+    returns the plan untouched rather than dividing by zero.
 
     `PlanInput` carries `start`, not a month list, so the date is arithmetic: no
     projection happens here, which matters because this runs on every bisection step.
@@ -389,11 +393,13 @@ def retire_at(
     zero = plan.start.year * 12 + (plan.start.month - 1) + month_index
     on_date = date(zero // 12, zero % 12 + 1, 1)
     after = date((zero + 1) // 12, (zero + 1) % 12 + 1, 1)
+    stopped = _stopped_by_retire(plan, on_date)
     owned = [
         f
         for f in plan.cash_flows
         if f.kind is CashFlowKind.INCOME
         and f.owner_person_id in person_ids
+        and f.id not in stopped
         # Running before the retirement month: not a job that already ended, and not
         # income (their own AOW) whose first payment falls in or after it.
         and pays_before(f, on_date)
@@ -426,6 +432,50 @@ def retire_at(
     ]
     flows = [ended.get(f.id, f) for f in plan.cash_flows] + list(residual.values())
     return replace(plan, cash_flows=flows, milestones=[*plan.milestones, *added])
+
+
+def _stopped_by_retire(plan: PlanInput, by: date) -> set[int]:
+    """Income flows a stored `Retire` already stopped by `by`'s month.
+
+    The engine's rule (`_fire_milestone`): the person's own income first paying before
+    the month the milestone fires in.
+    """
+    people = {p.id: p for p in plan.people}
+    stopped: set[int] = set()
+    for m in plan.milestones:
+        if not isinstance(m.params, Retire):
+            continue
+        if m.on_date is not None:
+            fire = m.on_date.replace(day=1)
+        elif (person := people.get(m.age_person_id or 0)) and m.age_years is not None:
+            fire = date(person.birth_date.year + m.age_years, person.birth_date.month, 1)
+        else:
+            continue  # The engine refuses it with a reason; nothing to stop here.
+        if fire <= by:
+            stopped.update(
+                f.id
+                for f in plan.cash_flows
+                if f.kind is CashFlowKind.INCOME
+                and f.owner_person_id == m.params.person_id
+                and pays_before(f, fire)
+            )
+    return stopped
+
+
+def _expected_fi_date(
+    plan: PlanInput,
+    month_index: int,
+    *,
+    person_ids: list[int],
+    residual_monthly: Decimal,
+    tax_overrides: TaxOverrides | None,
+) -> date | None:
+    """The FI date of the retired plan on its expected (deterministic) path.
+
+    The run a printed report shows, rather than one random Monte Carlo path.
+    """
+    retired = retire_at(plan, month_index, person_ids=person_ids, residual_monthly=residual_monthly)
+    return project(retired, n_runs=1, tax_overrides=tax_overrides).fire.fi_dates[0]
 
 
 def _check_people(plan: PlanInput, person_ids: list[int]) -> None:
@@ -540,7 +590,13 @@ def solve_retirement(
     return RetirementResult(
         retire_date=months[hi],
         achieved=best.success_probability(),
-        fi_date=best.fire.fi_dates[0],
+        fi_date=_expected_fi_date(
+            plan,
+            hi,
+            person_ids=person_ids,
+            residual_monthly=residual_monthly,
+            tax_overrides=tax_overrides,
+        ),
         converged=True,
     )
 
@@ -572,7 +628,13 @@ def retirement_success(
     return RetirementResult(
         retire_date=months[idx],
         achieved=proj.success_probability(),
-        fi_date=proj.fire.fi_dates[0],
+        fi_date=_expected_fi_date(
+            plan,
+            idx,
+            person_ids=person_ids,
+            residual_monthly=residual_monthly,
+            tax_overrides=tax_overrides,
+        ),
         converged=True,
     )
 

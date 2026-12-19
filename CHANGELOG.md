@@ -16,6 +16,14 @@ All notable changes to vuurtoren are listed here. The format follows
   solver found and its odds, and the plan as it is against stopping on that date, every ten
   years in today's euros. `/api/project` takes a `retire` field to run that second plan.
 
+### Fixed
+
+- Early retirement no longer pays a residual income from a salary a stored Retire milestone
+  already stopped, so a later retirement date cannot read richer than the plan.
+- The FI date shown beside the early-retirement answer is the retired plan's expected path,
+  not one random simulated path, and names the plan's own withdrawal rate instead of 4%.
+- A negative income after stopping (`residual_monthly`) is refused with a 422.
+
 ## [0.4.0] - 2026-12-12
 
 ### Upgrading

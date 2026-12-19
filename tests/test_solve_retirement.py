@@ -21,6 +21,7 @@ from vuurtoren.domain import (
     IncomeChange,
     Milestone,
     Person,
+    Retire,
 )
 from vuurtoren.engine import project, projection_months
 from vuurtoren.solve import _retirement_run, retire_at, retirement_success, solve_retirement
@@ -379,7 +380,10 @@ def test_a_single_run_retirement_is_the_deterministic_projection() -> None:
 
 
 def test_a_seeded_retirement_is_the_seeded_monte_carlo() -> None:
-    """Both modes report the success of `n_runs` seeded runs at the date, and run 0's FI date."""
+    """Both modes report the success of `n_runs` seeded runs at the date.
+
+    The FI date is the retired plan's expected path, the one a printed report shows.
+    """
     plan = _plan()
     at = retirement_success(
         plan, at_month=180, n_runs=40, seed=3, person_ids=[1], residual_monthly=Decimal(0)
@@ -390,7 +394,9 @@ def test_a_seeded_retirement_is_the_seeded_monte_carlo() -> None:
     success = runs.success_probability()
     assert at.achieved == success
     assert 0.0 < success < 1.0  # a month where the runs disagree, so the seed matters
-    assert at.fi_date == runs.fire.fi_dates[0]
+    expected = project(retire_at(plan, 180, person_ids=[1], residual_monthly=Decimal(0)))
+    assert at.fi_date == expected.fire.fi_dates[0]
+    assert at.fi_date != runs.fire.fi_dates[0]  # run 0 is one random path, not this one
     solved = solve_retirement(
         plan, probability=0.5, n_runs=40, seed=3, person_ids=[1], residual_monthly=Decimal(0)
     )
@@ -400,7 +406,30 @@ def test_a_seeded_retirement_is_the_seeded_monte_carlo() -> None:
         retire_at(plan, month, person_ids=[1], residual_monthly=Decimal(0)), n_runs=40, seed=3
     )
     assert solved.achieved == runs.success_probability()
-    assert solved.fi_date == runs.fire.fi_dates[0]
+    expected = project(retire_at(plan, month, person_ids=[1], residual_monthly=Decimal(0)))
+    assert solved.fi_date == expected.fire.fi_dates[0]
+
+
+@pytest.mark.parametrize("stored", [date(2030, 1, 1), date(2036, 3, 1)])
+def test_a_stored_retire_leaves_no_income_to_cut(stored: date) -> None:
+    """Retiring after a stored Retire revives none of the stopped salary as residual.
+
+    The engine stops it at runtime, in the solver as in a report.
+    """
+    plan = _plan()
+    retire = Milestone(
+        id=9,
+        household_id=1,
+        label="Retire",
+        on_date=stored,
+        params=Retire(person_id=1),
+    )
+    plan = replace(plan, milestones=[retire])
+    month = _month_of(plan, date(2036, 3, 1))
+    assert retire_at(plan, month, person_ids=[1], residual_monthly=Decimal(1000)) == plan
+    later = retire_at(plan, month - 1, person_ids=[1], residual_monthly=Decimal(1000))
+    # A month before the stored stop there is still a salary to cut.
+    assert (later == plan) is (stored < date(2036, 3, 1))
 
 
 def test_retirement_solves_apply_the_tax_overrides() -> None:
