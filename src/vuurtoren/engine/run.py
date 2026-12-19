@@ -28,7 +28,7 @@ from vuurtoren.engine.month import _apply_flows, _grow, _pay_housing, _sweep_cas
 from vuurtoren.engine.state import _COMPONENTS, _FlowState, _Home, _Run, _TaxYear
 from vuurtoren.engine.tax_year import (
     _close_tax_year,
-    _settle_sale_refund,
+    _settle_refund,
     _true_up_withdrawal_tax,
 )
 from vuurtoren.returns import ReturnsProvider, fixed_returns, gaussian_returns
@@ -226,7 +226,7 @@ def project(
             _sweep_cash(run, when, inflation_factor, vve_now)
         if when.month == 12:
             _true_up_withdrawal_tax(run, when.year)
-            _settle_sale_refund(run, when.year)
+            _settle_refund(run, when.year)
             run.tax_year.close_payouts()
         # 9: record — closing position for month `when`, at record index i + 1
         # (index 0 holds the opening position, recorded by `_open_run`).

@@ -1093,8 +1093,8 @@ def _salary_spent(owner: int | None, monthly: int = 8_000) -> list[CashFlow]:
 
 
 def _net(regime: ATTaxRegime, s: YearState, cfg: ATTaxConfig) -> np.ndarray:
-    """The year's KESt after the option: the annual charge less the sale KESt it refunds."""
-    return regime.annual_investment_tax(s, cfg) - regime.annual_sale_refund(s, cfg)
+    """The year's KESt after the option: the annual charge less what the option refunds."""
+    return regime.annual_investment_tax(s, cfg) - sum(regime.annual_refund(s, cfg))
 
 
 def _person_state(
@@ -1724,6 +1724,87 @@ def test_a_rebalance_s_tax_is_what_it_adds_to_the_years_net_sale_tax(
     run = _project_keeping_run(_loss_then_gain(rebalance=True), monkeypatch)
     assert run.tax_paid["withdrawal_tax"][0, 0] == pytest.approx(0.0, abs=0.01)
     assert run.rebalance_tax[0, 0] == pytest.approx(0.0, abs=0.01)
+
+
+def _rebalance_then_maybe_leave(*, leave: bool) -> PlanInput:
+    """A March rebalance from 1:4 to 20% equity at a gain, and perhaps a June move to NL."""
+
+    def held(i: int, kind: AccountKind, treatment: str, value: int, basis: int) -> Account:
+        return Account(
+            id=i,
+            household_id=1,
+            name=f"a{i}",
+            kind=kind,
+            tax_treatment=treatment,
+            owner_person_id=1,
+            manual_value=Decimal(value),
+            cost_basis=Decimal(basis),
+            return_assumption=0.0,
+        )
+
+    milestones = [
+        Milestone(
+            id=1,
+            household_id=1,
+            label="glide",
+            on_date=date(2026, 3, 1),
+            params=Rebalance(equity_share=Decimal("0.2")),
+        )
+    ]
+    if leave:
+        retag = {1: "nl.box3_bank", 2: "nl.box3_investment", 3: "nl.box3_investment"}
+        milestones.append(
+            Milestone(
+                id=2,
+                household_id=1,
+                label="leave",
+                on_date=date(2026, 6, 1),
+                params=ChangeTaxResidence(country="NL", retag=retag),
+            )
+        )
+    return PlanInput(
+        household=Household(id=1, name="T", tax_country="AT"),
+        people=[Person(id=1, household_id=1, name="A", birth_date=date(1970, 1, 1))],
+        accounts=[
+            held(1, AccountKind.CASH, "at.none", 0, 0),
+            held(2, AccountKind.EQUITY, INVESTMENT, 200_000, 80_000),
+            held(3, AccountKind.BOND, INVESTMENT, 50_000, 50_000),
+        ],
+        cash_flows=[
+            *_salary_spent(1, monthly=6000)[:1],
+            CashFlow(
+                id=2,
+                household_id=1,
+                owner_person_id=1,
+                label="living",
+                amount_monthly=Decimal(3000),
+                kind=CashFlowKind.EXPENSE,
+                inflation_linked=False,
+            ),
+        ],
+        milestones=milestones,
+        start=date(2026, 1, 1),
+        assumptions=Assumptions(
+            inflation=0.0, cash_buffer_mode="fixed", cash_buffer_fixed=Decimal(0)
+        ),
+    )
+
+
+@pytest.mark.parametrize("leave", [False, True], ids=["stays", "leaves in June"])
+def test_a_rebalance_keeps_its_kest_when_the_household_leaves_austria(
+    leave: bool,  # noqa: FBT001
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The rebalance's KESt is its own whether or not a move follows it in the year.
+
+    Recharged at December by the Dutch regime, which taxes no sale, the Austrian pool
+    kept its whole charge with and without the rebalance: rebalance_tax 0 and the
+    sweep's sales priced at 25,451.
+    """
+    run = _project_keeping_run(_rebalance_then_maybe_leave(leave=leave), monkeypatch)
+    rebalance = run.rebalance_tax[0, 0]
+    assert rebalance == pytest.approx(24_750.0, abs=0.01)  # 27.5% of 90,000 gain
+    assert run.tax_paid["withdrawal_tax"][0, 0] - rebalance < 1_000.0
 
 
 def test_a_loss_sold_after_the_close_is_not_refunded_twice() -> None:

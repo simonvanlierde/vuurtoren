@@ -72,7 +72,7 @@ def _close_tax_year(run: _Run, when: date) -> None:
         )
         due = run.tax_paid["investment_tax"][:, yi]
         run.rebalance_annual_tax[:, yi] = due - regime.annual_investment_tax(without)
-    # The sale refund waits for the year's last sale: `_settle_sale_refund`.
+    # The refund waits for the year's last sale: `_settle_refund`.
     run.closing_states = (s, without)
     run.tax_paid["housing_adjustment"][:, yi] = regime.annual_housing_adjustment(s)
     # The drag is a what-if on this year's state, so it needs the carry `close_year` read
@@ -266,19 +266,21 @@ def _pool_due(
     )
 
 
-def _settle_sale_refund(run: _Run, year: int) -> None:
-    """Book the regime's sale refund and the rebalance's share of the year's sale tax.
+def _settle_refund(run: _Run, year: int) -> None:
+    """Book what the regime gives back for the year, and the rebalance's share of the tax.
 
     Runs after the true-up, once the year's last sale (December's post-close sweep) is in
-    the pools, so the refund reads the pools as finally charged and can never give back
-    more than they took (`TaxRegime.annual_sale_refund`).
+    the pools, and asks the regime once (`TaxRegime.annual_refund`): the annual part
+    comes off the year's investment tax and the sale part off its withdrawal tax. One
+    comparison on the final pools, so the two parts can never add to more or less than
+    the election saves, and neither can give back more than its charge took.
 
-    The rebalance's share is the year's net sale tax less what it would have been
-    without the rebalance, on one basis: every taxed pool recharged without the
-    rebalance's gains and withdrawals, and the refund recomputed on those pools. Split by
-    the order of sales instead, a rebalance loss before a sweep gain took the tax and
-    left the sweep a negative one. Pools a later move left untaxed keep their charge on
-    both sides.
+    The rebalance's share is the year's net tax less what it would have been without
+    the rebalance, on that same basis: every taxed pool recharged without the
+    rebalance's gains and withdrawals, and the refund asked again on those pools. Split
+    by the order of sales instead, a rebalance loss before a sweep gain took the tax and
+    left the sweep a negative one. A pool a move left untaxed takes the rebalance's part
+    as the old regime priced it at the move.
     """
     if run.closing_states is None:
         return
@@ -286,9 +288,10 @@ def _settle_sale_refund(run: _Run, year: int) -> None:
     run.closing_states = None
     ty = run.tax_year
     yi = run.year_index[year]
-    refund = run.regime.annual_sale_refund(replace(s, by_owner=ty.pool_gains(s.by_owner)))
-    run.tax_paid["withdrawal_tax"][:, yi] -= refund
-    run.balances[run.cash_id] += refund
+    on_holdings, on_sales = run.regime.annual_refund(replace(s, by_owner=ty.pool_gains(s.by_owner)))
+    run.tax_paid["investment_tax"][:, yi] -= on_holdings
+    run.tax_paid["withdrawal_tax"][:, yi] -= on_sales
+    run.balances[run.cash_id] += on_holdings + on_sales
     if without is None:
         return
     taxed = run.regime.withdrawal_taxed_treatments()
@@ -297,15 +300,31 @@ def _settle_sale_refund(run: _Run, year: int) -> None:
         (
             _pool_due(run, key, year, without_rebalance=True)
             if key[0] in taxed
-            else ty.withdrawal_tax_charged[key]
-            for key in ty.withdrawal_tax_charged
+            else paid - ty.rebalance_charge_at_move.get(key, 0.0)
+            for key, paid in ty.withdrawal_tax_charged.items()
         ),
         start=np.zeros(run.n_runs),
     )
-    refund_without = run.regime.annual_sale_refund(
+    holdings_without, sales_without = run.regime.annual_refund(
         replace(without, by_owner=ty.pool_gains(without.by_owner, without_rebalance=True))
     )
-    run.rebalance_tax[:, yi] = (charged - refund) - (charged_without - refund_without)
+    run.rebalance_tax[:, yi] = (charged - on_sales) - (charged_without - sales_without)
+    run.rebalance_annual_tax[:, yi] -= on_holdings - holdings_without
+
+
+def _price_rebalance_at_move(run: _Run, year: int, new_taxed: frozenset[str]) -> None:
+    """Keep the rebalance's part of each pool the new regime will not tax.
+
+    Called before the move, while the old regime can still price the pool without the
+    rebalance; at December the new regime cannot, and the whole charge would read as
+    the sweep's.
+    """
+    ty = run.tax_year
+    for key, paid in ty.withdrawal_tax_charged.items():
+        if key in ty.rebalance_pool_gain and key[0] not in new_taxed:
+            ty.rebalance_charge_at_move[key] = paid - _pool_due(
+                run, key, year, without_rebalance=True
+            )
 
 
 def _charge_pool(run: _Run, key: _SaleKey, year: int) -> None:

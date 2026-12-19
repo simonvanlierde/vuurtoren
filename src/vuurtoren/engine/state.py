@@ -219,7 +219,10 @@ class _TaxYear:
     rebalance_pool_gain: dict[_SaleKey, np.ndarray] = field(init=False)
     rebalance_pool_withdrawn: dict[_SaleKey, np.ndarray] = field(init=False)
     """The part of `realized_gain` and `withdrawn` that rebalancing sold, per sale pool, so
-    the year's sale tax can be priced without the rebalance (`_settle_sale_refund`)."""
+    the year's sale tax can be priced without the rebalance (`_settle_refund`)."""
+    rebalance_charge_at_move: dict[_SaleKey, np.ndarray] = field(init=False)
+    """The rebalance's part of the charge on each pool a move left untaxed, priced by the
+    old regime at the move (`_price_rebalance_at_move`): the new one cannot recharge it."""
 
     def __post_init__(self) -> None:
         self._reset()
@@ -255,6 +258,7 @@ class _TaxYear:
         self.withdrawal_tax_charged = {}
         self.rebalance_pool_gain = {}
         self.rebalance_pool_withdrawn = {}
+        self.rebalance_charge_at_move = {}
 
     def reopen_base(self, invested: np.ndarray) -> None:
         """Re-open the actual-return base mid-year, as on a change of residence."""
@@ -275,7 +279,7 @@ class _TaxYear:
         The pools are what the year's withdrawal tax was charged on: keyed by the
         treatment at the sale, so a sale before a move stays under the old country's key,
         and closed only after December's post-close sweep, which sells into the closing
-        year. A regime that gives back tax charged on sales (`annual_sale_refund`) can
+        year. A regime that gives back tax charged on sales (`annual_refund`) can
         therefore never give back more than was charged. A citizenship overlay keeps the
         per-account `realized_gain_by_account`.
         """
@@ -524,7 +528,7 @@ class _Run:
     depends on the cash buffer, which the engine does not attribute."""
     closing_states: tuple[YearState, YearState | None] | None = None
     """The year just closed, and the same year without its rebalance (None without one),
-    kept from the close until `_settle_sale_refund` books the sale refund."""
+    kept from the close until `_settle_refund` books the year's refund."""
     rebalance_annual_tax: np.ndarray = field(init=False)
     """Per run and tax year, the part of the annual tax owed on gains rebalancing
     realized (a US person's tax on the sale, say). Left out of the guardrail for the

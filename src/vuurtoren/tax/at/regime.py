@@ -16,7 +16,7 @@ fund, Austria's higher purchase costs, and the Regelpensionsalter.
    Model it by quoting a net return.
 2. The Regelbesteuerungsoption (§ 27a Abs 5 EStG) is modelled: each adult pays the
    tariff instead of KESt on all their special-rate capital income when that is cheaper
-   (`ATTaxRegime._option_saving`). Which way each gap bends the answer:
+   (`ATTaxRegime.annual_refund`). Which way each gap bends the answer:
 
    - The tariff has no Absetzbetraege, and take-home income is grossed up through it
      without them, which reads the other income too high. Both make the option win too
@@ -25,10 +25,16 @@ fund, Austria's higher purchase costs, and the Regelpensionsalter.
      reads too cheap: **understates**. Nor is the refund limited where the person passes
      on an Alleinverdiener- or Kinderabsetzbetrag: **understates**.
    - A child's own account keeps the flat rate, though a child could elect: **overstates**.
-   - The refund is paid in December by the regime of the day, the annual part at the
-     close and the sale part after the year's last sale, against the KESt charged on
-     the person's sales that year (`annual_sale_refund`). A household that leaves
-     Austria mid-year loses the Austrian months' refund: **overstates**.
+   - The refund is worked out once, in December after the year's last sale, by the
+     regime of the day, and split over the annual and the sale KESt (`annual_refund`).
+     A household that leaves Austria mid-year loses the Austrian months' refund:
+     **overstates**.
+   - The December sweep that pays the year's tax sells before the refund comes back, so
+     it sells up to the refund too much and holds the rest as cash into January:
+     **overstates**, and small.
+   - The US foreign tax credit and the plan's tax-drag figure read the annual KESt
+     before the refund. The credit is then too large, which **understates** a US
+     person's tax; the drag **overstates**.
    - In a move year the whole year's other income is compared with the fund income and
      interest since the move plus the year's sales on Austrian treatments: **either**.
    - Losses are netted inside the option; outside it see 9.
@@ -110,15 +116,17 @@ _LIMITATIONS = (
             "goedkoper is dan KESt. Het tarief rekent zonder Absetzbetraege (te hoog). "
             "Uitkeringen uit een Pensionskasse tellen niet mee en de grens bij een "
             "Alleinverdiener- of Kinderabsetzbetrag ontbreekt (te laag). Wie halverwege het "
-            "jaar uit Oostenrijk vertrekt, krijgt de teruggave niet (te hoog). In het jaar "
-            "van een verhuizing kan het beide kanten op."
+            "jaar uit Oostenrijk vertrekt, krijgt de teruggave niet (te hoog). De verkoop in "
+            "december die de belasting betaalt, verkoopt tot de teruggave te veel (te hoog, "
+            "klein). In het jaar van een verhuizing kan het beide kanten op."
         ),
         en=(
             "The Regelbesteuerungsoption (§ 27a Abs 5 EStG) takes the tariff when it beats "
             "KESt. The tariff leaves out the Absetzbetraege (too high). Pensionskasse "
             "payouts are not counted and the Alleinverdiener- or Kinderabsetzbetrag limit is "
-            "missing (too low). Leaving Austria mid-year loses the refund (too high). In a "
-            "move year it can go either way."
+            "missing (too low). Leaving Austria mid-year loses the refund (too high). The "
+            "December sale that pays the tax sells up to the refund too much (too high, "
+            "small). In a move year it can go either way."
         ),
     ),
     Limitation(
@@ -449,21 +457,16 @@ class ATTaxRegime:
 
         Securities are charged at 27.5% and deposits at 25%, on the deposit's whole
         value growth for the year. Each owner's bases are their own (`_owner_bases`): a
-        holder's lump-sum estimate is not reduced by another's falling fund. Less what
-        the Regelbesteuerungsoption saves (`_option_saving`), which can make the year a
-        refund.
+        holder's lump-sum estimate is not reduced by another's falling fund. What the
+        Regelbesteuerungsoption gives back is `annual_refund`'s, once the year's last sale
+        is in.
         """
-        kest = sum(
+        return sum(
             (_kest(*_owner_bases(maps, cfg), cfg) for maps in s.by_owner.values()),
             start=np.zeros_like(s.home_value),
         )
-        return kest - self._option_saving(s, cfg)[0]
 
-    def annual_sale_refund(self, s: YearState, cfg: ATTaxConfig) -> np.ndarray:
-        """The sale KESt the Regelbesteuerungsoption gives back: see `_option_saving`."""
-        return self._option_saving(s, cfg)[1]
-
-    def _option_saving(self, s: YearState, cfg: ATTaxConfig) -> tuple[np.ndarray, np.ndarray]:
+    def annual_refund(self, s: YearState, cfg: ATTaxConfig) -> tuple[np.ndarray, np.ndarray]:
         """What the Regelbesteuerungsoption (§ 27a Abs 5 EStG) saves: (annual, sale) parts.
 
         Per adult, because each person is assessed on their own: the tariff on all of
@@ -478,8 +481,8 @@ class ATTaxRegime:
         The KESt side is what the year charged: the annual bases and each sale pool's
         gain, floored per pool as the depot bank does. The tariff side nets the 27.5%
         income first, so a sale loss offsets the year's dividends (§ 27 Abs 8 EStG); bank
-        interest is never offset. The saving is at most the KESt charged, and the sale
-        part of it comes back as a refund at the close. In a year the projection covers
+        interest is never offset. The saving is at most the KESt charged, and is split
+        over the annual and the sale KESt in proportion to each. In a year the projection covers
         only in part, the other income is annualised to place the person in the right
         band; the capital income is the year's own, as a sale happens once whatever the
         months.

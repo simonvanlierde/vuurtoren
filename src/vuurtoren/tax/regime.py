@@ -236,13 +236,15 @@ class TaxRegime[ConfigT: TaxConfigBase](Protocol):
         """
         ...
 
-    def annual_sale_refund(self, s: YearState, cfg: ConfigT) -> np.ndarray:
-        """Withdrawal tax charged on the year's sales that the year's close gives back.
+    def annual_refund(self, s: YearState, cfg: ConfigT) -> tuple[np.ndarray, np.ndarray]:
+        """Tax the year charged that an election after the year gives back: (annual, sale).
 
-        Austria's Regelbesteuerungsoption is assessed once the year is over, and can
-        hand back KESt already withheld on sales. It is the sale tax's own correction, so
-        the engine books it against the year's withdrawal tax, not the annual charge:
-        anything that prices the tax on what a sale raised sees the net figure. Zero for a
+        Austria's Regelbesteuerungsoption is assessed once the year is over, and can hand
+        back KESt charged at the close (the annual part) and withheld on sales (the sale
+        part). The engine asks once, after the year's last sale, with each owner's
+        realized gains read from the year's sale pools, and books each part against its
+        own charge: anything that prices the tax on what a sale raised sees the net
+        figure. Each part is at least zero and at most what its charge took. Zeros for a
         regime with no such election.
         """
         ...

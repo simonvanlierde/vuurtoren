@@ -135,10 +135,11 @@ offset, though an Austrian bank does it for you during the year, so a year with 
 sale loss and dividends can read too high. A jointly held account is split equally over the
 adults (18 or older by the end of the year). In a first year that starts after January,
 the other income is scaled up to a full year to place you in the right band; the capital
-income is the year's own. The KESt
-already paid on a sale comes back at the year end and comes off that year's tax on
-sales. It is never more than that year's KESt on the person's sales, so the year's tax
-on sales is never negative. The model limits on the Plan say which way each gap in this bends the answer.
+income is the year's own. The plan
+compares once a year, in December after the year's last sale, and splits what the option
+saves over the year's annual KESt and the KESt on its sales, in proportion to each. Neither
+part is ever more than its own KESt, so neither tax is ever negative. The December sale
+that pays the year's tax comes before the refund, so it sells a little too much. The model limits on the Plan say which way each gap in this bends the answer.
 
 ## Austrian pension age
 

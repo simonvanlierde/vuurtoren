@@ -66,6 +66,19 @@ if TYPE_CHECKING:
 
 _LIMITATIONS = (
     Limitation(
+        direction="understates",
+        nl=(
+            "In een jaar dat de Oostenrijkse Regelbesteuerungsoption KESt teruggeeft, telt "
+            "de foreign tax credit nog de KESt van vóór de teruggave. De credit is dan te "
+            "ruim en de Amerikaanse belasting te laag."
+        ),
+        en=(
+            "In a year the Austrian Regelbesteuerungsoption gives KESt back, the foreign tax "
+            "credit still counts the KESt before the refund. The credit is then too large "
+            "and US tax too low."
+        ),
+    ),
+    Limitation(
         direction="overstates",
         nl=(
             "Oostenrijkse KESt op een verkoop telt niet mee voor de Amerikaanse foreign "
