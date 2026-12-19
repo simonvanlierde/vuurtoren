@@ -425,11 +425,24 @@ def test_a_rebalance_s_tax_is_not_read_as_tax_on_spending(*, country: str, us_pe
         amount_monthly=Decimal(2500),
         kind=CashFlowKind.EXPENSE,
     )
+    # A salary spent in full leaves the drawdown as it is, and keeps an Austrian
+    # household out of the Regelbesteuerungsoption: its refunds would move the anchor.
+    salary = [
+        CashFlow(
+            id=i,
+            household_id=1,
+            owner_person_id=1 if kind is CashFlowKind.INCOME else None,
+            label=kind.value,
+            amount_monthly=Decimal(8000),
+            kind=kind,
+        )
+        for i, kind in enumerate((CashFlowKind.INCOME, CashFlowKind.EXPENSE), start=2)
+    ]
     plan = simple_plan(
         household=Household(id=1, name="T", tax_country=country),
         people=[person],
         accounts=accounts,
-        cash_flows=[living],
+        cash_flows=[living, *salary],
         assumptions=replace(GUARDRAIL, cash_buffer_mode="months"),
     )
     glide = Milestone(

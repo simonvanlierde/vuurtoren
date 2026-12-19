@@ -128,11 +128,14 @@ The plan takes the option for each adult in each year where it is cheaper: the t
 all their capital income, stacked on their other income, against the KESt charged on it.
 You ask for the option in the tax return, after the year, and the tax office does not
 compare for you ([BMF notes to form E 1](https://formulare.bmf.gv.at/service/formulare/inter-Steuern/pdfd/2025/E2.pdf)),
-so the plan assumes you would ask when it pays. A sale loss offsets the year's dividends
-and fund income first, as [§ 27 Abs. 8 EStG](https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10004570&Paragraf=27)
-allows; bank interest is never offset. A jointly held account is split equally over the
+so the plan assumes you would ask when it pays. When it compares, a sale loss offsets the
+year's dividends and fund income first, as [§ 27 Abs. 8 EStG](https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10004570&Paragraf=27)
+allows; bank interest is never offset. Outside the option the plan does not make that
+offset, though an Austrian bank does it for you during the year, so a year with both a
+sale loss and dividends can read too high. A jointly held account is split equally over the
 adults (18 or older by the end of the year). In a first year that starts after January,
-income and capital income are scaled up to a full year for the comparison. The KESt
+the other income is scaled up to a full year to place you in the right band; the capital
+income is the year's own. The KESt
 already paid on a sale comes back at the year end, so a year's annual tax can be
 negative. The model limits on the Plan say which way each gap in this bends the answer.
 

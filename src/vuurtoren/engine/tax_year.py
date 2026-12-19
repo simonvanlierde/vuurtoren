@@ -9,7 +9,7 @@ if TYPE_CHECKING:
     from datetime import date
 
     from vuurtoren.engine.state import _Run, _SaleKey
-    from vuurtoren.tax.regime import YearState
+    from vuurtoren.tax.regime import StepUpKey, YearState
 
 
 def _apply_basis_move(
@@ -111,12 +111,13 @@ def _investment_drag(run: _Run, s: YearState, invested: np.ndarray) -> np.ndarra
     return np.where(invested > 0.0, tax_inv / np.where(invested > 0.0, invested, 1.0), 0.0)
 
 
-def _step_up_basis(run: _Run, step_up_by_treatment: dict[str, np.ndarray]) -> None:
+def _step_up_basis(run: _Run, step_up: dict[StepUpKey, np.ndarray]) -> None:
     """Raise cost bases by income the regime taxed while the holding was still held.
 
     So selling later does not tax the same euro twice. The regime returns one figure per
-    treatment and does not know about accounts, so each figure is spread across that
-    treatment's accounts in proportion to the income each earned. Keyed by treatment
+    treatment and owner and does not know about accounts, so each figure is spread across
+    that owner's accounts of that treatment in proportion to the income each earned. By
+    owner because each owner is charged on their own base. Keyed by treatment
     because a regime may charge one treatment on an estimate rather than on reported
     income (a fund that reports nothing): split across every account by reported income,
     that estimate landed on a neighbour that did report, and the fund it was charged on
@@ -129,10 +130,14 @@ def _step_up_basis(run: _Run, step_up_by_treatment: dict[str, np.ndarray]) -> No
     balances do.
     """
     ty = run.tax_year
-    for treatment, step_up in step_up_by_treatment.items():
-        if not np.any(step_up != 0.0):
+    for (treatment, owner), raised in step_up.items():
+        if not np.any(raised != 0.0):
             continue
-        ids = [a.id for a in run.plan.accounts if a.id is not None and a.tax_treatment == treatment]
+        ids = [
+            a.id
+            for a in run.plan.accounts
+            if a.id is not None and a.tax_treatment == treatment and a.owner_person_id == owner
+        ]
         # The residence regime's year: the step-up is what it charged, on accruals since a move.
         deemed = {i: ty.since_move("income", i) + ty.since_move("fund_gains", i) for i in ids}
         grown = {i: np.maximum(ty.since_move("growth", i), 0.0) for i in ids}
@@ -157,7 +162,7 @@ def _step_up_basis(run: _Run, step_up_by_treatment: dict[str, np.ndarray]) -> No
                     ),
                 ),
             )
-            run.basis[account_id] = run.basis[account_id] + step_up * share
+            run.basis[account_id] = run.basis[account_id] + raised * share
 
 
 def _book_moves(run: _Run, when: date, moved: dict[int, np.ndarray]) -> None:
@@ -245,7 +250,7 @@ def _charge_pool(run: _Run, key: _SaleKey, year: int) -> None:
         treatment=treatment,
         realized_gain=run.tax_year.realized_gain[key],
         owner_person_id=owner,
-        owner_income=run.tax_year.income_of(owner, len(run.plan.people)),
+        owner_income=run.tax_year.income_of(owner, run.plan, year),
         owner_state_pension_date=None if owner is None else run.state_pension_dates.get(owner),
         year=year,
     )

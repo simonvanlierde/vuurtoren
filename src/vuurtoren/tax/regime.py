@@ -41,6 +41,11 @@ if TYPE_CHECKING:
     from vuurtoren.tax.overlay import PersonSlice, TreatmentMaps
 
 
+type StepUpKey = tuple[str, int | None]
+"""(tax_treatment, owner_person_id), None for a jointly held account: the unit a cost-basis
+step-up lands on."""
+
+
 @dataclass(frozen=True)
 class YearState:
     """The household's position at a year boundary, in country-neutral terms.
@@ -355,15 +360,17 @@ class TaxRegime[ConfigT: TaxConfigBase](Protocol):
         """
         ...
 
-    def annual_basis_step_up(self, s: YearState, cfg: ConfigT) -> dict[str, np.ndarray]:
-        """How much the year's annual tax charge adds to cost basis, per treatment, per run.
+    def annual_basis_step_up(self, s: YearState, cfg: ConfigT) -> dict[StepUpKey, np.ndarray]:
+        """How much the year's annual tax charge adds to cost basis, per run.
 
         Income that was taxed while the holding was still held must not be taxed a
         second time when it is sold, so a regime that charges `annual_investment_tax` on
         deemed-distributed income raises the basis by that income. Austria states this
-        outright (§ 186 Abs 3 InvFG). Keyed by treatment because the base can differ by
-        treatment (a non-reporting fund is charged on an estimate, not on what it
-        reported); the engine spreads each figure across that treatment's accounts in
+        outright (§ 186 Abs 3 InvFG). Keyed by `(tax_treatment, owner_person_id)`: by
+        treatment because the base can differ by treatment (a non-reporting fund is
+        charged on an estimate, not on what it reported), and by owner because each
+        owner's base is their own, so one owner's charge must not raise another's basis.
+        The engine spreads each figure across that owner's accounts of that treatment in
         proportion to the income each earned.
 
         Empty for a regime that taxes the holding itself rather than its income — Box 3

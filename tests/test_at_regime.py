@@ -30,6 +30,7 @@ from vuurtoren.domain import (
     Milestone,
     Person,
     PlanInput,
+    Rebalance,
     Sex,
 )
 from vuurtoren.engine import project
@@ -629,8 +630,8 @@ def test_taxed_income_raises_the_basis_so_it_is_not_taxed_again_on_sale() -> Non
     s = _state(income_by_treatment={INVESTMENT: np.array([10_000.0]), BANK: np.array([1_000.0])})
     step_up = ATTaxRegime().annual_basis_step_up(s, CFG)
     # The securities income steps up basis; the deposit's interest does not.
-    assert set(step_up) == {INVESTMENT}
-    assert step_up[INVESTMENT][0] == pytest.approx(10_000.0)
+    assert set(step_up) == {(INVESTMENT, None)}
+    assert step_up[INVESTMENT, None][0] == pytest.approx(10_000.0)
 
 
 def test_holding_alone_is_still_never_taxed() -> None:
@@ -743,7 +744,7 @@ def test_both_limbs_step_up_the_basis() -> None:
         fund_realized_gains_by_treatment={INVESTMENT: np.array([10_000.0])},
     )
     step_up = ATTaxRegime().annual_basis_step_up(s, CFG)
-    assert step_up[INVESTMENT][0] == pytest.approx(4_000.0 + 10_000.0 * 0.60)
+    assert step_up[INVESTMENT, None][0] == pytest.approx(4_000.0 + 10_000.0 * 0.60)
 
 
 # --- non-reporting funds ---
@@ -820,7 +821,7 @@ def test_the_lump_sum_estimate_is_what_raises_the_basis() -> None:
         value_growth_by_treatment={NONREPORTING: np.array([20_000.0])},
     )
     r = ATTaxRegime()
-    step_up = r.annual_basis_step_up(s, CFG)[NONREPORTING]
+    step_up = r.annual_basis_step_up(s, CFG)[NONREPORTING, None]
     assert step_up[0] == pytest.approx(18_000.0)
     # The base the annual charge was computed on, recovered from the charge itself.
     assert r.annual_investment_tax(s, CFG)[0] == pytest.approx(step_up[0] * float(CFG.kest_rate))
@@ -925,9 +926,9 @@ def test_a_falling_year_still_steps_up_a_non_reporting_fund_s_basis() -> None:
         balances_by_treatment={NONREPORTING: np.array([95_000.0])},
         value_growth_by_treatment={NONREPORTING: np.array([-5_000.0])},
     )
-    step_up = run.regime.annual_basis_step_up(s)[NONREPORTING]
+    step_up = run.regime.annual_basis_step_up(s)[NONREPORTING, None]
     assert step_up[0] == pytest.approx(9_500.0)
-    _step_up_basis(run, {NONREPORTING: step_up})
+    _step_up_basis(run, {(NONREPORTING, None): step_up})
     assert float(run.basis[2][0]) == pytest.approx(109_500.0)
 
 
@@ -1451,3 +1452,193 @@ def test_a_rebalance_before_a_move_is_not_taken_off_the_sales_after_it() -> None
         without_rebalance=True,
     )
     assert s.by_owner[1].realized_gains[INVESTMENT][0] == pytest.approx(3_000.0)
+
+
+def _december_rebalance(start: date) -> PlanInput:
+    """One adult, no income, whose December rebalance realizes a 10,000 gain."""
+    accounts = [
+        Account(
+            id=1,
+            household_id=1,
+            name="Equity",
+            kind=AccountKind.EQUITY,
+            tax_treatment=INVESTMENT,
+            owner_person_id=1,
+            manual_value=Decimal(100_000),
+            cost_basis=Decimal(75_000),
+        ),
+        Account(
+            id=2,
+            household_id=1,
+            name="Bonds",
+            kind=AccountKind.BOND,
+            tax_treatment=INVESTMENT,
+            owner_person_id=1,
+            manual_value=Decimal(0),
+        ),
+        Account(
+            id=3,
+            household_id=1,
+            name="Cash",
+            kind=AccountKind.CASH,
+            tax_treatment="at.none",
+            owner_person_id=1,
+            manual_value=Decimal(0),
+        ),
+    ]
+    rebalance = Milestone(
+        id=1,
+        household_id=1,
+        label="rebalance",
+        on_date=date(2026, 12, 1),
+        params=Rebalance(equity_share=Decimal("0.6")),
+    )
+    return PlanInput(
+        household=Household(id=1, name="T", tax_country="AT"),
+        people=[Person(id=1, household_id=1, name="A", birth_date=date(1980, 1, 1))],
+        accounts=accounts,
+        cash_flows=[],
+        milestones=[rebalance],
+        start=start,
+        assumptions=Assumptions(inflation=0.0, cash_buffer_mode="off"),
+    )
+
+
+@pytest.mark.parametrize("start", [date(2026, 1, 1), date(2026, 7, 1), date(2026, 12, 1)])
+def test_a_one_off_gain_is_refunded_whichever_month_the_plan_starts(start: date) -> None:
+    """Only the other income is annualised: a sale happens once, whatever the start.
+
+    Scaling the 10,000 gain up by 12 / months pushed it into the 20% band (July) or the
+    top bands (December), and the refund shrank to nothing.
+    """
+    p = project(_december_rebalance(start))
+    sale_kest = float(p.tax_paid["withdrawal_tax"][0][0])
+    assert sale_kest == pytest.approx(2_750.0)
+    assert float(p.tax_paid["investment_tax"][0][0]) == pytest.approx(-sale_kest)
+
+
+@given(_households(), st.integers(1, 11))
+@settings(max_examples=200, deadline=None)
+def test_without_other_income_the_saving_does_not_depend_on_the_months(
+    s: YearState, months: int
+) -> None:
+    """A part year annualises the other income only, so with none the months do not matter."""
+    s = replace(s, income_by_person={p: _zeros() for p in s.income_by_person})
+    regime = ATTaxRegime()
+    full = regime.annual_investment_tax(replace(s, months=12), CFG)[0]
+    part = regime.annual_investment_tax(replace(s, months=months), CFG)[0]
+    assert part == pytest.approx(full, abs=1e-6)
+
+
+def test_each_owner_s_non_reporting_fund_steps_up_by_its_own_charged_base() -> None:
+    """The base charged to one owner raises that owner's fund, not the other's.
+
+    A's fund fell and was charged on the 10% floor of 50,000; B's rose 10,000 and was
+    charged on 90% of it. Spread household-wide by growth, all 14,000 landed on B's fund.
+    """
+    funds = [
+        Account(
+            id=i,
+            household_id=1,
+            name=f"US ETF {i}",
+            kind=AccountKind.EQUITY,
+            tax_treatment=NONREPORTING,
+            owner_person_id=i,
+            manual_value=Decimal(50_000),
+            cost_basis=Decimal(50_000),
+        )
+        for i in (1, 2)
+    ]
+    cash = Account(
+        id=3,
+        household_id=1,
+        name="Cash",
+        kind=AccountKind.CASH,
+        tax_treatment=BANK,
+        manual_value=Decimal(1_000),
+    )
+    plan = PlanInput(
+        household=Household(id=1, name="T", tax_country="AT"),
+        people=[
+            Person(id=i, household_id=1, name=n, birth_date=date(1980, 1, 1))
+            for i, n in ((1, "A"), (2, "B"))
+        ],
+        accounts=[cash, *funds],
+        cash_flows=[],
+        milestones=[],
+        start=TODAY,
+    )
+    run = _open_run(plan, n_runs=1, tax_overrides=None, regime=None)
+    run.tax_year.growth[1] = np.array([-5_000.0])
+    run.tax_year.growth[2] = np.array([10_000.0])
+    s = _state(
+        by_owner={
+            1: TreatmentMaps(
+                balances={NONREPORTING: np.array([50_000.0])},
+                value_growth={NONREPORTING: np.array([-5_000.0])},
+            ),
+            2: TreatmentMaps(
+                balances={NONREPORTING: np.array([50_000.0])},
+                value_growth={NONREPORTING: np.array([10_000.0])},
+            ),
+        },
+    )
+    _step_up_basis(run, run.regime.annual_basis_step_up(s))
+    assert float(run.basis[1][0]) == pytest.approx(55_000.0)
+    assert float(run.basis[2][0]) == pytest.approx(59_000.0)
+
+
+def test_a_sale_after_the_close_is_not_refunded_by_next_year() -> None:
+    """The December sweep after the close sells in the closing year's pool.
+
+    That pool already netted it against March's 10,000 loss and charged nothing, so next
+    year's option must not see the 5,000 gain and refund 1,375 of KESt nobody paid.
+    """
+    plan = PlanInput(
+        household=Household(id=1, name="T", tax_country="AT"),
+        people=[Person(id=1, household_id=1, name="A", birth_date=date(1980, 1, 1))],
+        accounts=[
+            Account(
+                id=1,
+                household_id=1,
+                name="Equity",
+                kind=AccountKind.EQUITY,
+                tax_treatment=INVESTMENT,
+                owner_person_id=1,
+                manual_value=Decimal(100_000),
+            )
+        ],
+        cash_flows=[],
+        milestones=[],
+        start=TODAY,
+    )
+    ty = _TaxYear(1, [1], _zeros())
+    ty.record_sale(1, np.array([-10_000.0]))
+    ty.close(_zeros())
+    ty.record_sale(1, np.array([5_000.0]))
+    ty.close_payouts()
+    s, _ = ty.year_state(
+        plan, {1: np.array([100_000.0])}, _zeros(), HouseholdTax(residence=ATTaxRegime()), 2027
+    )
+    assert s.by_owner[1].realized_gains.get(INVESTMENT, _zeros())[0] == pytest.approx(0.0)
+    # A citizenship overlay still counts it in the year it was recorded.
+    assert s.by_person[1].owned.realized_gains[None][0] == pytest.approx(5_000.0)
+    assert ATTaxRegime().annual_investment_tax(s, CFG)[0] == pytest.approx(0.0)
+
+
+def test_a_child_takes_no_share_of_the_income_a_payout_is_stacked_on() -> None:
+    """The income flows nobody owns are shared among the adults for a payout too."""
+    adult = Person(id=1, household_id=1, name="A", birth_date=date(1980, 1, 1))
+    child = Person(id=2, household_id=1, name="C", birth_date=date(2020, 1, 1))
+    plan = PlanInput(
+        household=Household(id=1, name="T", tax_country="AT"),
+        people=[adult, child],
+        accounts=[],
+        cash_flows=[],
+        milestones=[],
+        start=TODAY,
+    )
+    ty = _TaxYear(1, [], _zeros())
+    ty.earn(None, 30_000.0)
+    np.testing.assert_allclose(ty.income_of(1, plan, 2026), [30_000.0])
+    np.testing.assert_allclose(ty.income_of(2, plan, 2026), [0.0])

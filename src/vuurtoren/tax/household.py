@@ -27,7 +27,7 @@ if TYPE_CHECKING:
     from vuurtoren.domain import Person, ScenarioOverrides, Sex
     from vuurtoren.tax.config import TaxConfigBase
     from vuurtoren.tax.overlay import CitizenshipOverlay
-    from vuurtoren.tax.regime import Limitation, TaxRegime, YearState
+    from vuurtoren.tax.regime import Limitation, StepUpKey, TaxRegime, YearState
 
 
 @dataclass(frozen=True)
@@ -203,7 +203,7 @@ class HouseholdTax:
         """Delegated: where a home sits is a residence question."""
         return self.residence.annual_housing_adjustment(s, self.cfg(s.year))
 
-    def annual_basis_step_up(self, s: YearState) -> dict[str, np.ndarray]:
+    def annual_basis_step_up(self, s: YearState) -> dict[StepUpKey, np.ndarray]:
         """Delegated. An overlay's own step-up lands with its own charge, in phase 3."""
         return self.residence.annual_basis_step_up(s, self.cfg(s.year))
 

@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 
     from vuurtoren.domain import Sex
     from vuurtoren.tax.nl.config import NLTaxConfig
-    from vuurtoren.tax.regime import YearState
+    from vuurtoren.tax.regime import StepUpKey, YearState
 
 _LIMITATIONS = (
     Limitation(
@@ -438,7 +438,7 @@ class NLTaxRegime:
         other = gross_from_net_array(owner_income, aow_share=share, cfg=cfg)
         return pension_withdrawal_tax_array(amount, other_income=other, aow_share=share, cfg=cfg)
 
-    def annual_basis_step_up(self, s: YearState, cfg: NLTaxConfig) -> dict[str, np.ndarray]:
+    def annual_basis_step_up(self, s: YearState, cfg: NLTaxConfig) -> dict[StepUpKey, np.ndarray]:
         """None: Box 3 is charged on the wealth itself, so it creates no acquisition cost.
 
         Nothing was deemed distributed, so nothing is at risk of being taxed twice.

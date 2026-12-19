@@ -30,6 +30,9 @@ fund, Austria's higher purchase costs, and the Regelpensionsalter.
    - In a move year the whole year's income is compared with the capital income since
      the move: **either**. A December sale after the close counts towards next year's
      comparison: **either**, and small.
+   - Losses are netted inside the option; outside it see 9.
+   - Sales in an earlier Austrian spell of the same year, before a move out and back,
+     are left out of the option's comparison: **overstates**.
    - A US person's foreign tax credit is the annual residence charge, which the refund
      reduces while the sale KESt it refunds was never in it, so the credit reads low and
      US tax **overstates**.
@@ -77,6 +80,10 @@ fund, Austria's higher purchase costs, and the Regelpensionsalter.
    deemed fund income are charged by nobody, which **understates** the tax. KESt on a
    sale is charged when it happens, so sales are not affected.
 
+9. A depot bank offsets a sale loss against the same year's dividends and fund income at
+   27.5% (§ 93 Abs 6 EStG). The model offsets them only inside the Regelbesteuerungsoption
+   (2), so where the option does not pay, the loss offsets nothing: **overstates**.
+
 Figures: `parameters.yaml`. Sources are BMF, BMJ, WKO, AK, sozialversicherung.at and PV;
 verified 2026-07-28; the pension payout figures 2026-12-11.
 """
@@ -97,7 +104,7 @@ if TYPE_CHECKING:
     from vuurtoren.domain import Sex
     from vuurtoren.tax.at.config import ATTaxConfig
     from vuurtoren.tax.overlay import TreatmentMaps
-    from vuurtoren.tax.regime import YearState
+    from vuurtoren.tax.regime import StepUpKey, YearState
 
 _LIMITATIONS = (
     Limitation(
@@ -106,9 +113,9 @@ _LIMITATIONS = (
             "De Regelbesteuerungsoption (§ 27a Abs 5 EStG) kiest het tarief als dat "
             "goedkoper is dan KESt. Het tarief rekent zonder Absetzbetraege (te hoog). "
             "Uitkeringen uit een Pensionskasse tellen niet mee en de grens bij een "
-            "Alleinverdiener- of Kinderabsetzbetrag ontbreekt (te laag). Wie halverwege "
-            "het jaar uit Oostenrijk vertrekt, krijgt de teruggave niet (te hoog). In het "
-            "jaar van een verhuizing kan het beide kanten op."
+            "Alleinverdiener- of Kinderabsetzbetrag ontbreekt (te laag). Wie halverwege het "
+            "jaar uit Oostenrijk vertrekt, krijgt de teruggave niet (te hoog). In het jaar "
+            "van een verhuizing kan het beide kanten op."
         ),
         en=(
             "The Regelbesteuerungsoption (§ 27a Abs 5 EStG) takes the tariff when it beats "
@@ -116,6 +123,19 @@ _LIMITATIONS = (
             "payouts are not counted and the Alleinverdiener- or Kinderabsetzbetrag limit is "
             "missing (too low). Leaving Austria mid-year loses the refund (too high). In a "
             "move year it can go either way."
+        ),
+    ),
+    Limitation(
+        direction="overstates",
+        nl=(
+            "Een Oostenrijkse bank verrekent een verlies bij verkoop in hetzelfde jaar met "
+            "dividend tegen 27,5% (§ 93 Abs 6 EStG). Hier gebeurt dat alleen binnen de "
+            "Regelbesteuerungsoption, dus de KESt valt te hoog uit."
+        ),
+        en=(
+            "An Austrian bank offsets a sale loss against the same year's dividends at "
+            "27.5% (§ 93 Abs 6 EStG). Here that happens only inside the "
+            "Regelbesteuerungsoption, so KESt reads too high."
         ),
     ),
     Limitation(
@@ -366,7 +386,11 @@ def _securities_base(
     balances: _Maps,
     cfg: ATTaxConfig,
 ) -> dict[str, np.ndarray]:
-    """`ATTaxRegime._securities_base` on one set of maps: the household's or one owner's."""
+    """The 27.5% base per securities treatment, on one owner's maps.
+
+    A reporting fund's income in full plus its own realised gains at
+    `fund_deemed_gain_share`; a non-reporting fund's lump-sum estimate instead of both.
+    """
     base = {
         k: np.maximum(0.0, income.get(k, 0.0))
         + np.maximum(0.0, fund_gains.get(k, 0.0)) * float(cfg.fund_deemed_gain_share)
@@ -439,22 +463,6 @@ class ATTaxRegime:
         )
         return kest - self._option_saving(s, cfg)
 
-    def _securities_base(self, s: YearState, cfg: ATTaxConfig) -> dict[str, np.ndarray]:
-        """The 27.5% base for the year per securities treatment, and only that.
-
-        It is what the annual charge falls on, and `annual_basis_step_up` returns it
-        unchanged, which is the point of it being one method: the euro that was charged
-        here is the euro whose basis rises, so a later sale cannot tax it a second time.
-        Computing the step-up from the raw reported figures instead would double-tax the
-        whole gap between a non-reporting fund's lump-sum estimate and what it actually
-        reported.
-        """
-        base: dict[str, np.ndarray] = {}
-        for maps in s.by_owner.values():
-            for k, v in _owner_bases(maps, cfg)[0].items():
-                base[k] = base[k] + v if k in base else v
-        return base
-
     def _option_saving(self, s: YearState, cfg: ATTaxConfig) -> np.ndarray:
         """What the Regelbesteuerungsoption (§ 27a Abs 5 EStG) saves the household.
 
@@ -471,8 +479,10 @@ class ATTaxRegime:
         gain, floored per pool as the depot bank does. The tariff side nets the 27.5%
         income first, so a sale loss offsets the year's dividends (§ 27 Abs 8 EStG); bank
         interest is never offset. The saving is at most the KESt charged, and the sale
-        part of it comes back as a refund at the close. A year the projection covers only
-        in part is annualised for the comparison against annual bands, then scaled back.
+        part of it comes back as a refund at the close. In a year the projection covers
+        only in part, the other income is annualised to place the person in the right
+        band; the capital income is the year's own, as a sale happens once whatever the
+        months.
 
         Sources, verified 2026-12-19: § 27a Abs 5 EStG,
         https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10004570&Paragraf=27a
@@ -497,25 +507,32 @@ class ATTaxRegime:
                 kest = kest + share * (_kest(held, interest, cfg) + charged_sales)
                 securities = securities + share * sum([*held.values(), *sold], start=zero)
                 bank = bank + share * interest
-            capital = (np.maximum(0.0, securities) + bank) * annual
+            capital = np.maximum(0.0, securities) + bank
             other = gross_from_net_array(other_net * annual, cfg=cfg)
             tariff = income_tax_array(other + capital, cfg=cfg) - income_tax_array(other, cfg=cfg)
-            saving = saving + np.clip(kest - tariff / annual, 0.0, kest)
+            saving = saving + np.clip(kest - tariff, 0.0, kest)
         return saving
 
     def next_carry(self, s: YearState, cfg: ATTaxConfig) -> None:
         """None: the annual charge carries nothing into the next year."""
         del s, cfg
 
-    def annual_basis_step_up(self, s: YearState, cfg: ATTaxConfig) -> dict[str, np.ndarray]:
+    def annual_basis_step_up(self, s: YearState, cfg: ATTaxConfig) -> dict[StepUpKey, np.ndarray]:
         """The income just taxed raises the basis, so a later sale cannot tax it again.
 
         § 186 Abs 3 InvFG states it outright for deemed distributions. Bank interest is
         excluded: a deposit has no acquisition cost to step up, and the engine never
-        charges KESt on withdrawing one. A non-reporting fund steps up by the lump-sum
-        estimate it was charged on, not by what it reported — see `_securities_base`.
+        charges KESt on withdrawing one. Each owner's 27.5% base is returned exactly as
+        `annual_investment_tax` charged it (`_owner_bases`), which is the point: the euro
+        charged is the euro whose basis rises. A non-reporting fund therefore steps up
+        by the lump-sum estimate it was charged on, not by what it reported, and one
+        owner's floor never lands on another owner's fund.
         """
-        return self._securities_base(s, cfg)
+        return {
+            (treatment, owner): base
+            for owner, maps in s.by_owner.items()
+            for treatment, base in _owner_bases(maps, cfg)[0].items()
+        }
 
     def annual_housing_adjustment(self, s: YearState, cfg: ATTaxConfig) -> np.ndarray:
         """Zero: no mortgage-interest deduction and no imputed rent on an own home.

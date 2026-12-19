@@ -140,12 +140,18 @@ _SaleKey = tuple[str, int | None]
 _ADULT_AGE = 18
 """The age, reached by the end of the year, from which a person counts as an adult."""
 
-# `_TaxYear.accrued_before_move`'s names, as `year_state` calls the same figures.
+
+def adults(plan: PlanInput, year: int) -> list[int]:
+    """The ids of the people who are adults by the end of `year`."""
+    return [p.id for p in plan.people if year - p.birth_date.year >= _ADULT_AGE]
+
+
+# The accruals `year_state` hands the residence regime from the year's last move, by the
+# name `year_state` gives each. Realized gains have their own rule: `residence_realized_gain`.
 _YEAR_OF_ACCOUNT_KEY = {
     "income": "income",
     "fund_gains": "fund_gains",
     "growth": "growth",
-    "realized_gain_by_account": "realized_gain",
 }
 
 
@@ -210,6 +216,9 @@ class _TaxYear:
     person's November loss must not reduce the tax on their partner's March gain.
     Austria's Verlustausgleich is explicitly per Steuerpflichtiger and is never pooled
     across spouses."""
+    sold_after_close: dict[int, np.ndarray] = field(init=False)
+    """Gains the closing year's post-close December sweep realized, per account. They sit
+    in `realized_gain_by_account` of the year after, but were charged in the year before."""
 
     def __post_init__(self) -> None:
         self._reset()
@@ -239,6 +248,9 @@ class _TaxYear:
 
     def close_payouts(self) -> None:
         """Start the next year's income and sale pools, once December's sweep has run."""
+        # The sweep after the close sold into the closing year's pools, though it was
+        # recorded after `close` reset the per-account gains.
+        self.sold_after_close = dict(self.realized_gain_by_account)
         self.earned_income = {}
         self.realized_gain = {}
         self.withdrawn = {}
@@ -257,6 +269,18 @@ class _TaxYear:
             "rebalance_gain_by_account": dict(self.rebalance_gain_by_account),
         }
 
+    def residence_realized_gain(self, account_id: int) -> np.ndarray:
+        """The account's realized gain that this year's sale pools charged in this residence.
+
+        From the year's last move, or else without what December's post-close sweep sold:
+        that sale was charged in the closing year's pool, and counting it again here would
+        let a regime credit back tax it never charged. A citizenship overlay keeps the
+        whole of `realized_gain_by_account`.
+        """
+        zero = np.zeros(self.n_runs)
+        before = self.accrued_before_move.get("realized_gain_by_account", self.sold_after_close)
+        return self.realized_gain_by_account.get(account_id, zero) - before.get(account_id, zero)
+
     def since_move(self, name: str, account_id: int) -> np.ndarray:
         """One of the accruals in `accrued_before_move`, for the account, since the move."""
         zero = np.zeros(self.n_runs)
@@ -272,18 +296,20 @@ class _TaxYear:
             self.earned_income.get(person_id, np.zeros(self.n_runs)) + amount
         )
 
-    def income_of(self, person_id: int | None, n_people: int) -> np.ndarray:
+    def income_of(self, person_id: int | None, plan: PlanInput, year: int) -> np.ndarray:
         """A person's income so far this year plus an equal share of the unowned income.
 
-        Equal because the model records no ownership fractions. Zero for None: a joint
-        account's payout has no one person whose income it lands on.
+        Shared among the adults (`adults`), equally because the model records no ownership
+        fractions: a child's empty tariff band is not a parent's to fill. Among everyone
+        when no one is an adult. Zero for None: a joint account's payout has no one person
+        whose income it lands on.
         """
         zero = np.zeros(self.n_runs)
         if person_id is None:
             return zero
-        return self.earned_income.get(person_id, zero) + self.earned_income.get(None, zero) / max(
-            n_people, 1
-        )
+        sharing = adults(plan, year) or [p.id for p in plan.people]
+        share = self.earned_income.get(None, zero) / len(sharing) if person_id in sharing else 0.0
+        return self.earned_income.get(person_id, zero) + share
 
     def accrue_return(self, account: Account, before: np.ndarray, after: np.ndarray) -> None:
         """Record one month's return on `account`, which grew from `before` to `after`.
@@ -375,10 +401,11 @@ class _TaxYear:
                 for name, key in _YEAR_OF_ACCOUNT_KEY.items()
                 if name in self.accrued_before_move
             }
-            if without_rebalance and since_move:
-                since_move["realized_gain"] = since_move["realized_gain"] - self.since_move(
-                    "rebalance_gain_by_account", account.id
-                )
+            since_move["realized_gain"] = self.residence_realized_gain(account.id) - (
+                self.since_move("rebalance_gain_by_account", account.id)
+                if without_rebalance
+                else 0.0
+            )
             _accrue_to_maps(
                 by_owner.setdefault(account.owner_person_id, TreatmentMaps()),
                 account,
@@ -395,11 +422,6 @@ class _TaxYear:
             for person in plan.people
         }
 
-        # Adults only: a child's empty tariff band is not a parent's to fill with a joint
-        # account's income, so the flows nobody owns are shared among the adults too.
-        adults = [p for p in plan.people if year - p.birth_date.year >= _ADULT_AGE]
-        zero = np.zeros(n_runs)
-        unowned = self.earned_income.get(None, zero)
         # One call for all runs: the seam works in (n_runs,) arrays (invariant 6).
         s = YearState(
             year=year,
@@ -408,10 +430,8 @@ class _TaxYear:
             fiscal_partners=plan.household.fiscal_partners,
             by_person=by_person,
             by_owner=by_owner,
-            income_by_person={
-                p.id: self.earned_income.get(p.id, zero) + unowned / max(len(adults), 1)
-                for p in adults
-            },
+            # Adults only: with none, no one's tariff can stand in for the flat rate.
+            income_by_person={i: self.income_of(i, plan, year) for i in adults(plan, year)},
             # The first year runs from the start month; a later year closes whole.
             months=13 - plan.start.month if year == plan.start.year else 12,
         )
