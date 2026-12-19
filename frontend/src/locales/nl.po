@@ -790,6 +790,147 @@ msgstr "je plan ziet er somberder uit dan de werkelijkheid"
 msgid "plan.limits.either"
 msgstr "kan beide kanten op"
 
+msgid "plan.report.print"
+msgstr "Beslissingsrapport afdrukken"
+
+msgid "plan.report.pickHint"
+msgstr "Kies één of twee scenario''s voor een rapport: één wordt vergeleken met je huidige plan, twee met elkaar."
+
+msgid "plan.report.title"
+msgstr "Beslissingsrapport"
+
+msgid "plan.report.madeOn"
+msgstr "Gemaakt op '{'date'}'"
+
+msgid "plan.report.question"
+msgstr "'{'a'}' of '{'b'}'?"
+
+msgid "plan.report.options"
+msgstr "De twee opties"
+
+msgid "plan.report.outcome"
+msgstr "Vermogen door de tijd"
+
+msgid "plan.report.year"
+msgstr "Jaar"
+
+msgid "plan.report.difference"
+msgstr "Verschil"
+
+msgid "plan.report.differenceNote"
+msgstr "Verschil is '{'b'}' min '{'a'}'."
+
+msgid "plan.report.assumptions"
+msgstr "Aannames"
+
+msgid "plan.report.start"
+msgstr "Begin"
+
+msgid "plan.report.returns"
+msgstr "Rendementen"
+
+msgid "plan.report.returnsValue"
+msgstr "Het verwachte rendement per rekening, zoals ingesteld bij Instellingen"
+
+msgid "plan.report.taxFigures"
+msgstr "Belastingcijfers"
+
+msgid "plan.report.taxPublished"
+msgstr "Zoals gepubliceerd per belastingjaar"
+
+msgid "plan.report.guardrailOff"
+msgstr "Uit: uitgaven blijven zoals gepland"
+
+msgid "plan.report.guardrailOn"
+msgstr "Aan: '{'cut'}' minder uitgeven als het opnamepercentage '{'band'}' stijgt"
+
+msgid "plan.report.limits"
+msgstr "Wat het plan niet meeneemt"
+
+msgid "plan.report.publishedTaxFigures"
+msgstr "gepubliceerde belastingcijfers"
+
+msgid "plan.report.taxEditsExcluded"
+msgstr "Wijzigingen in het belastingpaneel tellen niet mee: dit plan gebruikt de gepubliceerde belastingcijfers, net als de scenario''s, dus de cijfers wijken af van de plankolom op het scherm."
+
+msgid "plan.report.previewExcluded"
+msgstr "De niet-opgeslagen mijlpaal die je bewerkt telt niet mee, dus de cijfers van dit plan wijken af van de plankolom op het scherm."
+
+msgid "plan.report.milestonesAdded"
+msgstr "Mijlpalen toegevoegd"
+
+msgid "plan.report.cashFlowsChanged"
+msgstr "Kasstromen gewijzigd"
+
+msgid "plan.report.accountsChanged"
+msgstr "Rekeningen gewijzigd"
+
+msgid "plan.report.field.coast_return"
+msgstr "Coast-FIRE-rendement"
+
+msgid "plan.report.field.coast_target_age"
+msgstr "Coast-FIRE-doelleeftijd"
+
+msgid "plan.report.field.state_pension_growth_months_per_decade"
+msgstr "Verschuiving pensioenleeftijd (maanden per decennium)"
+
+msgid "plan.report.field.usd_to_eur"
+msgstr "Euro per Amerikaanse dollar"
+
+msgid "plan.report.field.cash_buffer_mode"
+msgstr "Kasbuffer"
+
+msgid "plan.report.field.cash_buffer_mode.months"
+msgstr "Maanden uitgaven"
+
+msgid "plan.report.field.cash_buffer_mode.fixed"
+msgstr "Vast bedrag"
+
+msgid "plan.report.field.cash_buffer_mode.off"
+msgstr "Uit"
+
+msgid "plan.report.field.cash_buffer_months"
+msgstr "Kasbuffer (maanden)"
+
+msgid "plan.report.field.cash_buffer_fixed"
+msgstr "Kasbuffer (bedrag)"
+
+msgid "plan.report.field.cash_buffer_inflation_linked"
+msgstr "Kasbuffer volgt inflatie"
+
+msgid "plan.report.field.cash_buffer_deadband"
+msgstr "Beleg kas boven (× buffer)"
+
+msgid "plan.report.field.cash_sweep_order"
+msgstr "Verkoopvolgorde bij een tekort"
+
+msgid "plan.report.field.cash_sweep_order.pro_rata"
+msgstr "Naar verhouding"
+
+msgid "plan.report.field.cash_sweep_order.safest_first"
+msgstr "Veiligste eerst"
+
+msgid "plan.report.field.cash_sweep_order.riskiest_first"
+msgstr "Riskantste eerst"
+
+msgid "plan.report.taxScenario"
+msgstr "Aangepast in dit scenario"
+
+msgid "plan.report.allowancesFrozen"
+msgstr "vrijstellingen niet geïndexeerd voor inflatie"
+
+msgid "plan.report.default"
+msgstr "Standaard"
+
+msgid "plan.report.loadingHint"
+msgstr "Het rapport wacht tot de projecties die het vergelijkt bijgewerkt zijn."
+
+msgid "plan.report.failedHint"
+msgstr "Een projectie in deze vergelijking is mislukt, dus er is geen rapport om af te drukken."
+
+msgid "plan.report.horizonNote"
+msgstr "De projectie voor '{'label'}' eindigt in '{'month'}', dus de tabel stopt daar."
+
 msgid "plan.crossover.passive"
 msgstr "Passief inkomen"
 

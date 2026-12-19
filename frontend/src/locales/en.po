@@ -790,6 +790,147 @@ msgstr "your plan reads worse than reality"
 msgid "plan.limits.either"
 msgstr "could go either way"
 
+msgid "plan.report.print"
+msgstr "Print decision report"
+
+msgid "plan.report.pickHint"
+msgstr "Pick one or two scenarios to print a report: one is compared with your current plan, two with each other."
+
+msgid "plan.report.title"
+msgstr "Decision report"
+
+msgid "plan.report.madeOn"
+msgstr "Made on '{'date'}'"
+
+msgid "plan.report.question"
+msgstr "'{'a'}' or '{'b'}'?"
+
+msgid "plan.report.options"
+msgstr "The two options"
+
+msgid "plan.report.outcome"
+msgstr "Net worth over time"
+
+msgid "plan.report.year"
+msgstr "Year"
+
+msgid "plan.report.difference"
+msgstr "Difference"
+
+msgid "plan.report.differenceNote"
+msgstr "Difference is '{'b'}' minus '{'a'}'."
+
+msgid "plan.report.assumptions"
+msgstr "Assumptions"
+
+msgid "plan.report.start"
+msgstr "Start"
+
+msgid "plan.report.returns"
+msgstr "Returns"
+
+msgid "plan.report.returnsValue"
+msgstr "Each account''s own expected return, as set in Settings"
+
+msgid "plan.report.taxFigures"
+msgstr "Tax figures"
+
+msgid "plan.report.taxPublished"
+msgstr "As published for each tax year"
+
+msgid "plan.report.guardrailOff"
+msgstr "Off: spending stays as planned"
+
+msgid "plan.report.guardrailOn"
+msgstr "On: spend '{'cut'}' less when the withdrawal rate rises by '{'band'}'"
+
+msgid "plan.report.limits"
+msgstr "What the plan does not cover"
+
+msgid "plan.report.publishedTaxFigures"
+msgstr "published tax figures"
+
+msgid "plan.report.taxEditsExcluded"
+msgstr "Edits in the tax panel are not included: this plan uses the published tax figures, as the scenarios do, so its numbers differ from the plan column on screen."
+
+msgid "plan.report.previewExcluded"
+msgstr "The unsaved milestone you are editing is not included, so this plan's numbers differ from the plan column on screen."
+
+msgid "plan.report.milestonesAdded"
+msgstr "Milestones added"
+
+msgid "plan.report.cashFlowsChanged"
+msgstr "Cash flows changed"
+
+msgid "plan.report.accountsChanged"
+msgstr "Accounts changed"
+
+msgid "plan.report.field.coast_return"
+msgstr "Coast-FIRE return"
+
+msgid "plan.report.field.coast_target_age"
+msgstr "Coast-FIRE target age"
+
+msgid "plan.report.field.state_pension_growth_months_per_decade"
+msgstr "State pension age drift (months per decade)"
+
+msgid "plan.report.field.usd_to_eur"
+msgstr "Euros per US dollar"
+
+msgid "plan.report.field.cash_buffer_mode"
+msgstr "Cash buffer"
+
+msgid "plan.report.field.cash_buffer_mode.months"
+msgstr "Months of expenses"
+
+msgid "plan.report.field.cash_buffer_mode.fixed"
+msgstr "Fixed amount"
+
+msgid "plan.report.field.cash_buffer_mode.off"
+msgstr "Off"
+
+msgid "plan.report.field.cash_buffer_months"
+msgstr "Cash buffer (months)"
+
+msgid "plan.report.field.cash_buffer_fixed"
+msgstr "Cash buffer (amount)"
+
+msgid "plan.report.field.cash_buffer_inflation_linked"
+msgstr "Cash buffer follows inflation"
+
+msgid "plan.report.field.cash_buffer_deadband"
+msgstr "Invest cash above (× buffer)"
+
+msgid "plan.report.field.cash_sweep_order"
+msgstr "Selling order for a shortfall"
+
+msgid "plan.report.field.cash_sweep_order.pro_rata"
+msgstr "Pro rata"
+
+msgid "plan.report.field.cash_sweep_order.safest_first"
+msgstr "Safest first"
+
+msgid "plan.report.field.cash_sweep_order.riskiest_first"
+msgstr "Riskiest first"
+
+msgid "plan.report.taxScenario"
+msgstr "Set by this scenario"
+
+msgid "plan.report.allowancesFrozen"
+msgstr "allowances not indexed for inflation"
+
+msgid "plan.report.default"
+msgstr "Default"
+
+msgid "plan.report.loadingHint"
+msgstr "The report waits until the projections it compares are up to date."
+
+msgid "plan.report.failedHint"
+msgstr "A projection in this comparison failed, so there is no report to print."
+
+msgid "plan.report.horizonNote"
+msgstr "The projection for '{'label'}' ends in '{'month'}', so the table stops there."
+
 msgid "plan.crossover.passive"
 msgstr "Passive income"
 

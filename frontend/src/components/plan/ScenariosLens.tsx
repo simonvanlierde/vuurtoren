@@ -1,6 +1,7 @@
 /** The Scenario's lens: overlay chart of the baseline against up to four selected
  * scenarios, with the picker chips directly under the chart; the end-state table and
  * templates live in the shared deck's own tabs. */
+import type { UseQueryResult } from "@tanstack/react-query";
 import { type ComponentType, useEffect, useMemo, useState } from "react";
 import {
   CartesianGrid,
@@ -13,12 +14,21 @@ import {
 } from "recharts";
 import { Button } from "@/components/ui/button";
 import {
+  type ProjectionResponse,
+  type Scenario,
   useCreateScenario,
   useProjection,
   useScenarioProjections,
   useScenarioSuccess,
   useScenarios,
 } from "../../lib/api";
+import {
+  optionChanges,
+  planExclusions,
+  planLabel,
+  realRun0,
+  reportStatus,
+} from "../../lib/decisionReport";
 import { type MsgKey, useLocale, useT } from "../../lib/i18n";
 import { formatEuros, formatEuroTick, formatPercent } from "../../lib/money";
 import { toReal } from "../../lib/realTerms";
@@ -37,6 +47,7 @@ import { DataTable } from "../ui/DataTable";
 import { EditedBadge } from "../ui/EditedBadge";
 import { AflossenVsBeleggenForm } from "./AflossenVsBeleggenForm";
 import { AllocationForm } from "./AllocationForm";
+import { DecisionReport, type ReportOption } from "./DecisionReport";
 import { Deck } from "./Deck";
 import { GlidepathForm } from "./GlidepathForm";
 import { formatMonth, type HeadlineSlot } from "./HeadlineStrip";
@@ -56,6 +67,19 @@ const TEMPLATES: { id: string; headingKey: MsgKey; Form: ComponentType<TemplateF
 ];
 
 const MAX_SELECTED = 4;
+
+/** A saved scenario as one side of a printed decision. */
+function scenarioOption(s: Scenario, query: UseQueryResult<ProjectionResponse>) {
+  return {
+    key: `s${s.id}`,
+    label: s.name,
+    query,
+    assumptions: (s.overrides.assumptions ?? {}) as Record<string, unknown>,
+    overrides: s.overrides,
+    tax: hasUserTaxOverride(s.overrides) ? ("scenario" as const) : ("published" as const),
+  };
+}
+
 // One fixed seed across every column so success probabilities are comparable.
 const SUCCESS_SEED = 20260724;
 
@@ -102,6 +126,12 @@ export function ScenariosLens({
     runSuccess,
   );
 
+  // The report's plan column runs on the scenario columns' request: no live tax edits and no
+  // unsaved milestone preview, so the difference is the scenario's alone. Without either,
+  // this is the same query as the baseline above.
+  const reportPlan = useProjection(plan.scenarioBase, selected.length === 1);
+  const exclusions = planExclusions(plan.deferredRequest);
+
   const months = baseline.data?.months ?? [];
 
   // Real-terms toggle: deflate every overlaid line by its own inflation
@@ -129,6 +159,44 @@ export function ScenariosLens({
       };
     }),
   ];
+
+  // A report is one decision: a scenario against the plan, or two scenarios against each
+  // other. With two, the plan's own projection plays no part in it.
+  const compared =
+    selected.length === 1
+      ? [
+          {
+            key: "baseline",
+            label: planLabel(t, exclusions),
+            query: reportPlan,
+            assumptions: {},
+            overrides: {},
+            tax: "published" as const,
+          },
+          scenarioOption(selected[0], scenarioProjections[0]),
+        ]
+      : selected.length === 2
+        ? selected.map((s, i) => scenarioOption(s, scenarioProjections[i]))
+        : [];
+  const reportState = reportStatus(
+    selected.length,
+    compared.map((c) => c.query),
+  );
+  const reportOptions: ReportOption[] =
+    reportState === "ready"
+      ? compared.map(({ query, overrides, ...c }) => ({
+          ...c,
+          changes: optionChanges(t, overrides),
+          series: realRun0(query.data as ProjectionResponse),
+          fiDate: query.data?.fire.fi_dates[0],
+        }))
+      : [];
+  const reportHint = {
+    pick: "plan.report.pickHint",
+    loading: "plan.report.loadingHint",
+    failed: "plan.report.failedHint",
+    ready: undefined,
+  }[reportState] as MsgKey | undefined;
 
   const chartColumns: OverlayColumn[] = columns
     .filter((c) => c.netWorth)
@@ -314,6 +382,32 @@ export function ScenariosLens({
               );
             })}
           </ul>
+        )}
+        {!nothingToCompare && (
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => window.print()}
+              disabled={reportState !== "ready"}
+              aria-describedby={reportHint && "report-hint"}
+            >
+              {t("plan.report.print")}
+            </Button>
+            {reportHint && (
+              <p id="report-hint" className="text-ink-navy/70 dark:text-paper/60 text-sm">
+                {t(reportHint)}
+              </p>
+            )}
+          </div>
+        )}
+        {reportOptions.length === 2 && (
+          <DecisionReport
+            options={[reportOptions[0], reportOptions[1]]}
+            start={plan.deferredRequest.start}
+            assumptions={plan.deferredRequest.assumptions ?? {}}
+            notes={selected.length === 1 ? exclusions : []}
+          />
         )}
       </section>
 

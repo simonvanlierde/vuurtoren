@@ -313,3 +313,17 @@ form[data-incomplete] :is(input, select, textarea):invalid:not(:focus-visible) {
   --input: color-mix(in srgb, var(--color-paper) 40%, transparent);
   --ring: var(--color-beacon-amber);
 }
+
+/* A mounted decision report is the whole printout: everything else on the body (the app,
+   any portalled popover) stays off the paper. Without one, the page prints as it is. */
+@media print {
+  body:has(> .decision-report) > :not(.decision-report) {
+    display: none;
+  }
+  body:has(> .decision-report) {
+    background: white;
+  }
+  @page {
+    margin: 15mm;
+  }
+}

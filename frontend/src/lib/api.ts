@@ -461,8 +461,9 @@ export function useSensitivity(request: SensitivityRequestBody, baseline: Baseli
 const projectionKey = (request: ProjectRequestBody) => ["project", request] as const;
 
 /** The last chart stays visible while the deterministic projection is in flight. */
-export function useProjection(request: ProjectRequestBody) {
+export function useProjection(request: ProjectRequestBody, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: projectionKey(request),
     queryFn: ({ signal }) => apiPost<ProjectionResponse>("project", request, signal),
     placeholderData: keepPreviousData,
