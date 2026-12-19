@@ -259,13 +259,14 @@ def _settle_contribution_relief(run: _Run, when: date) -> None:
 
     Settled on the year so far: at the December true-up, like the payout tax, at a plan's
     last month, and before a change of residence, while the regime the premiums were paid
-    under still holds. A year's room is the largest any of its settlements found. Each
-    settlement prices the year's premiums so far and pays only what that adds to the
-    relief already paid. The projection's first year has no year before, so its own
-    income, scaled up to twelve months, stands in for it. The relief is priced on the
-    income and payouts from January to `when`, so in the first year the months before the
-    start are filled in at the same rate. A joint account's deposits have no one person to
-    deduct them, so they save nothing.
+    under still holds. Each settlement prices the year's premiums so far on its own income
+    and its regime's latest room, and pays or charges back the difference from the relief
+    already paid, so the year's relief is the last settlement's price. The room reported
+    for the year is the largest of each country's latest. The projection's first year has
+    no year before, so its own income, scaled up to twelve months, stands in for it. The
+    relief is priced on the income and payouts from January to `when`, so in the first
+    year the months before the start are filled in at the same rate. A joint account's
+    deposits have no one person to deduct them, so they save nothing.
     """
     year = when.year
     yi = run.year_index[year]
@@ -279,42 +280,37 @@ def _settle_contribution_relief(run: _Run, when: date) -> None:
     to_january = when.month / months if first else 1.0
     for person in run.plan.people:
         prior = ty.income_of(person.id, n_people, prior=True) * to_year
-        room = run.contribution_room[person.id]
-        room[:, yi] = np.maximum(
-            room[:, yi],
-            run.regime.contribution_room(
-                prior_income=prior,
-                owner_state_pension_date=run.state_pension_dates.get(person.id),
-                year=year,
-            ),
+        rooms = ty.rooms.setdefault(person.id, {})
+        rooms[run.regime.country] = run.regime.contribution_room(
+            prior_income=prior,
+            owner_state_pension_date=run.state_pension_dates.get(person.id),
+            year=year,
         )
+        run.contribution_room[person.id][:, yi] = np.max(list(rooms.values()), axis=0)
     zero = np.zeros(run.n_runs)
+    valid = run.regime.valid_treatments()
     for key, contributed in ty.contributed.items():
         treatment, owner = key
-        if owner is None:
+        # A pool of another country's treatment waits for its own regime: priced here,
+        # it would deduct nothing and charge back what that regime granted.
+        if owner is None or treatment not in valid:
             continue
-        # Like `_charge_pool`: price the year's deduction so far on this settlement's
-        # income and grant what it adds, so an early settlement cannot spend the room at
-        # a lower price than December would.
-        deducted_before, granted = (
-            ty.premium_deducted.get(key, zero),
-            ty.premium_relief.get(key, zero),
-        )
-        relief, deducted = run.regime.contribution_relief(
-            deducted_before + contributed,
+        # Like `_charge_pool`: price the year's premiums so far on this settlement's
+        # income and room, and pay or charge back the difference from what was paid.
+        relief, _ = run.regime.contribution_relief(
+            contributed,
             treatment=treatment,
             owner_person_id=owner,
-            room=run.contribution_room[owner][:, yi],
+            room=ty.rooms[owner][run.regime.country],
             withdrawn=ty.withdrawn.get(key, zero) * to_january,
             owner_income=ty.income_of(owner, n_people) * to_january,
             owner_state_pension_date=run.state_pension_dates.get(owner),
             year=year,
         )
-        grant = np.maximum(relief - granted, 0.0)
-        ty.premium_deducted[key], ty.premium_relief[key] = deducted, granted + grant
-        run.balances[run.cash_id] += grant
-        run.tax_paid["contribution_relief"][:, yi] += grant
-    ty.contributed = {}
+        change = relief - ty.premium_relief.get(key, zero)
+        ty.premium_relief[key] = relief
+        run.balances[run.cash_id] += change
+        run.tax_paid["contribution_relief"][:, yi] += change
 
 
 def _months_so_far(run: _Run, when: date) -> int:

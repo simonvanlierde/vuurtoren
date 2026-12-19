@@ -485,3 +485,74 @@ def test_a_move_prices_a_premium_on_the_income_so_far_in_any_year() -> None:
             cfg=cfg,
         )
         assert relief == pytest.approx(float(expected[0]), abs=0.05), on
+
+
+def _flows_plan(salary: Decimal, premiums: list[CashFlow], **plan: object) -> PlanInput:
+    """`_lijfrente_plan` with its salary and premiums replaced."""
+    base = _lijfrente_plan(0.0)
+    pay = base.cash_flows[0].model_copy(update={"amount_monthly": salary})
+    return replace(base, cash_flows=[pay, *premiums], **plan)
+
+
+def _premium(i: int, monthly: float, start: date, end: date | None = None) -> CashFlow:
+    return CashFlow(
+        id=10 + i,
+        household_id=1,
+        label=f"lijfrente {i}",
+        amount_monthly=Decimal(str(monthly)),
+        kind=CashFlowKind.CONTRIBUTION,
+        target_account_id=3,
+        inflation_linked=False,
+        start_date=start,
+        end_date=end,
+    )
+
+
+def _relief_with_and_without(plan: PlanInput, moves: list[Milestone], yi: int) -> tuple:
+    moved = project(replace(plan, milestones=moves))
+    stayed = project(plan)
+    return (
+        (moved.tax_paid["contribution_relief"][0, yi], moved.contribution_room[1][0, yi]),
+        (stayed.tax_paid["contribution_relief"][0, yi], stayed.contribution_room[1][0, yi]),
+    )
+
+
+def test_december_reprices_a_pool_with_no_new_premiums() -> None:
+    """Premiums only before an April move abroad, back in September: still one price."""
+    salary = Decimal(str(round(_net_of(80_000.0, CFG_2026) / 12, 2)))
+    plan = _flows_plan(salary, [_premium(1, 4000.0, date(2027, 1, 1), date(2027, 3, 31))])
+    moves = _moves((date(2027, 4, 1), "AT"), (date(2027, 9, 1), "NL"))
+    moved, stayed = _relief_with_and_without(plan, moves, 1)
+    assert moved == pytest.approx(stayed, abs=0.005)
+
+
+@pytest.mark.parametrize(
+    "premiums",
+    [
+        [_premium(1, 10_000.0, date(2026, 3, 1), date(2026, 3, 31))],
+        [_premium(1, 1_500.0, date(2026, 3, 1))],
+    ],
+    ids=["one-premium", "monthly"],
+)
+def test_a_later_settlement_trues_up_an_earlier_one(premiums: list[CashFlow]) -> None:
+    """A March start whose only income lands in March: a July move must not change it.
+
+    Scaling to January lowers the income basis between settlements, so the year's relief
+    has to be the last settlement's price, charging back what an earlier one over-granted,
+    and its room the last one's.
+    """
+    plan = _flows_plan(Decimal(0), premiums, start=date(2026, 3, 1))
+    bonus = CashFlow(
+        id=9,
+        household_id=1,
+        owner_person_id=1,
+        label="one-off",
+        amount_monthly=Decimal(41_667),
+        kind=CashFlowKind.INCOME,
+        inflation_linked=False,
+        start_date=date(2026, 3, 1),
+        end_date=date(2026, 3, 31),
+    )
+    plan = replace(plan, cash_flows=[*plan.cash_flows, bonus])
+    moved, stayed = _relief_with_and_without(plan, _moves((date(2026, 7, 1), "NL")), 0)
+    assert moved == pytest.approx(stayed, abs=0.005)

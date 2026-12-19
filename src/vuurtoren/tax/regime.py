@@ -386,9 +386,9 @@ class TaxRegime[ConfigT: TaxConfigBase](Protocol):
         them; the regime decides what part is deductible. `withdrawn` is the year's sum
         taken out of the same pool, for a regime whose payout tax and deduction meet in one
         progressive schedule. The engine settles in December, at a plan's last month and
-        before a change of residence, each time on the year so far, and pays the rise in
-        relief since the last settlement into cash, so a year settled more than once saves
-        what one settlement would.
+        before a change of residence, each time on the year so far, and pays the change in
+        relief since the last settlement into cash (a fall is charged back), so a year
+        settled more than once saves what one settlement would.
         """
         ...
 

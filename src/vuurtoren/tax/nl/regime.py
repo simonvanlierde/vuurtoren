@@ -99,17 +99,19 @@ _LIMITATIONS = (
         ),
     ),
     Limitation(
-        direction="overstates",
+        direction="either",
         nl=(
             "In het jaar dat je emigreert, wordt de aftrek van een lijfrentepremie "
             "berekend met de volledige algemene heffingskorting, terwijl art. 2.7 lid 2 "
-            "Wet IB 2001 die naar tijd verkort. Het belastingvoordeel van de premie valt "
-            "daardoor te laag uit."
+            "Wet IB 2001 die naar tijd verkort. Waar de korting wordt afgebouwd, valt het "
+            "belastingvoordeel te hoog uit; bij een laag inkomen over het deel van het "
+            "jaar te laag."
         ),
         en=(
             "In the year you emigrate, a lijfrente premium's deduction is priced with the "
             "full algemene heffingskorting, where art. 2.7 lid 2 Wet IB 2001 cuts it by "
-            "time. The premium's tax saving therefore reads too low."
+            "time. Where the korting phases out, the tax saving reads too high; on a low "
+            "income for the part of the year, too low."
         ),
     ),
     Limitation(

@@ -200,12 +200,13 @@ class _TaxYear:
     across spouses."""
 
     contributed: dict[_SaleKey, np.ndarray] = field(init=False)
-    """Deposits from CONTRIBUTION flows this year, per (treatment, owner) like the sale
-    pools, for `TaxRegime.contribution_relief`."""
-    premium_deducted: dict[_SaleKey, np.ndarray] = field(init=False)
+    """Deposits from CONTRIBUTION flows this year so far, per (treatment, owner) like the
+    sale pools, for `TaxRegime.contribution_relief`."""
+    rooms: dict[int, dict[str, np.ndarray]] = field(init=False)
+    """Per person and residence country, the room this year's latest settlement there found."""
     premium_relief: dict[_SaleKey, np.ndarray] = field(init=False)
-    """Per pool, the premiums deducted and the relief paid so far this year, so the next
-    settlement prices the year as a whole and pays the difference."""
+    """Per pool, the relief paid so far this year, so the next settlement prices the year
+    as a whole and pays or charges back the difference."""
     prior_earned_income: dict[int | None, np.ndarray] | None = field(init=False)
     """Last year's `earned_income`; None in the projection's first year, which has none."""
 
@@ -245,7 +246,7 @@ class _TaxYear:
         self.prior_earned_income = {k: v * annualise for k, v in self.earned_income.items()}
         self.earned_income = {}
         self.contributed = {}
-        self.premium_deducted = {}
+        self.rooms = {}
         self.premium_relief = {}
         self.realized_gain = {}
         self.withdrawn = {}
