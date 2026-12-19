@@ -100,16 +100,34 @@ describe("onHouseholdSaved", () => {
 });
 
 describe("the write hooks", () => {
-  it("every mutation that refetches everything is tagged as a write", () => {
-    const source = readFileSync(new URL("./api.ts", import.meta.url), "utf8");
-    const blocks = source
-      .split("useMutation({")
-      .slice(1)
-      .map((b) => b.slice(0, b.indexOf("});")));
-    const refetching = blocks.filter((b) => b.includes("invalidateQueries"));
-    expect(refetching.length).toBeGreaterThan(0);
-    for (const block of refetching) expect(block).toContain("meta: WRITES");
-    // And nothing outside these hooks refetches everything.
-    expect(source.split("invalidateQueries").length - 1).toBe(refetching.length);
+  // POSTs that compute or read and write nothing. A new one belongs here; anything else
+  // a mutation sends is a write.
+  const READ_ONLY = new Set(["project", "solve", "retirement", "sweep", "import/actual/preview"]);
+  const source = readFileSync(new URL("./api.ts", import.meta.url), "utf8");
+  const blocks = source
+    .split("useMutation({")
+    .slice(1)
+    .map((b) => b.slice(0, b.indexOf("});")));
+
+  it("finds every mutation's request", () => {
+    expect(blocks.length).toBeGreaterThan(10);
+    for (const block of blocks) expect(block).toMatch(/api(Post|Put|Delete)\b/);
+  });
+
+  it.each(blocks.map((b) => [b.match(/api(?:Post|Put|Delete)(?:<[^(]*>)?\(\s*([^,)]*)/)?.[1], b]))(
+    "tags %s as a write exactly when it writes",
+    (target, block) => {
+      // A literal path, minus its query string; a variable (the CRUD hooks') is a write.
+      const path = /^[`"]/.test(target ?? "")
+        ? (target as string).slice(1).split(/[?`"$]/)[0]
+        : undefined;
+      const writes = !/apiPost/.test(block) || path === undefined || !READ_ONLY.has(path);
+      expect(block.includes("meta: WRITES")).toBe(writes);
+    },
+  );
+
+  it("nothing outside the tagged hooks refetches everything", () => {
+    const tagged = blocks.filter((b) => b.includes("meta: WRITES")).length;
+    expect(source.split("invalidateQueries").length - 1).toBe(tagged);
   });
 });
