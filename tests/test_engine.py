@@ -3473,9 +3473,22 @@ def test_a_move_to_at_charges_kest_on_interest_since_the_move() -> None:
     """NL -> AT on 2029-07-01: Austria's December KESt falls on July-December's interest.
 
     The Dutch months' interest is not Austrian income; the bank's growth since 1 January
-    once reached the Austrian charge whole.
+    once reached the Austrian charge whole. The owner earns a salary, spent in full, so
+    the Regelbesteuerungsoption does not replace the 25%.
     """
     accounts = [_account(1, AccountKind.CASH, "nl.box3_bank", 200_000, 0.02)]
+    salary_spent = [
+        CashFlow(
+            id=i,
+            household_id=1,
+            owner_person_id=1 if kind is CashFlowKind.INCOME else None,
+            label=kind.value,
+            amount_monthly=Decimal(8_000),
+            kind=kind,
+            inflation_linked=False,
+        )
+        for i, kind in enumerate((CashFlowKind.INCOME, CashFlowKind.EXPENSE), start=1)
+    ]
     move = Milestone(
         id=1,
         household_id=1,
@@ -3486,6 +3499,7 @@ def test_a_move_to_at_charges_kest_on_interest_since_the_move() -> None:
     plan = replace(
         _two_people_plan(country="NL", partners=True, accounts=accounts, start=date(2029, 1, 1)),
         milestones=[move],
+        cash_flows=salary_spent,
     )
     g = (1.0 + 0.02 / 12.0) ** 6
     interest_since_move = 200_000 * g * (g - 1.0)

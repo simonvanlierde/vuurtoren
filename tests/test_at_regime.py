@@ -53,6 +53,7 @@ from vuurtoren.tax.at.regime import (
 from vuurtoren.tax.config import defaults_for
 from vuurtoren.tax.household import HouseholdTax
 from vuurtoren.tax.nl.regime import NLTaxRegime
+from vuurtoren.tax.overlay import TreatmentMaps
 from vuurtoren.tax.regime import TaxRegime, YearState
 
 if TYPE_CHECKING:
@@ -574,7 +575,9 @@ def test_a_projection_that_starts_in_austria_never_charges_a_wealth_tax() -> Non
         assumptions=plan.assumptions,
     )
     p = project(austrian)
-    np.testing.assert_allclose(p.tax_paid["investment_tax"][0], 0.0, atol=1e-9)
+    # Never a charge. With no other income the Regelbesteuerungsoption refunds the sale
+    # KESt at the close, so a year can come out below zero.
+    assert np.all(p.tax_paid["investment_tax"][0] <= 1e-9)
     # But funding the spending by selling does trigger KESt on the gain.
     assert p.tax_paid["withdrawal_tax"][0].sum() > 0.0
 
@@ -1055,7 +1058,8 @@ def test_bank_interest_is_taxed_without_a_distribution_yield() -> None:
                 return_assumption=0.03,
             )
         ],
-        cash_flows=[],
+        # On a high income, so the Regelbesteuerungsoption does not refund the 25%.
+        cash_flows=_salary_spent(owner=None),
         milestones=[],
         start=TODAY,
         assumptions=Assumptions(inflation=0.0),
@@ -1064,3 +1068,182 @@ def test_bank_interest_is_taxed_without_a_distribution_yield() -> None:
     # A return_assumption compounds monthly at r/12 (CONTRIBUTING, the two rates).
     interest = 200_000 * ((1 + 0.03 / 12) ** 12 - 1)
     assert first_year == pytest.approx(0.25 * interest, rel=1e-6)
+
+
+# --- the Regelbesteuerungsoption, § 27a Abs 5 EStG ---
+
+
+def _salary_spent(owner: int | None) -> list[CashFlow]:
+    """A salary high enough that 25% beats the tariff, spent in full so no balance moves."""
+    return [
+        CashFlow(
+            id=i,
+            household_id=1,
+            owner_person_id=owner if kind is CashFlowKind.INCOME else None,
+            label=kind.value,
+            amount_monthly=Decimal(8_000),
+            kind=kind,
+            inflation_linked=False,
+        )
+        for i, kind in enumerate((CashFlowKind.INCOME, CashFlowKind.EXPENSE), start=1)
+    ]
+
+
+def _person_state(
+    *,
+    other_net: float,
+    owned: TreatmentMaps | None = None,
+    joint: TreatmentMaps | None = None,
+    partner_net: float | None = None,
+) -> YearState:
+    """Person 1 owns `owned` and earns `other_net`; a partner exists if `partner_net` is set."""
+    by_owner = {1: owned or TreatmentMaps(), None: joint or TreatmentMaps()}
+    income = {1: np.array([other_net])}
+    if partner_net is not None:
+        by_owner[2] = TreatmentMaps()
+        income[2] = np.array([partner_net])
+    return _state(by_owner=by_owner, income_by_person=income)
+
+
+def _tariff_on(capital: float, *, other_gross: float = 0.0) -> float:
+    other = np.array([other_gross])
+    return float((income_tax_array(other + capital, cfg=CFG) - income_tax_array(other, cfg=CFG))[0])
+
+
+def _breakeven() -> float:
+    """The capital income, with nothing else, at which the tariff costs exactly 27.5%."""
+    low, high = 30_000.0, 200_000.0
+    for _ in range(60):
+        mid = (low + high) / 2
+        low, high = (mid, high) if _tariff_on(mid) < 0.275 * mid else (low, mid)
+    return low
+
+
+@pytest.mark.parametrize(
+    ("other_net", "capital", "expected"),
+    [
+        # No other income: 10,000 sits in the 0% band, so the option refunds all KESt.
+        pytest.param(0.0, 10_000.0, 0.0, id="low-income-option-wins"),
+        # 18,000 reaches into the 20% band: 20% of what passes 13,539, well under 27.5%.
+        pytest.param(0.0, 18_000.0, 0.20 * (18_000.0 - 13_539.0), id="low-income-20pct-band"),
+        # On top of 80,000 take-home every euro is taxed at 48% or more: KESt stays.
+        pytest.param(80_000.0, 10_000.0, 2_750.0, id="high-income-kest-stays"),
+    ],
+)
+def test_the_tariff_replaces_kest_only_when_it_is_cheaper(
+    other_net: float, capital: float, expected: float
+) -> None:
+    """Each person pays the lower of 27.5% and the tariff on their capital income."""
+    s = _person_state(
+        other_net=other_net, owned=TreatmentMaps(income={INVESTMENT: np.array([capital])})
+    )
+    assert ATTaxRegime().annual_investment_tax(s, CFG)[0] == pytest.approx(expected)
+
+
+@pytest.mark.parametrize(("offset", "option_wins"), [(-500.0, True), (0.0, False), (500.0, False)])
+def test_the_option_stops_paying_at_the_breakeven(offset: float, option_wins: bool) -> None:  # noqa: FBT001
+    """Below the breakeven the tariff is cheaper; at and above it, 27.5% is."""
+    capital = _breakeven() + offset
+    s = _person_state(other_net=0.0, owned=TreatmentMaps(income={INVESTMENT: np.array([capital])}))
+    charge = ATTaxRegime().annual_investment_tax(s, CFG)[0]
+    if option_wins:
+        assert charge == pytest.approx(_tariff_on(capital))
+        assert charge < 0.275 * capital
+    else:
+        assert charge == pytest.approx(0.275 * capital, abs=0.01)
+
+
+def test_the_option_covers_bank_interest_and_sale_gains_all_or_nothing() -> None:
+    """One election over everything at a special rate: 25% interest, 27.5% income, sales.
+
+    The sale's KESt was charged when it happened, so the option comes back as a credit
+    against the year's annual charge.
+    """
+    owned = TreatmentMaps(
+        value_growth={BANK: np.array([2_000.0])},
+        income={INVESTMENT: np.array([3_000.0])},
+        realized_gains={INVESTMENT: np.array([5_000.0])},
+    )
+    s = _person_state(other_net=0.0, owned=owned)
+    annual_kest = 0.25 * 2_000.0 + 0.275 * 3_000.0
+    sale_kest = 0.275 * 5_000.0
+    assert ATTaxRegime().annual_investment_tax(s, CFG)[0] == pytest.approx(
+        _tariff_on(10_000.0) - sale_kest
+    )
+    assert _tariff_on(10_000.0) == 0.0
+    assert annual_kest > 0.0
+
+
+def test_the_option_is_per_person_and_a_joint_account_is_split_equally() -> None:
+    """Austria assesses each person; the high earner's capital cannot use the other's band.
+
+    A jointly held account's income is split equally, as the model records no shares.
+    """
+    high_earner_owns = _person_state(
+        other_net=80_000.0,
+        owned=TreatmentMaps(income={INVESTMENT: np.array([10_000.0])}),
+        partner_net=0.0,
+    )
+    assert ATTaxRegime().annual_investment_tax(high_earner_owns, CFG)[0] == pytest.approx(2_750.0)
+
+    joint = _person_state(
+        other_net=80_000.0,
+        joint=TreatmentMaps(income={INVESTMENT: np.array([10_000.0])}),
+        partner_net=0.0,
+    )
+    # The high earner's half keeps KESt; the partner's half falls in the 0% band.
+    assert ATTaxRegime().annual_investment_tax(joint, CFG)[0] == pytest.approx(1_375.0)
+
+
+def test_a_household_with_no_known_people_keeps_kest() -> None:
+    """With no person to assess, there is no tariff to compare with: 27.5% stands."""
+    s = _state(income_by_treatment={INVESTMENT: np.array([10_000.0])})
+    assert ATTaxRegime().annual_investment_tax(s, CFG)[0] == pytest.approx(2_750.0)
+
+
+def test_a_projection_refunds_kest_to_a_person_with_no_other_income() -> None:
+    """The engine hands each person's income to the regime, so the option reaches a plan.
+
+    The same deposit with a salary on top keeps its 25%.
+    """
+    cash = Account(
+        id=1,
+        household_id=1,
+        name="Cash",
+        kind=AccountKind.CASH,
+        tax_treatment=BANK,
+        owner_person_id=1,
+        manual_value=Decimal(200_000),
+        return_assumption=0.03,
+    )
+    plan = PlanInput(
+        household=Household(id=1, name="T", tax_country="AT"),
+        people=[Person(id=1, household_id=1, name="A", birth_date=date(1990, 1, 1))],
+        accounts=[cash],
+        cash_flows=[],
+        milestones=[],
+        start=TODAY,
+        assumptions=Assumptions(inflation=0.0),
+    )
+    interest = 200_000 * ((1 + 0.03 / 12) ** 12 - 1)
+    alone = float(project(plan).tax_paid["investment_tax"][0][0])
+    earning = float(
+        project(replace(plan, cash_flows=_salary_spent(owner=1))).tax_paid["investment_tax"][0][0]
+    )
+    assert alone == pytest.approx(0.0, abs=1e-6)
+    assert earning == pytest.approx(0.25 * interest, rel=1e-6)
+
+
+def test_the_option_refunds_only_kest_charged_after_a_move_to_austria() -> None:
+    """Sales made while still Dutch paid no KESt, so the option has nothing to refund on them.
+
+    A spending-only household sells all year and moves in July. Its comparison counts
+    only the Austrian months' sale gains, so the refund never exceeds the KESt charged.
+    """
+    dutch = _drawdown(_vienna_plan(), "NL", _TO_NL)
+    move = _move("AT", _TO_AT).model_copy(update={"on_date": date(2026, 7, 1)})
+    p = project(replace(dutch, milestones=[move]))
+    kest = p.tax_paid["withdrawal_tax"][0][0]
+    refund = -p.tax_paid["investment_tax"][0][0]
+    assert kest > 0.0
+    assert refund == pytest.approx(kest)

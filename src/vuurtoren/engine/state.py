@@ -137,6 +137,14 @@ class _Home:
 _SaleKey = tuple[str, int | None]
 """(tax_treatment, owner_person_id): the pool a within-year loss offset works in."""
 
+# `_TaxYear.accrued_before_move`'s names, as `year_state` calls the same figures.
+_YEAR_OF_ACCOUNT_KEY = {
+    "income": "income",
+    "fund_gains": "fund_gains",
+    "growth": "growth",
+    "realized_gain_by_account": "realized_gain",
+}
+
 
 @dataclass
 class _TaxYear:
@@ -161,10 +169,11 @@ class _TaxYear:
     growth: dict[int, np.ndarray] = field(init=False)
     """The year's growth from returns alone, per account."""
     accrued_before_move: dict[str, dict[int, np.ndarray]] = field(init=False)
-    """`income`, `fund_gains` and `growth` as they stood at this year's last change of
-    residence; empty without one. The residence regime is handed only what accrued after
-    it (WWR bill art. 5.12: resident liability starts the year, lid 1, and ends it, lid
-    2); an overlay taxes its citizen all year and keeps the whole of it. See `since_move`."""
+    """`income`, `fund_gains`, `growth` and `realized_gain_by_account` as they stood at
+    this year's last change of residence; empty without one. The residence regime is
+    handed only what accrued after it (WWR bill art. 5.12: resident liability starts the
+    year, lid 1, and ends it, lid 2); an overlay taxes its citizen all year and keeps the
+    whole of it. See `since_move`."""
     earned_income: dict[int | None, np.ndarray] = field(init=False)
     """Earned income per person, for a citizenship overlay and for a payout taxed on top
     of it; None holds the income flows nobody owns. Household-level income is
@@ -241,13 +250,15 @@ class _TaxYear:
             "income": dict(self.income),
             "fund_gains": dict(self.fund_gains),
             "growth": dict(self.growth),
+            "realized_gain_by_account": dict(self.realized_gain_by_account),
         }
 
     def since_move(self, name: str, account_id: int) -> np.ndarray:
-        """The account's `income`, `fund_gains` or `growth` since the year's last move."""
-        accrued = getattr(self, name)[account_id]
+        """One of the accruals in `accrued_before_move`, for the account, since the move."""
+        zero = np.zeros(self.n_runs)
+        accrued = getattr(self, name).get(account_id, zero)
         before = self.accrued_before_move.get(name)
-        return accrued if before is None else accrued - before[account_id]
+        return accrued if before is None else accrued - before.get(account_id, zero)
 
     def add_inflow(self, amount: np.ndarray | float) -> None:
         self.net_inflow = self.net_inflow + amount
@@ -356,8 +367,13 @@ class _TaxYear:
             }
             _accrue_to_maps(target, account, **year_of_account, key=account.overlay_treatment)
             since_move = {
-                name: self.since_move(name, account.id) for name in self.accrued_before_move
+                _YEAR_OF_ACCOUNT_KEY[name]: self.since_move(name, account.id)
+                for name in self.accrued_before_move
             }
+            if without_rebalance and "realized_gain" in since_move:
+                since_move["realized_gain"] = since_move[
+                    "realized_gain"
+                ] - self.rebalance_gain_by_account.get(account.id, 0.0)
             _accrue_to_maps(
                 by_owner.setdefault(account.owner_person_id, TreatmentMaps()),
                 account,
@@ -382,6 +398,7 @@ class _TaxYear:
             fiscal_partners=plan.household.fiscal_partners,
             by_person=by_person,
             by_owner=by_owner,
+            income_by_person={p.id: self.income_of(p.id, len(plan.people)) for p in plan.people},
         )
         invested = sum(
             (

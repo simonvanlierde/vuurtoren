@@ -78,6 +78,12 @@ class YearState:
     invariant #1 keeps it out of the engine.
     """
 
+    income_by_person: dict[int, np.ndarray] = field(default_factory=dict)
+    """Each person's income flows this year, take-home as entered, plus an equal share of
+    the flows nobody owns: the figure `TaxRegime.withdrawal_tax` gets as `owner_income`.
+    A regime that assesses capital income per person against a tariff reads it. Empty
+    means no person is known."""
+
     investment_gain: np.ndarray | None = None
     """Value change over the year across taxable investments — the actual-return input.
 
