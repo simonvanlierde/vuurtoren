@@ -3473,9 +3473,22 @@ def test_a_move_to_at_charges_kest_on_interest_since_the_move() -> None:
     """NL -> AT on 2029-07-01: Austria's December KESt falls on July-December's interest.
 
     The Dutch months' interest is not Austrian income; the bank's growth since 1 January
-    once reached the Austrian charge whole.
+    once reached the Austrian charge whole. The owner earns a salary, spent in full, so
+    the Regelbesteuerungsoption does not replace the 25%.
     """
     accounts = [_account(1, AccountKind.CASH, "nl.box3_bank", 200_000, 0.02)]
+    salary_spent = [
+        CashFlow(
+            id=i,
+            household_id=1,
+            owner_person_id=1 if kind is CashFlowKind.INCOME else None,
+            label=kind.value,
+            amount_monthly=Decimal(8_000),
+            kind=kind,
+            inflation_linked=False,
+        )
+        for i, kind in enumerate((CashFlowKind.INCOME, CashFlowKind.EXPENSE), start=1)
+    ]
     move = Milestone(
         id=1,
         household_id=1,
@@ -3486,6 +3499,7 @@ def test_a_move_to_at_charges_kest_on_interest_since_the_move() -> None:
     plan = replace(
         _two_people_plan(country="NL", partners=True, accounts=accounts, start=date(2029, 1, 1)),
         milestones=[move],
+        cash_flows=salary_spent,
     )
     g = (1.0 + 0.02 / 12.0) ** 6
     interest_since_move = 200_000 * g * (g - 1.0)
@@ -3631,3 +3645,74 @@ def test_the_purchase_year_forfait_covers_only_the_months_owned() -> None:
     )
     p = project(simple_plan(milestones=[buy], assumptions=NO_SWEEP))
     assert p.tax_paid["housing_adjustment"][0, 0] == pytest.approx(712, abs=15)
+
+
+@pytest.mark.parametrize("children", [0, 2])
+def test_a_child_takes_no_share_of_the_income_a_lijfrente_payout_is_stacked_on(
+    children: int,
+) -> None:
+    """A Box 1 payout stacks on the parents' share of the income nobody owns.
+
+    A child's income is its own, so two children must not dilute the parents' share of
+    3,000 a month of joint income and drop the payout into a lower bracket (18,632.96
+    with the children counted, 21,245.52 without).
+    """
+    people = [
+        Person(id=1, household_id=1, name="A", birth_date=date(1968, 3, 10)),
+        Person(id=2, household_id=1, name="B", birth_date=date(1970, 1, 1)),
+        *(
+            Person(id=3 + k, household_id=1, name=f"C{k}", birth_date=date(2015 + 2 * k, 1, 1))
+            for k in range(children)
+        ),
+    ]
+    accounts = [
+        Account(
+            id=1,
+            household_id=1,
+            owner_person_id=1,
+            name="Savings",
+            kind=AccountKind.CASH,
+            tax_treatment="nl.box3_bank",
+            manual_value=Decimal(30_000),
+            return_assumption=0.0,
+        ),
+        Account(
+            id=2,
+            household_id=1,
+            owner_person_id=1,
+            name="Lijfrente",
+            kind=AccountKind.PENSION,
+            tax_treatment="nl.box1_pension",
+            manual_value=Decimal(400_000),
+            return_assumption=0.0,
+            liquid_from=date(2026, 1, 1),
+        ),
+    ]
+    flows = [
+        CashFlow(
+            id=1,
+            household_id=1,
+            owner_person_id=1,
+            label="Living",
+            kind=CashFlowKind.EXPENSE,
+            amount_monthly=Decimal(5_500),
+            inflation_linked=False,
+        ),
+        CashFlow(
+            id=2,
+            household_id=1,
+            label="Joint rent income",
+            kind=CashFlowKind.INCOME,
+            amount_monthly=Decimal(3_000),
+            inflation_linked=False,
+        ),
+    ]
+    plan = simple_plan(
+        start=date(2026, 1, 1),
+        assumptions=Assumptions(cash_buffer_mode="fixed", cash_buffer_fixed=Decimal(30_000)),
+        people=people,
+        accounts=accounts,
+        cash_flows=flows,
+    )
+    tax = float(project(plan).tax_paid["withdrawal_tax"][0, 0])
+    assert tax == pytest.approx(21_245.52, abs=0.01)

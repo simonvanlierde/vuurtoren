@@ -9,7 +9,7 @@ if TYPE_CHECKING:
     from datetime import date
 
     from vuurtoren.engine.state import _Run, _SaleKey
-    from vuurtoren.tax.regime import YearState
+    from vuurtoren.tax.regime import StepUpKey, YearState
 
 
 def _apply_basis_move(
@@ -64,6 +64,7 @@ def _close_tax_year(run: _Run, when: date) -> None:
     s, invested = run.tax_year.year_state(run.plan, run.balances, run.home.value, regime, when.year)
     yi = run.year_index[when.year]
     run.tax_paid["investment_tax"][:, yi], run.regime = regime.close_year(s)
+    without = None
     if run.tax_year.rebalance_gain_by_account:
         # A what-if on the same carry, so `annual_investment_tax` on the pre-close regime.
         without, _ = run.tax_year.year_state(
@@ -71,6 +72,8 @@ def _close_tax_year(run: _Run, when: date) -> None:
         )
         due = run.tax_paid["investment_tax"][:, yi]
         run.rebalance_annual_tax[:, yi] = due - regime.annual_investment_tax(without)
+    # The refund waits for the year's last sale: `_settle_refund`.
+    run.closing_states = (s, without)
     run.tax_paid["housing_adjustment"][:, yi] = regime.annual_housing_adjustment(s)
     # The drag is a what-if on this year's state, so it needs the carry `close_year` read
     # (the regime before it advanced), or a loss year's offset goes missing.
@@ -111,12 +114,13 @@ def _investment_drag(run: _Run, s: YearState, invested: np.ndarray) -> np.ndarra
     return np.where(invested > 0.0, tax_inv / np.where(invested > 0.0, invested, 1.0), 0.0)
 
 
-def _step_up_basis(run: _Run, step_up_by_treatment: dict[str, np.ndarray]) -> None:
+def _step_up_basis(run: _Run, step_up: dict[StepUpKey, np.ndarray]) -> None:
     """Raise cost bases by income the regime taxed while the holding was still held.
 
     So selling later does not tax the same euro twice. The regime returns one figure per
-    treatment and does not know about accounts, so each figure is spread across that
-    treatment's accounts in proportion to the income each earned. Keyed by treatment
+    treatment and owner and does not know about accounts, so each figure is spread across
+    that owner's accounts of that treatment in proportion to the income each earned. By
+    owner because each owner is charged on their own base. Keyed by treatment
     because a regime may charge one treatment on an estimate rather than on reported
     income (a fund that reports nothing): split across every account by reported income,
     that estimate landed on a neighbour that did report, and the fund it was charged on
@@ -129,10 +133,14 @@ def _step_up_basis(run: _Run, step_up_by_treatment: dict[str, np.ndarray]) -> No
     balances do.
     """
     ty = run.tax_year
-    for treatment, step_up in step_up_by_treatment.items():
-        if not np.any(step_up != 0.0):
+    for (treatment, owner), raised in step_up.items():
+        if not np.any(raised != 0.0):
             continue
-        ids = [a.id for a in run.plan.accounts if a.id is not None and a.tax_treatment == treatment]
+        ids = [
+            a.id
+            for a in run.plan.accounts
+            if a.id is not None and a.tax_treatment == treatment and a.owner_person_id == owner
+        ]
         # The residence regime's year: the step-up is what it charged, on accruals since a move.
         deemed = {i: ty.since_move("income", i) + ty.since_move("fund_gains", i) for i in ids}
         grown = {i: np.maximum(ty.since_move("growth", i), 0.0) for i in ids}
@@ -157,7 +165,7 @@ def _step_up_basis(run: _Run, step_up_by_treatment: dict[str, np.ndarray]) -> No
                     ),
                 ),
             )
-            run.basis[account_id] = run.basis[account_id] + step_up * share
+            run.basis[account_id] = run.basis[account_id] + raised * share
 
 
 def _book_moves(run: _Run, when: date, moved: dict[int, np.ndarray]) -> None:
@@ -237,18 +245,91 @@ def _true_up_withdrawal_tax(run: _Run, year: int) -> None:
             _charge_pool(run, key, year)
 
 
-def _charge_pool(run: _Run, key: _SaleKey, year: int) -> None:
-    """Charge what the pool's year-to-date tax adds to what it has already been charged."""
+def _pool_due(
+    run: _Run, key: _SaleKey, year: int, *, without_rebalance: bool = False
+) -> np.ndarray:
+    """The pool's year-to-date withdrawal tax, optionally as if nothing was rebalanced."""
     treatment, owner = key
-    due = run.regime.withdrawal_tax(
-        run.tax_year.withdrawn[key],
+    ty = run.tax_year
+    withdrawn, gain = ty.withdrawn[key], ty.realized_gain[key]
+    if without_rebalance:
+        withdrawn = withdrawn - ty.rebalance_pool_withdrawn.get(key, 0.0)
+        gain = gain - ty.rebalance_pool_gain.get(key, 0.0)
+    return run.regime.withdrawal_tax(
+        withdrawn,
         treatment=treatment,
-        realized_gain=run.tax_year.realized_gain[key],
+        realized_gain=gain,
         owner_person_id=owner,
-        owner_income=run.tax_year.income_of(owner, len(run.plan.people)),
+        owner_income=ty.income_of(owner, run.plan, year),
         owner_state_pension_date=None if owner is None else run.state_pension_dates.get(owner),
         year=year,
     )
+
+
+def _settle_refund(run: _Run, year: int) -> None:
+    """Book what the regime gives back for the year, and the rebalance's share of the tax.
+
+    Runs after the true-up, once the year's last sale (December's post-close sweep) is in
+    the pools, and asks the regime once (`TaxRegime.annual_refund`): the annual part
+    comes off the year's investment tax and the sale part off its withdrawal tax. One
+    comparison on the final pools, so the two parts can never add to more or less than
+    the election saves, and neither can give back more than its charge took.
+
+    The rebalance's share is the year's net tax less what it would have been without
+    the rebalance, on that same basis: every taxed pool recharged without the
+    rebalance's gains and withdrawals, and the refund asked again on those pools. Split
+    by the order of sales instead, a rebalance loss before a sweep gain took the tax and
+    left the sweep a negative one. A pool a move left untaxed takes the rebalance's part
+    as the old regime priced it at the move.
+    """
+    if run.closing_states is None:
+        return
+    s, without = run.closing_states
+    run.closing_states = None
+    ty = run.tax_year
+    yi = run.year_index[year]
+    on_holdings, on_sales = run.regime.annual_refund(replace(s, by_owner=ty.pool_gains(s.by_owner)))
+    run.tax_paid["investment_tax"][:, yi] -= on_holdings
+    run.tax_paid["withdrawal_tax"][:, yi] -= on_sales
+    run.balances[run.cash_id] += on_holdings + on_sales
+    if without is None:
+        return
+    taxed = run.regime.withdrawal_taxed_treatments()
+    charged = sum(ty.withdrawal_tax_charged.values(), start=np.zeros(run.n_runs))
+    charged_without = sum(
+        (
+            _pool_due(run, key, year, without_rebalance=True)
+            if key[0] in taxed
+            else paid - ty.rebalance_charge_at_move.get(key, 0.0)
+            for key, paid in ty.withdrawal_tax_charged.items()
+        ),
+        start=np.zeros(run.n_runs),
+    )
+    holdings_without, sales_without = run.regime.annual_refund(
+        replace(without, by_owner=ty.pool_gains(without.by_owner, without_rebalance=True))
+    )
+    run.rebalance_tax[:, yi] = (charged - on_sales) - (charged_without - sales_without)
+    run.rebalance_annual_tax[:, yi] -= on_holdings - holdings_without
+
+
+def _price_rebalance_at_move(run: _Run, year: int, new_taxed: frozenset[str]) -> None:
+    """Keep the rebalance's part of each pool the new regime will not tax.
+
+    Called before the move, while the old regime can still price the pool without the
+    rebalance; at December the new regime cannot, and the whole charge would read as
+    the sweep's.
+    """
+    ty = run.tax_year
+    for key, paid in ty.withdrawal_tax_charged.items():
+        if key in ty.rebalance_pool_gain and key[0] not in new_taxed:
+            ty.rebalance_charge_at_move[key] = paid - _pool_due(
+                run, key, year, without_rebalance=True
+            )
+
+
+def _charge_pool(run: _Run, key: _SaleKey, year: int) -> None:
+    """Charge what the pool's year-to-date tax adds to what it has already been charged."""
+    due = _pool_due(run, key, year)
     charge = run.tax_year.charge_withdrawal(key, due)
     run.balances[run.cash_id] -= charge
     run.tax_paid["withdrawal_tax"][:, run.year_index[year]] += charge

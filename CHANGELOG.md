@@ -6,6 +6,19 @@ All notable changes to vuurtoren are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- An Austrian plan takes the Regelbesteuerungsoption (§ 27a Abs 5 EStG) for each adult
+  in each year where the tariff costs less than KESt, so a low-income household's KESt is
+  lower or refunded. KESt refunded on a sale comes off that year's withdrawal tax. See
+  [tax coverage](docs/tax-coverage.md#kest-or-the-austrian-tariff).
+
+### Fixed
+
+- A child no longer takes a share of the household's unowned income when a pension or
+  lijfrente payout is taxed. The share had put the payout in a lower Box 1 bracket, so a
+  family with children paid too little tax on it.
+
 ## [0.4.0] - 2026-12-12
 
 ### Upgrading

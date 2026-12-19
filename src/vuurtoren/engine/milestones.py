@@ -30,7 +30,7 @@ from vuurtoren.domain import (
     pension_label,
 )
 from vuurtoren.engine.calendar import _age_on, pays_before
-from vuurtoren.engine.tax_year import _book_moves
+from vuurtoren.engine.tax_year import _book_moves, _price_rebalance_at_move
 from vuurtoren.mortgage import annuity_payment
 from vuurtoren.sweep import sellable_accounts
 from vuurtoren.tax.registry import UnknownTreatmentError, check_treatments, regime_for
@@ -283,7 +283,7 @@ def _fire_milestone(run: _Run, milestone: Milestone, when: date, inflation_facto
     # Age and exemption tests use the notary date; `when` is only the month's first day.
     on = milestone.on_date or when
     if isinstance(params, ChangeTaxResidence):
-        _change_residence(run, params)
+        _change_residence(run, params, when.year)
     elif isinstance(params, BuyProperty):
         _buy_property(run, params, when, inflation_factor, on)
     elif isinstance(params, LumpSumIn):
@@ -315,8 +315,10 @@ def _fire_milestone(run: _Run, milestone: Milestone, when: date, inflation_facto
         _rebalance(run, milestone, params, when)
 
 
-def _change_residence(run: _Run, params: ChangeTaxResidence) -> None:
+def _change_residence(run: _Run, params: ChangeTaxResidence, year: int) -> None:
     country = params.country
+    moved = run.regime.move_to(regime_for(country))
+    _price_rebalance_at_move(run, year, moved.withdrawal_taxed_treatments())
     # Treatments are scoped to the country, so the move carries its own retag;
     # `_check_moves` has already proved every account ends on a key the new regime knows.
     if params.retag:
@@ -335,7 +337,7 @@ def _change_residence(run: _Run, params: ChangeTaxResidence) -> None:
     # anything. The overlays and their carries (credit bank, PFIC pool) move with the
     # composite. Their treaty layer does not re-pick — see `USCitizenshipOverlay.residence`.
     # The residence carry (the Dutch loss pool) waits for a return; see `move_to`.
-    run.regime = run.regime.move_to(regime_for(country))
+    run.regime = moved
     # The payout schedule switches at the new country's state-pension age, not the old
     # one's. A pension's unlock date stays as derived at the start (`_with_pension_unlocks`).
     run.derive_state_pension_dates()
@@ -487,12 +489,21 @@ def _rebalance(run: _Run, milestone: Milestone, params: Rebalance, when: date) -
             new = total * fraction * weight
             moved[i] = new - balances[i]
             balances[i] = new
-    yi = run.year_index[when.year]
-    charged = run.tax_paid["withdrawal_tax"][:, yi].copy()
     ty = run.tax_year
     gains = dict(ty.realized_gain_by_account)
+    pool_gains, pool_withdrawn = dict(ty.realized_gain), dict(ty.withdrawn)
     _book_moves(run, when, moved)
-    run.rebalance_tax[:, yi] += run.tax_paid["withdrawal_tax"][:, yi] - charged
+    # What the rebalance put in each sale pool; `_settle_refund` prices the year
+    # without it.
+    for key, gain in ty.realized_gain.items():
+        ty.rebalance_pool_gain[key] = (
+            ty.rebalance_pool_gain.get(key, 0.0) + gain - pool_gains.get(key, 0.0)
+        )
+        ty.rebalance_pool_withdrawn[key] = (
+            ty.rebalance_pool_withdrawn.get(key, 0.0)
+            + ty.withdrawn[key]
+            - pool_withdrawn.get(key, 0.0)
+        )
     for i, gain in ty.realized_gain_by_account.items():
         ty.rebalance_gain_by_account[i] = (
             ty.rebalance_gain_by_account.get(i, 0.0) + gain - gains.get(i, 0.0)

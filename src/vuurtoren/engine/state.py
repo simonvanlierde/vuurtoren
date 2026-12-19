@@ -137,6 +137,23 @@ class _Home:
 _SaleKey = tuple[str, int | None]
 """(tax_treatment, owner_person_id): the pool a within-year loss offset works in."""
 
+_ADULT_AGE = 18
+"""The age, reached by the end of the year, from which a person counts as an adult."""
+
+
+def adults(plan: PlanInput, year: int) -> list[int]:
+    """The ids of the people who are adults by the end of `year`."""
+    return [p.id for p in plan.people if year - p.birth_date.year >= _ADULT_AGE]
+
+
+# The accruals `year_state` hands the residence regime from the year's last move, by the
+# name `year_state` gives each. Realized gains come from the sale pools instead.
+_YEAR_OF_ACCOUNT_KEY = {
+    "income": "income",
+    "fund_gains": "fund_gains",
+    "growth": "growth",
+}
+
 
 @dataclass
 class _TaxYear:
@@ -161,10 +178,11 @@ class _TaxYear:
     growth: dict[int, np.ndarray] = field(init=False)
     """The year's growth from returns alone, per account."""
     accrued_before_move: dict[str, dict[int, np.ndarray]] = field(init=False)
-    """`income`, `fund_gains` and `growth` as they stood at this year's last change of
-    residence; empty without one. The residence regime is handed only what accrued after
-    it (WWR bill art. 5.12: resident liability starts the year, lid 1, and ends it, lid
-    2); an overlay taxes its citizen all year and keeps the whole of it. See `since_move`."""
+    """`income`, `fund_gains`, `growth`, `realized_gain_by_account` and
+    `rebalance_gain_by_account` as they stood at this year's last change of residence;
+    empty without one. The residence regime is handed only what accrued after it (WWR
+    bill art. 5.12: resident liability starts the year, lid 1, and ends it, lid 2); an
+    overlay taxes its citizen all year and keeps the whole of it. See `since_move`."""
     earned_income: dict[int | None, np.ndarray] = field(init=False)
     """Earned income per person, for a citizenship overlay and for a payout taxed on top
     of it; None holds the income flows nobody owns. Household-level income is
@@ -198,6 +216,13 @@ class _TaxYear:
     person's November loss must not reduce the tax on their partner's March gain.
     Austria's Verlustausgleich is explicitly per Steuerpflichtiger and is never pooled
     across spouses."""
+    rebalance_pool_gain: dict[_SaleKey, np.ndarray] = field(init=False)
+    rebalance_pool_withdrawn: dict[_SaleKey, np.ndarray] = field(init=False)
+    """The part of `realized_gain` and `withdrawn` that rebalancing sold, per sale pool, so
+    the year's sale tax can be priced without the rebalance (`_settle_refund`)."""
+    rebalance_charge_at_move: dict[_SaleKey, np.ndarray] = field(init=False)
+    """The rebalance's part of the charge on each pool a move left untaxed, priced by the
+    old regime at the move (`_price_rebalance_at_move`): the new one cannot recharge it."""
 
     def __post_init__(self) -> None:
         self._reset()
@@ -231,6 +256,9 @@ class _TaxYear:
         self.realized_gain = {}
         self.withdrawn = {}
         self.withdrawal_tax_charged = {}
+        self.rebalance_pool_gain = {}
+        self.rebalance_pool_withdrawn = {}
+        self.rebalance_charge_at_move = {}
 
     def reopen_base(self, invested: np.ndarray) -> None:
         """Re-open the actual-return base mid-year, as on a change of residence."""
@@ -243,11 +271,35 @@ class _TaxYear:
             "growth": dict(self.growth),
         }
 
+    def pool_gains(
+        self, by_owner: dict[int | None, TreatmentMaps], *, without_rebalance: bool = False
+    ) -> dict[int | None, TreatmentMaps]:
+        """`by_owner` with each owner's realized gains read from this year's sale pools.
+
+        The pools are what the year's withdrawal tax was charged on: keyed by the
+        treatment at the sale, so a sale before a move stays under the old country's key,
+        and closed only after December's post-close sweep, which sells into the closing
+        year. A regime that gives back tax charged on sales (`annual_refund`) can
+        therefore never give back more than was charged. A citizenship overlay keeps the
+        per-account `realized_gain_by_account`.
+        """
+        gains: dict[int | None, dict[str | None, np.ndarray]] = {}
+        for (treatment, owner), gain in self.realized_gain.items():
+            if without_rebalance:
+                gain = gain - self.rebalance_pool_gain.get((treatment, owner), 0.0)  # noqa: PLW2901
+            if np.any(gain != 0.0):
+                gains.setdefault(owner, {})[treatment] = gain
+        return {
+            owner: replace(maps, realized_gains=gains.get(owner, {}))
+            for owner, maps in {**dict.fromkeys(gains, TreatmentMaps()), **by_owner}.items()
+        }
+
     def since_move(self, name: str, account_id: int) -> np.ndarray:
-        """The account's `income`, `fund_gains` or `growth` since the year's last move."""
-        accrued = getattr(self, name)[account_id]
+        """One of the accruals in `accrued_before_move`, for the account, since the move."""
+        zero = np.zeros(self.n_runs)
+        accrued = getattr(self, name).get(account_id, zero)
         before = self.accrued_before_move.get(name)
-        return accrued if before is None else accrued - before[account_id]
+        return accrued if before is None else accrued - before.get(account_id, zero)
 
     def add_inflow(self, amount: np.ndarray | float) -> None:
         self.net_inflow = self.net_inflow + amount
@@ -257,18 +309,20 @@ class _TaxYear:
             self.earned_income.get(person_id, np.zeros(self.n_runs)) + amount
         )
 
-    def income_of(self, person_id: int | None, n_people: int) -> np.ndarray:
+    def income_of(self, person_id: int | None, plan: PlanInput, year: int) -> np.ndarray:
         """A person's income so far this year plus an equal share of the unowned income.
 
-        Equal because the model records no ownership fractions. Zero for None: a joint
-        account's payout has no one person whose income it lands on.
+        Shared among the adults (`adults`), equally because the model records no ownership
+        fractions: a child's empty tariff band is not a parent's to fill. Among everyone
+        when no one is an adult. Zero for None: a joint account's payout has no one person
+        whose income it lands on.
         """
         zero = np.zeros(self.n_runs)
         if person_id is None:
             return zero
-        return self.earned_income.get(person_id, zero) + self.earned_income.get(None, zero) / max(
-            n_people, 1
-        )
+        sharing = adults(plan, year) or [p.id for p in plan.people]
+        share = self.earned_income.get(None, zero) / len(sharing) if person_id in sharing else 0.0
+        return self.earned_income.get(person_id, zero) + share
 
     def accrue_return(self, account: Account, before: np.ndarray, after: np.ndarray) -> None:
         """Record one month's return on `account`, which grew from `before` to `after`.
@@ -356,8 +410,11 @@ class _TaxYear:
             }
             _accrue_to_maps(target, account, **year_of_account, key=account.overlay_treatment)
             since_move = {
-                name: self.since_move(name, account.id) for name in self.accrued_before_move
+                key: self.since_move(name, account.id)
+                for name, key in _YEAR_OF_ACCOUNT_KEY.items()
+                if name in self.accrued_before_move
             }
+            since_move["realized_gain"] = np.zeros(n_runs)  # from the pools, below
             _accrue_to_maps(
                 by_owner.setdefault(account.owner_person_id, TreatmentMaps()),
                 account,
@@ -381,7 +438,11 @@ class _TaxYear:
             mortgage_interest_paid=self.interest,
             fiscal_partners=plan.household.fiscal_partners,
             by_person=by_person,
-            by_owner=by_owner,
+            by_owner=self.pool_gains(by_owner, without_rebalance=without_rebalance),
+            # Adults only: with none, no one's tariff can stand in for the flat rate.
+            income_by_person={i: self.income_of(i, plan, year) for i in adults(plan, year)},
+            # The first year runs from the start month; a later year closes whole.
+            months=13 - plan.start.month if year == plan.start.year else 12,
         )
         invested = sum(
             (
@@ -465,6 +526,9 @@ class _Run:
     euro is the year's average over every sweep sale. Taking out only the refill's gross
     would leave its tax in and overstate the price, and how much of a sale is refill
     depends on the cash buffer, which the engine does not attribute."""
+    closing_states: tuple[YearState, YearState | None] | None = None
+    """The year just closed, and the same year without its rebalance (None without one),
+    kept from the close until `_settle_refund` books the year's refund."""
     rebalance_annual_tax: np.ndarray = field(init=False)
     """Per run and tax year, the part of the annual tax owed on gains rebalancing
     realized (a US person's tax on the sale, say). Left out of the guardrail for the

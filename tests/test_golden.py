@@ -22,7 +22,7 @@ from vuurtoren.tax.registry import regime_for
 
 if TYPE_CHECKING:
     from vuurtoren.domain import Sex
-    from vuurtoren.tax.regime import YearState
+    from vuurtoren.tax.regime import StepUpKey, YearState
 
 GOLDEN = Path(__file__).parent / "golden" / "baseline.json"
 US_GOLDEN = Path(__file__).parent / "golden" / "us_baseline.json"
@@ -265,7 +265,11 @@ class ZeroRegime:
         """Taking money out is never a taxable event."""
         return np.zeros_like(amount)
 
-    def annual_basis_step_up(self, s: YearState, cfg: object) -> dict[str, np.ndarray]:
+    def annual_refund(self, s: YearState, cfg: object) -> tuple[np.ndarray, np.ndarray]:
+        """Nothing is given back."""
+        return np.zeros_like(s.home_value), np.zeros_like(s.home_value)
+
+    def annual_basis_step_up(self, s: YearState, cfg: object) -> dict[StepUpKey, np.ndarray]:
         """Nothing was taxed while held, so no basis is created."""
         return {}
 

@@ -14,6 +14,8 @@ from vuurtoren.domain import (
     Account,
     AccountKind,
     Assumptions,
+    CashFlow,
+    CashFlowKind,
     ChangeTaxResidence,
     Household,
     LumpSumIn,
@@ -43,6 +45,22 @@ def _account(
         cost_basis=Decimal(value if basis is None else basis),
         return_assumption=0.0,
     )
+
+
+# A salary spent in full: the drawdown is unchanged, and the Regelbesteuerungsoption
+# never refunds the KESt these tests measure at the sale.
+_SALARY_SPENT = [
+    CashFlow(
+        id=i,
+        household_id=1,
+        owner_person_id=1 if kind is CashFlowKind.INCOME else None,
+        label=kind.value,
+        amount_monthly=Decimal(8_000),
+        kind=kind,
+        inflation_linked=False,
+    )
+    for i, kind in enumerate((CashFlowKind.INCOME, CashFlowKind.EXPENSE), start=1)
+]
 
 
 def _rebalance(share: str, on: date = FIRE, milestone_id: int = 1) -> Milestone:
@@ -109,6 +127,7 @@ def _austrian_plan(milestones: list[Milestone]) -> PlanInput:
     return simple_plan(
         household=Household(id=1, name="T", tax_country="AT"),
         accounts=[cash, equity, bond],
+        cash_flows=_SALARY_SPENT,
         milestones=milestones,
         assumptions=Assumptions(cash_buffer_mode="off", inflation=0.0),
     )
@@ -212,8 +231,16 @@ def test_a_move_in_the_rebalance_month_comes_first_whatever_was_created_first() 
         _account(2, AccountKind.EQUITY, 100_000, "nl.box3_investment", basis=40_000),
         _account(3, AccountKind.BOND, 0, "nl.box3_investment"),
     ]
-    first = project(_plan(accounts, [_rebalance("0.5", milestone_id=2), move]))
-    second = project(_plan(accounts, [move.model_copy(update={"id": 2}), _rebalance("0.5")]))
+    first = project(
+        _plan(accounts, [_rebalance("0.5", milestone_id=2), move], cash_flows=_SALARY_SPENT)
+    )
+    second = project(
+        _plan(
+            accounts,
+            [move.model_copy(update={"id": 2}), _rebalance("0.5")],
+            cash_flows=_SALARY_SPENT,
+        )
+    )
     # 30k of the 50k sold is gain over cost: 27.5% KESt.
     assert first.tax_paid["withdrawal_tax"][0, 0] == pytest.approx(8_250.0, abs=0.005)
     np.testing.assert_array_equal(first.net_worth, second.net_worth)

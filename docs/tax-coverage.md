@@ -1,6 +1,7 @@
 # Which tax figures does the plan use?
 
-Checked on 27 November 2026, and the Austrian pension section on 11 December 2026. The tax
+Checked on 27 November 2026, the Austrian pension section on 11 December 2026, and the
+Austrian Regelbesteuerungsoption and pension age on 19 December 2026. The tax
 panel shows each figure's source, verification date, status and source year. Proposed and provisional figures can still change.
 
 What the model leaves out is listed under the Plan's model limits, with the direction
@@ -113,6 +114,44 @@ same tariff. Pick the treatment that matches the money:
 A Dutch lijfrente does not fit one of these by itself: a bank or insurer lijfrente is
 closer to at.annuity, a pension fund's to at.pension. How Austria and the
 Netherlands-Austria tax treaty treat it after a move is not modelled.
+
+## KESt or the Austrian tariff
+
+Austrian capital income pays KESt at a flat rate: 25% on bank interest and 27.5% on
+everything else ([§ 27a EStG](https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10004570&Paragraf=27a)).
+Under the Regelbesteuerungsoption (§ 27a Abs. 5) a person can have it taxed at the
+[§ 33 EStG](https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10004570&Paragraf=33)
+tariff instead, which is cheaper only on a low income. The option covers all of that
+person's special-rate capital income in the year or none of it.
+
+The plan takes the option for each adult in each year where it is cheaper: the tariff on
+all their capital income, stacked on their other income, against the KESt charged on it.
+You ask for the option in the tax return, after the year, and the tax office does not
+compare for you ([BMF notes to form E 1](https://formulare.bmf.gv.at/service/formulare/inter-Steuern/pdfd/2025/E2.pdf)),
+so the plan assumes you would ask when it pays. When it compares, a sale loss offsets the
+year's dividends and fund income first, as [§ 27 Abs. 8 EStG](https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10004570&Paragraf=27)
+allows; bank interest is never offset. Outside the option the plan does not make that
+offset, though an Austrian bank does it for you during the year, so a year with both a
+sale loss and dividends can read too high. A jointly held account is split equally over the
+adults (18 or older by the end of the year). In a first year that starts after January,
+the other income is scaled up to a full year to place you in the right band; the capital
+income is the year's own. The plan
+compares once a year, in December after the year's last sale, and splits what the option
+saves over the year's annual KESt and the KESt on its sales, in proportion to each. Neither
+part is ever more than its own KESt, so neither tax is ever negative. The December sale
+that pays the year's tax comes before the refund, so it sells a little too much. The model limits on the Plan say which way each gap in this bends the answer.
+
+## Austrian pension age
+
+The Austrian state pension age (Regelpensionsalter) is 65 for men. For women it rises
+from 60 to 65 in half-year steps by date of birth: 60 and a half for women born from
+1 January 1964, and 65 for women born from 1 July 1968
+([APG § 16 Abs. 6](https://www.ris.bka.gv.at/Dokumente/Bundesnormen/NOR40251097/NOR40251097.pdf),
+[PV](https://www.pv.at/web/pension/pension-fuer-frauen)). Women born before 1964 keep 60.
+A person whose sex is not recorded gets 65, which for a woman born before mid-1968 is
+later than the law, so the plan reads less ready than it is. In a plan that starts in
+Austria, a pension account with an owner and no unlock date of its own unlocks at this
+age, unless the person has a pension age override.
 
 ## Amounts carried from an earlier year
 

@@ -41,6 +41,11 @@ if TYPE_CHECKING:
     from vuurtoren.tax.overlay import PersonSlice, TreatmentMaps
 
 
+type StepUpKey = tuple[str, int | None]
+"""(tax_treatment, owner_person_id), None for a jointly held account: the unit a cost-basis
+step-up lands on."""
+
+
 @dataclass(frozen=True)
 class YearState:
     """The household's position at a year boundary, in country-neutral terms.
@@ -77,6 +82,15 @@ class YearState:
     inside another country's net is that country's rule, so the overlay applies it and
     invariant #1 keeps it out of the engine.
     """
+
+    income_by_person: dict[int, np.ndarray] = field(default_factory=dict)
+    """Each adult's income flows this year (18 or older by its end), take-home as entered,
+    plus an equal share among the adults of the flows nobody owns. A regime that assesses
+    capital income per person against a tariff reads it. Empty means no adult is known."""
+
+    months: int = 12
+    """How many months of the year the projection covers: fewer in its first year when it
+    starts after January. A regime that compares the year with annual bands annualises."""
 
     investment_gain: np.ndarray | None = None
     """Value change over the year across taxable investments — the actual-return input.
@@ -222,6 +236,19 @@ class TaxRegime[ConfigT: TaxConfigBase](Protocol):
         """
         ...
 
+    def annual_refund(self, s: YearState, cfg: ConfigT) -> tuple[np.ndarray, np.ndarray]:
+        """Tax the year charged that an election after the year gives back: (annual, sale).
+
+        Austria's Regelbesteuerungsoption is assessed once the year is over, and can hand
+        back KESt charged at the close (the annual part) and withheld on sales (the sale
+        part). The engine asks once, after the year's last sale, with each owner's
+        realized gains read from the year's sale pools, and books each part against its
+        own charge: anything that prices the tax on what a sale raised sees the net
+        figure. Each part is at least zero and at most what its charge took. Zeros for a
+        regime with no such election.
+        """
+        ...
+
     def next_carry(self, s: YearState, cfg: ConfigT) -> Any:  # noqa: ANN401  # opaque per regime
         """The per-run state `annual_investment_tax` needs next year, such as a loss pool.
 
@@ -331,8 +358,10 @@ class TaxRegime[ConfigT: TaxConfigBase](Protocol):
         offset a gain their partner realises.
 
         `owner_income` is the owner's income flows this tax year to date, as entered
-        (take-home pay), plus an equal share of the flows nobody owns: the model records
-        no ownership fractions. `owner_state_pension_date` is the owner's statutory state
+        (take-home pay), plus an equal share among the adults (18 or older by the end of
+        the year) of the flows nobody owns: the model records no ownership fractions, and
+        a child's income is its own, so a child gets no share. With no adult the flows
+        are shared among everyone. `owner_state_pension_date` is the owner's statutory state
         pension date (`state_pension_date`), never `Person.pension_age_override`, which
         moves a pension's unlock and not the person's age for tax. Both are for a regime
         that taxes a payout as income on top of everything else; each is zero or None
@@ -346,15 +375,17 @@ class TaxRegime[ConfigT: TaxConfigBase](Protocol):
         """
         ...
 
-    def annual_basis_step_up(self, s: YearState, cfg: ConfigT) -> dict[str, np.ndarray]:
-        """How much the year's annual tax charge adds to cost basis, per treatment, per run.
+    def annual_basis_step_up(self, s: YearState, cfg: ConfigT) -> dict[StepUpKey, np.ndarray]:
+        """How much the year's annual tax charge adds to cost basis, per run.
 
         Income that was taxed while the holding was still held must not be taxed a
         second time when it is sold, so a regime that charges `annual_investment_tax` on
         deemed-distributed income raises the basis by that income. Austria states this
-        outright (§ 186 Abs 3 InvFG). Keyed by treatment because the base can differ by
-        treatment (a non-reporting fund is charged on an estimate, not on what it
-        reported); the engine spreads each figure across that treatment's accounts in
+        outright (§ 186 Abs 3 InvFG). Keyed by `(tax_treatment, owner_person_id)`: by
+        treatment because the base can differ by treatment (a non-reporting fund is
+        charged on an estimate, not on what it reported), and by owner because each
+        owner's base is their own, so one owner's charge must not raise another's basis.
+        The engine spreads each figure across that owner's accounts of that treatment in
         proportion to the income each earned.
 
         Empty for a regime that taxes the holding itself rather than its income — Box 3

@@ -22,7 +22,7 @@ from vuurtoren.domain import (
     PlanInput,
     Rebalance,
 )
-from vuurtoren.engine import project
+from vuurtoren.engine import month, project
 from vuurtoren.scenarios import check_assumption_overrides
 from vuurtoren.tax.nl.regime import NLTaxRegime
 
@@ -425,11 +425,24 @@ def test_a_rebalance_s_tax_is_not_read_as_tax_on_spending(*, country: str, us_pe
         amount_monthly=Decimal(2500),
         kind=CashFlowKind.EXPENSE,
     )
+    # A salary spent in full leaves the drawdown as it is, and keeps an Austrian
+    # household out of the Regelbesteuerungsoption: its refunds would move the anchor.
+    salary = [
+        CashFlow(
+            id=i,
+            household_id=1,
+            owner_person_id=1 if kind is CashFlowKind.INCOME else None,
+            label=kind.value,
+            amount_monthly=Decimal(8000),
+            kind=kind,
+        )
+        for i, kind in enumerate((CashFlowKind.INCOME, CashFlowKind.EXPENSE), start=2)
+    ]
     plan = simple_plan(
         household=Household(id=1, name="T", tax_country=country),
         people=[person],
         accounts=accounts,
-        cash_flows=[living],
+        cash_flows=[living, *salary],
         assumptions=replace(GUARDRAIL, cash_buffer_mode="months"),
     )
     glide = Milestone(
@@ -442,3 +455,69 @@ def test_a_rebalance_s_tax_is_not_read_as_tax_on_spending(*, country: str, us_pe
     held = project(plan).spending_cut[0]
     rebalanced = project(replace(plan, milestones=[glide])).spending_cut[0]
     np.testing.assert_array_equal(rebalanced[:49], held[:49])
+
+
+def test_the_regelbesteuerungsoption_refund_nets_against_the_tax_on_spending(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A no-income Austrian household gets its sale KESt back, so spending costs no tax.
+
+    The refund counted in full while the KESt it gave back counted only on the share of
+    sales that paid for spending, so a year whose sweep also refilled the buffer or paid
+    a tax bill read as a negative tax on spending.
+    """
+
+    def account(id_: int, kind: AccountKind, treatment: str, value: int, basis: int) -> Account:
+        return Account(
+            id=id_,
+            household_id=1,
+            owner_person_id=1,
+            name=kind.value,
+            kind=kind,
+            tax_treatment=treatment,
+            manual_value=Decimal(value),
+            cost_basis=Decimal(basis),
+        )
+
+    plan = simple_plan(
+        household=Household(id=1, name="T", tax_country="AT"),
+        people=[Person(id=1, household_id=1, name="A", birth_date=date(1980, 1, 1))],
+        accounts=[
+            account(1, AccountKind.CASH, "at.bank", 10_000, 10_000),
+            account(2, AccountKind.EQUITY, "at.investment", 1_000_000, 750_000),
+            account(3, AccountKind.BOND, "at.investment", 0, 0),
+        ],
+        cash_flows=[
+            CashFlow(
+                id=1,
+                household_id=1,
+                label="living",
+                amount_monthly=Decimal(2500),
+                kind=CashFlowKind.EXPENSE,
+            )
+        ],
+        milestones=[
+            Milestone(
+                id=1,
+                household_id=1,
+                label="glide",
+                on_date=date(2027, 6, 1),
+                params=Rebalance(equity_share=Decimal("0.5")),
+            )
+        ],
+        assumptions=replace(GUARDRAIL, cash_buffer_mode="months"),
+    )
+    priced: list[float] = []
+    original = month._portfolio_tax  # noqa: SLF001
+
+    def spy(run: object, i: int, annual: np.ndarray) -> np.ndarray | None:
+        tax = original(run, i, annual)  # ty: ignore[invalid-argument-type]
+        if tax is not None:
+            priced.append(float(tax[0]))
+        return tax
+
+    monkeypatch.setattr(month, "_portfolio_tax", spy)
+    project(plan)
+    assert priced
+    # The option refunds every euro of sale KESt, so the sweeps' net sale tax is nil.
+    assert max(map(abs, priced)) < 0.01
