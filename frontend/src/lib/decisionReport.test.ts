@@ -2,12 +2,15 @@ import { describe, expect, it } from "vitest";
 import {
   assumptionRows,
   checkpoints,
+  optionChanges,
+  planExclusions,
   realRun0,
   reportRows,
   reportStatus,
   uniqueLabels,
 } from "./decisionReport";
 import { type MsgKey, translators } from "./i18n";
+import { formatEuros } from "./money";
 
 const t = (key: MsgKey) => translators.en._(key);
 
@@ -107,6 +110,9 @@ describe("reportStatus", () => {
     expect(reportStatus(1, [ready, { ...ready, isPlaceholderData: true }])).toBe("loading");
     expect(reportStatus(2, [ready, { data: undefined, isError: false }])).toBe("loading");
   });
+  it("waits for a refetch under the same key, whose old data is not a placeholder", () => {
+    expect(reportStatus(2, [ready, { ...ready, isFetching: true }])).toBe("loading");
+  });
   it("says when a projection failed", () => {
     expect(reportStatus(2, [ready, { data: undefined, isError: true }])).toBe("failed");
   });
@@ -135,12 +141,12 @@ describe("assumptionRows", () => {
 
   it("names where each option's tax figures come from", () => {
     const rows = assumptionRows(t, base, [
-      { assumptions: {}, tax: "panel" },
+      { assumptions: {}, tax: "published" },
       { assumptions: { index_tax_allowances: false }, tax: "published" },
     ]);
     expect(find(rows, "Tax figures")).toEqual({
       label: "Tax figures",
-      a: "Edited in the tax panel",
+      a: "As published for each tax year",
       b: "As published for each tax year, allowances not indexed for inflation",
     });
     const own = assumptionRows(t, base, [
@@ -165,11 +171,93 @@ describe("assumptionRows", () => {
     });
   });
 
+  it("labels every assumption a scenario can set, in its unit", () => {
+    const rows = assumptionRows(t, base, [
+      { assumptions: {}, tax: "published" },
+      {
+        assumptions: {
+          coast_return: 0.05,
+          coast_target_age: 60,
+          state_pension_growth_months_per_decade: 0,
+          usd_to_eur: "0.9",
+          cash_buffer_mode: "fixed",
+          cash_buffer_months: 3,
+          cash_buffer_fixed: "25000",
+          cash_buffer_inflation_linked: false,
+          cash_buffer_deadband: 2,
+          cash_sweep_order: "safest_first",
+        },
+        tax: "published",
+      },
+    ]);
+    expect(rows.slice(5)).toEqual([
+      { label: "Coast-FIRE return", a: "6,0%", b: "5,0%" },
+      { label: "Coast-FIRE target age", a: "67", b: "60" },
+      { label: "State pension age drift (months per decade)", a: "3", b: "0" },
+      { label: "Euros per US dollar", a: "0,851", b: "0,900" },
+      { label: "Cash buffer", a: "Months of expenses", b: "Fixed amount" },
+      { label: "Cash buffer (months)", a: "6", b: "3" },
+      { label: "Cash buffer (amount)", a: formatEuros(0), b: formatEuros(25000) },
+      { label: "Cash buffer follows inflation", a: "Yes", b: "No" },
+      { label: "Invest cash above (× buffer)", a: "1,5", b: "2" },
+      { label: "Selling order for a shortfall", a: "Pro rata", b: "Safest first" },
+    ]);
+  });
+
+  it("treats a value set to its default as unset", () => {
+    const rows = assumptionRows(t, base, [
+      { assumptions: {}, tax: "published" },
+      { assumptions: { cash_buffer_mode: "months", coast_return: 0.06 }, tax: "published" },
+    ]);
+    expect(rows).toHaveLength(5);
+  });
+
   it("lists an override it has no label for rather than hiding it", () => {
     const rows = assumptionRows(t, base, [
       { assumptions: {}, tax: "published" },
-      { assumptions: { coast_return: 0.05 }, tax: "published" },
+      { assumptions: { future_field: 0.05 }, tax: "published" },
     ]);
-    expect(find(rows, "coast_return")).toEqual({ label: "coast_return", a: "Default", b: "0.05" });
+    expect(find(rows, "future_field")).toEqual({ label: "future_field", a: "Default", b: "0.05" });
+  });
+});
+
+describe("planExclusions", () => {
+  it("says the plan column leaves out tax-panel edits and an unsaved milestone preview", () => {
+    expect(planExclusions({})).toEqual([]);
+    expect(planExclusions({ overrides: { tax: { NL: { 2027: { box3_rate: "0.4" } } } } })).toEqual([
+      "plan.report.taxEditsExcluded",
+    ]);
+    expect(planExclusions({ overrides: { added_milestones: [{ label: "x" }] } } as never)).toEqual([
+      "plan.report.previewExcluded",
+    ]);
+  });
+});
+
+describe("optionChanges", () => {
+  it("lists household fields, added milestones and counts of changed flows and accounts", () => {
+    expect(
+      optionChanges(t, {
+        household: { tax_country: "AT", fiscal_partners: true, life_expectancy_age: 90 },
+        added_milestones: [
+          { label: "Eerder stoppen", params: { type: "retire" } },
+          { label: "", params: { type: "extra_repayment" } },
+        ],
+        cash_flows: { 3: { amount_monthly: "100.00" }, 4: { end_date: "2030-01-01" } },
+        accounts: { 7: { manual_value: "1" } },
+        assumptions: { inflation: 0.03 },
+      }),
+    ).toEqual([
+      "Tax country: AT",
+      "fiscale partners: Yes",
+      "Plan until age: 90",
+      "Milestones added: Eerder stoppen (Retire), Extra mortgage repayment",
+      "Cash flows changed: 2",
+      "Accounts changed: 1",
+    ]);
+  });
+
+  it("is empty for the plan and for a scenario that only moves assumptions", () => {
+    expect(optionChanges(t, {})).toEqual([]);
+    expect(optionChanges(t, { assumptions: { inflation: 0.03 } })).toEqual([]);
   });
 });

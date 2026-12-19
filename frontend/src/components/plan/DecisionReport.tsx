@@ -13,7 +13,7 @@ import {
   type Series,
   uniqueLabels,
 } from "../../lib/decisionReport";
-import { useLocale, useT } from "../../lib/i18n";
+import { type MsgKey, useLocale, useT } from "../../lib/i18n";
 import { formatEuros } from "../../lib/money";
 import { formatMonth } from "./HeadlineStrip";
 
@@ -24,6 +24,8 @@ export interface ReportOption extends ReportAssumptions {
   /** Run 0 in start-date euros, whatever the screen's basis toggle says. */
   series: Series;
   fiDate?: string | null;
+  /** What the option changes beyond assumptions and tax (`optionChanges`). */
+  changes: string[];
 }
 
 const SECTION_CLS = "mt-4 break-inside-avoid";
@@ -35,11 +37,14 @@ export function DecisionReport({
   options: [a, b],
   start,
   assumptions,
+  notes,
 }: {
   options: [ReportOption, ReportOption];
   /** The plan request's start month and assumptions: the ones the numbers came from. */
   start: string;
   assumptions: Record<string, unknown>;
+  /** What the comparison leaves out of the plan (`planExclusions`). */
+  notes: MsgKey[];
 }) {
   const t = useT();
   const [locale] = useLocale();
@@ -86,14 +91,22 @@ export function DecisionReport({
           ].map(({ o, label }) => (
             <div key={o.key} className="contents">
               <dt className="break-words">{label}</dt>
-              <dd className="tabular-nums">
-                {t("plan.scenarios.table.fiDate")}:{" "}
-                {formatMonth(o.fiDate, t("plan.notReached"), locale)}
+              <dd className="break-words tabular-nums">
+                {[
+                  `${t("plan.scenarios.table.fiDate")}: ${formatMonth(o.fiDate, t("plan.notReached"), locale)}`,
+                  ...o.changes,
+                ].join(" · ")}
               </dd>
             </div>
           ))}
         </dl>
       </section>
+
+      {notes.map((n) => (
+        <p key={n} className="mt-1">
+          {t(n)}
+        </p>
+      ))}
 
       <section className={SECTION_CLS}>
         <h3 className={H3_CLS}>{t("plan.report.outcome")}</h3>
@@ -166,9 +179,11 @@ export function DecisionReport({
         </dl>
       </section>
 
+      {/* The one section allowed to run onto a second page: a long list of limits must not
+          push the whole section off the first. Its heading stays with its first items. */}
       {limits.length > 0 && (
-        <section className={SECTION_CLS}>
-          <h3 className={H3_CLS}>{t("plan.report.limits")}</h3>
+        <section className="mt-4">
+          <h3 className={`${H3_CLS} break-after-avoid`}>{t("plan.report.limits")}</h3>
           <ul className="mt-1 list-disc columns-2 gap-6 pl-4 text-[0.625rem] leading-snug">
             {limits.map((lim) => (
               <li key={lim.en} className="mb-1 break-inside-avoid">

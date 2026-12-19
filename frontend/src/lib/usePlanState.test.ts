@@ -97,6 +97,13 @@ test("a saved-scenario column drops the live overrides and keeps the rest", () =
   expect(scenarioBody(request)).toEqual(rest);
 });
 
+test("the decision report's plan column leaves out an unsaved milestone preview", () => {
+  const preview = { added_milestones: [{ id: -1, label: "x" }] } as never;
+  const request = planRequest({ ...inputs, previewOverrides: preview });
+  expect(request.overrides).toBe(preview);
+  expect(scenarioBody(request)).not.toHaveProperty("overrides");
+});
+
 test("the slider defaults match the server's AssumptionsIn defaults", () => {
   const server = openapi.components.schemas.AssumptionsIn.properties;
   expect({

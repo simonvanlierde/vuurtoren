@@ -838,9 +838,6 @@ msgstr "Belastingcijfers"
 msgid "plan.report.taxPublished"
 msgstr "Zoals gepubliceerd per belastingjaar"
 
-msgid "plan.report.taxEdited"
-msgstr "Aangepast in het belastingpaneel"
-
 msgid "plan.report.guardrailOff"
 msgstr "Uit: uitgaven blijven zoals gepland"
 
@@ -849,6 +846,69 @@ msgstr "Aan: '{'cut'}' minder uitgeven als het opnamepercentage '{'band'}' stijg
 
 msgid "plan.report.limits"
 msgstr "Wat het plan niet meeneemt"
+
+msgid "plan.report.taxEditsExcluded"
+msgstr "Wijzigingen in het belastingpaneel tellen niet mee: beide opties gebruiken de gepubliceerde belastingcijfers, tenzij een scenario eigen cijfers zet."
+
+msgid "plan.report.previewExcluded"
+msgstr "De niet-opgeslagen mijlpaal die je bewerkt telt niet mee."
+
+msgid "plan.report.milestonesAdded"
+msgstr "Mijlpalen toegevoegd"
+
+msgid "plan.report.cashFlowsChanged"
+msgstr "Kasstromen gewijzigd"
+
+msgid "plan.report.accountsChanged"
+msgstr "Rekeningen gewijzigd"
+
+msgid "plan.report.field.coast_return"
+msgstr "Coast-FIRE-rendement"
+
+msgid "plan.report.field.coast_target_age"
+msgstr "Coast-FIRE-doelleeftijd"
+
+msgid "plan.report.field.state_pension_growth_months_per_decade"
+msgstr "Verschuiving pensioenleeftijd (maanden per decennium)"
+
+msgid "plan.report.field.usd_to_eur"
+msgstr "Euro per Amerikaanse dollar"
+
+msgid "plan.report.field.cash_buffer_mode"
+msgstr "Kasbuffer"
+
+msgid "plan.report.field.cash_buffer_mode.months"
+msgstr "Maanden uitgaven"
+
+msgid "plan.report.field.cash_buffer_mode.fixed"
+msgstr "Vast bedrag"
+
+msgid "plan.report.field.cash_buffer_mode.off"
+msgstr "Uit"
+
+msgid "plan.report.field.cash_buffer_months"
+msgstr "Kasbuffer (maanden)"
+
+msgid "plan.report.field.cash_buffer_fixed"
+msgstr "Kasbuffer (bedrag)"
+
+msgid "plan.report.field.cash_buffer_inflation_linked"
+msgstr "Kasbuffer volgt inflatie"
+
+msgid "plan.report.field.cash_buffer_deadband"
+msgstr "Beleg kas boven (× buffer)"
+
+msgid "plan.report.field.cash_sweep_order"
+msgstr "Verkoopvolgorde bij een tekort"
+
+msgid "plan.report.field.cash_sweep_order.pro_rata"
+msgstr "Naar verhouding"
+
+msgid "plan.report.field.cash_sweep_order.safest_first"
+msgstr "Veiligste eerst"
+
+msgid "plan.report.field.cash_sweep_order.riskiest_first"
+msgstr "Riskantste eerst"
 
 msgid "plan.report.taxScenario"
 msgstr "Aangepast in dit scenario"

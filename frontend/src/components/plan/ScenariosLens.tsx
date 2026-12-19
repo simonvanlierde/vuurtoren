@@ -22,7 +22,7 @@ import {
   useScenarioSuccess,
   useScenarios,
 } from "../../lib/api";
-import { realRun0, reportStatus } from "../../lib/decisionReport";
+import { optionChanges, planExclusions, realRun0, reportStatus } from "../../lib/decisionReport";
 import { type MsgKey, useLocale, useT } from "../../lib/i18n";
 import { formatEuros, formatEuroTick, formatPercent } from "../../lib/money";
 import { toReal } from "../../lib/realTerms";
@@ -69,6 +69,7 @@ function scenarioOption(s: Scenario, query: UseQueryResult<ProjectionResponse>) 
     label: s.name,
     query,
     assumptions: (s.overrides.assumptions ?? {}) as Record<string, unknown>,
+    overrides: s.overrides,
     tax: hasUserTaxOverride(s.overrides) ? ("scenario" as const) : ("published" as const),
   };
 }
@@ -119,6 +120,11 @@ export function ScenariosLens({
     runSuccess,
   );
 
+  // The report's plan column runs on the scenario columns' request: no live tax edits and no
+  // unsaved milestone preview, so the difference is the scenario's alone. Without either,
+  // this is the same query as the baseline above.
+  const reportPlan = useProjection(plan.scenarioBase);
+
   const months = baseline.data?.months ?? [];
 
   // Real-terms toggle: deflate every overlaid line by its own inflation
@@ -155,10 +161,10 @@ export function ScenariosLens({
           {
             key: "baseline",
             label: t("plan.scenarios.baselineLabel"),
-            query: baseline,
+            query: reportPlan,
             assumptions: {},
-            // Only the plan column carries the tax panel's live edits.
-            tax: plan.deferredRequest.overrides?.tax ? ("panel" as const) : ("published" as const),
+            overrides: {},
+            tax: "published" as const,
           },
           scenarioOption(selected[0], scenarioProjections[0]),
         ]
@@ -171,8 +177,9 @@ export function ScenariosLens({
   );
   const reportOptions: ReportOption[] =
     reportState === "ready"
-      ? compared.map(({ query, ...c }) => ({
+      ? compared.map(({ query, overrides, ...c }) => ({
           ...c,
+          changes: optionChanges(t, overrides),
           series: realRun0(query.data as ProjectionResponse),
           fiDate: query.data?.fire.fi_dates[0],
         }))
@@ -392,6 +399,7 @@ export function ScenariosLens({
             options={[reportOptions[0], reportOptions[1]]}
             start={plan.deferredRequest.start}
             assumptions={plan.deferredRequest.assumptions ?? {}}
+            notes={selected.length === 1 ? planExclusions(plan.deferredRequest) : []}
           />
         )}
       </section>

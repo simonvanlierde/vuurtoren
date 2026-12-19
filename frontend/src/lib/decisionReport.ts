@@ -1,7 +1,7 @@
 /** The decision report's numbers and wording, kept out of the component so a swapped
  * sign, the wrong run or a fabricated value fails a unit test. */
 import type { MsgKey } from "./i18n";
-import { formatPercent } from "./money";
+import { formatEuros, formatPercent } from "./money";
 import { toReal } from "./realTerms";
 import {
   DEFAULT_GUARDRAIL_BAND,
@@ -82,17 +82,25 @@ export type ReportStatus = "pick" | "loading" | "failed" | "ready";
  * (React Query's placeholder) is not ready: it would print figures from before an edit. */
 export function reportStatus(
   selectedCount: number,
-  compared: { data?: unknown; isError: boolean; isPlaceholderData?: boolean }[],
+  compared: {
+    data?: unknown;
+    isError: boolean;
+    isPlaceholderData?: boolean;
+    isFetching?: boolean;
+  }[],
 ): ReportStatus {
   if (selectedCount < 1 || selectedCount > 2) return "pick";
   if (compared.some((q) => q.isError)) return "failed";
-  if (compared.some((q) => q.data === undefined || q.isPlaceholderData)) return "loading";
+  // A refetch under the same key (a saved edit invalidates every projection) keeps the old
+  // data without marking it a placeholder, so fetching counts as not ready too.
+  if (compared.some((q) => q.data === undefined || q.isPlaceholderData || q.isFetching))
+    return "loading";
   return "ready";
 }
 
-/** Where an option's tax figures come from: the published tables, the live tax panel
- * (the plan column only: scenario columns never carry live edits), or the scenario. */
-export type TaxSource = "published" | "panel" | "scenario";
+/** Where an option's tax figures come from: the published tables or the scenario's own.
+ * The tax panel's live edits never reach the report (see `planExclusions`). */
+export type TaxSource = "published" | "scenario";
 
 export interface ReportAssumptions {
   /** The scenario's own `overrides.assumptions`; empty for the plan itself. */
@@ -108,11 +116,36 @@ export interface AssumptionRow {
 
 const TAX_KEY: Record<TaxSource, MsgKey> = {
   published: "plan.report.taxPublished",
-  panel: "plan.report.taxEdited",
   scenario: "plan.report.taxScenario",
 };
 
 const pct = (v: unknown, fallback: number) => formatPercent(Number(v ?? fallback));
+const number = (digits: number) => {
+  const f = new Intl.NumberFormat("nl-NL", {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: Math.max(digits, 2),
+  });
+  return (v: unknown) => f.format(Number(v));
+};
+const yesNo = (t: T) => (v: unknown) =>
+  t(v === false || v === "false" ? "common.no" : "common.yes");
+const choice = (t: T, k: string) => (v: unknown) => t(`plan.report.field.${k}.${v}` as MsgKey);
+
+/** The rest of `domain.Assumptions` a scenario can set, in display order, with the
+ * engine's default and a formatter in the field's unit. Mirrors the dataclass by hand;
+ * a field missing here still prints, under its raw name. */
+const MORE_FIELDS = (t: T): [string, unknown, (v: unknown) => string][] => [
+  ["coast_return", 0.06, (v) => formatPercent(Number(v))],
+  ["coast_target_age", 67, number(0)],
+  ["state_pension_growth_months_per_decade", 3, number(0)],
+  ["usd_to_eur", "0.851", number(3)],
+  ["cash_buffer_mode", "months", choice(t, "cash_buffer_mode")],
+  ["cash_buffer_months", 6, number(0)],
+  ["cash_buffer_fixed", 0, (v) => formatEuros(Number(v))],
+  ["cash_buffer_inflation_linked", true, yesNo(t)],
+  ["cash_buffer_deadband", 1.5, number(0)],
+  ["cash_sweep_order", "pro_rata", choice(t, "cash_sweep_order")],
+];
 
 /** One row per assumption, each option's effective value: the plan request's assumptions
  * with the scenario's own laid over them, as the engine applies them. */
@@ -136,6 +169,14 @@ export function assumptionRows(
     "guardrail_cut",
     "index_tax_allowances",
   ]);
+  const more = MORE_FIELDS(t);
+  for (const [k] of more) handled.add(k);
+  // A field set to its default reads the same as one left unset, so it gets no row.
+  const moreRows = more
+    .map(([k, fallback, fmt]) =>
+      row(t(`plan.report.field.${k}` as MsgKey), (e) => fmt(e[k] ?? fallback)),
+    )
+    .filter((r, i) => r.a !== more[i][2](more[i][1]) || r.b !== more[i][2](more[i][1]));
   const extra = [...new Set(options.flatMap((o) => Object.keys(o.assumptions)))]
     .filter((k) => !handled.has(k))
     .sort();
@@ -158,10 +199,59 @@ export function assumptionRows(
         ? `${source}, ${t("plan.report.allowancesFrozen")}`
         : source;
     }),
+    ...moreRows,
     // A field with no label here still changes the answer, so it is listed, not hidden;
     // an option that does not set it runs on the server's default.
     ...extra.map((k) =>
       row(k, (e) => (e[k] === undefined ? t("plan.report.default") : String(e[k]))),
     ),
   ];
+}
+
+/** What the plan column leaves out, so the report can say so. It runs on the same request
+ * as the scenario columns, without the tax panel's live edits (which scenario columns never
+ * carry, so the difference would mix them in) or the milestone drawer's unsaved preview. */
+export function planExclusions(request: { overrides?: object | null }): MsgKey[] {
+  const { tax, ...preview } = (request.overrides ?? {}) as Record<string, unknown>;
+  const notes: MsgKey[] = [];
+  if (tax) notes.push("plan.report.taxEditsExcluded");
+  if (Object.values(preview).some((g) => g != null && Object.keys(g as object).length > 0))
+    notes.push("plan.report.previewExcluded");
+  return notes;
+}
+
+const HOUSEHOLD_LABEL: Record<string, MsgKey> = {
+  tax_country: "settings.household.taxCountry",
+  fiscal_partners: "settings.household.fiscalPartners",
+  life_expectancy_age: "settings.household.lifeExpectancy",
+};
+
+/** What a scenario changes beyond its assumptions and tax rates, which have rows of their
+ * own: household fields, added milestones by name, and how many cash flows and accounts it
+ * patches (a scenario carries their ids, not their names). */
+export function optionChanges(
+  t: T,
+  overrides: {
+    household?: Record<string, unknown> | null;
+    added_milestones?: Record<string, unknown>[] | null;
+    cash_flows?: object | null;
+    accounts?: object | null;
+    [group: string]: unknown;
+  },
+): string[] {
+  const lines = Object.entries(overrides.household ?? {}).map(([k, v]) => {
+    const value = typeof v === "boolean" ? yesNo(t)(v) : String(v);
+    return `${HOUSEHOLD_LABEL[k] ? t(HOUSEHOLD_LABEL[k]) : k}: ${value}`;
+  });
+  const milestones = (overrides.added_milestones ?? []).map((m) => {
+    const type = t(`plan.milestones.type.${(m.params as { type?: string })?.type}` as MsgKey);
+    return m.label ? `${m.label} (${type})` : type;
+  });
+  if (milestones.length > 0)
+    lines.push(`${t("plan.report.milestonesAdded")}: ${milestones.join(", ")}`);
+  const flows = Object.keys(overrides.cash_flows ?? {}).length;
+  if (flows > 0) lines.push(`${t("plan.report.cashFlowsChanged")}: ${flows}`);
+  const accounts = Object.keys(overrides.accounts ?? {}).length;
+  if (accounts > 0) lines.push(`${t("plan.report.accountsChanged")}: ${accounts}`);
+  return lines;
 }
