@@ -11,6 +11,7 @@ import {
   retirementLabels,
   retirementRequests,
   retirementRows,
+  sameSeries,
   taxSource,
   uniqueLabels,
 } from "./decisionReport";
@@ -305,25 +306,36 @@ describe("retirementRows", () => {
     runs: 1000,
     who: ["Alex", "Sam"],
     residualMonthly: 0,
+    swr: 0.035,
     fiPlan: "2045-06-01",
     fiRetired: null,
   };
   const value = (rows: ReturnType<typeof retirementRows>, label: string) =>
     rows.find((r) => r.label === label)?.value;
+  const fi = `FI date (${formatPercent(0.035)} withdrawal rate)`;
 
-  it("states the date, the odds against the target, who stops and the 4%-rule dates", () => {
+  it("states the date, the odds against the target, who stops and both FI dates", () => {
     const rows = retirementRows(t, month, answer);
     const [plan, retired] = retirementLabels(t, month, answer.retireDate);
     expect(retired).toBe("Stop in 2040-01");
     expect(value(rows, "Earliest date found")).toBe("2040-01");
     expect(value(rows, "Chance the money lasts")).toBe(
-      `${formatPercent(0.871)} of 1.000 simulated market paths stay solvent to the end of the plan (target ${formatPercent(0.85)})`,
+      `In 871 of 1.000 simulated market paths (${formatPercent(0.871)}) the money lasts to the end of the plan; the target was ${formatPercent(0.85)}.`,
     );
     expect(value(rows, "Who stops")).toBe("Alex, Sam");
     expect(value(rows, "Still earned afterwards")).toBe("Nothing: their income stops");
-    expect(value(rows, `FI date (4% rule), ${plan}`)).toBe("2045-06");
+    // The plan's own withdrawal rate, not a fixed 4%.
+    expect(value(rows, `${fi}, ${plan}`)).toBe("2045-06");
     // Not reaching FI is an answer, printed as one.
-    expect(value(rows, `FI date (4% rule), ${retired}`)).toBe("never");
+    expect(value(rows, `${fi}, ${retired}`)).toBe("never");
+  });
+
+  it("reads the same in Dutch", () => {
+    const nl = (key: MsgKey) => translators.nl._(key);
+    const rows = retirementRows(nl, month, answer);
+    expect(value(rows, "Kans dat het geld genoeg is")).toBe(
+      `In 871 van de 1.000 gesimuleerde marktpaden (${formatPercent(0.871)}) is het geld genoeg tot het eind van het plan; het doel was ${formatPercent(0.85)}.`,
+    );
   });
 
   it("quotes a residual income in the euros of the retirement month", () => {
@@ -333,9 +345,21 @@ describe("retirementRows", () => {
     );
   });
 
-  it("prints a dash, never 0%, for odds the solver did not return", () => {
+  it("prints a dash, never 0, for odds the solver did not return", () => {
     const rows = retirementRows(t, month, { ...answer, achieved: null });
-    expect(value(rows, "Chance the money lasts")).toMatch(/^– of 1\.000 /);
+    expect(value(rows, "Chance the money lasts")).toMatch(
+      /^In – of 1\.000 simulated market paths \(–\)/,
+    );
+  });
+});
+
+describe("sameSeries", () => {
+  it("is true only when every month and value match", () => {
+    const m = months(3);
+    const a = { months: m, values: [1, 2, 3] };
+    expect(sameSeries(a, { months: m, values: [1, 2, 3] })).toBe(true);
+    expect(sameSeries(a, { months: m, values: [1, 2, 4] })).toBe(false);
+    expect(sameSeries(a, { months: m.slice(0, 2), values: [1, 2] })).toBe(false);
   });
 });
 

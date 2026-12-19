@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import type { RetirementResult } from "../src/lib/api";
 import { expectNoViolations } from "./axe";
 
 // The early-retirement report: the solver's date, then the plan as it is against the plan
@@ -23,7 +24,7 @@ test("an early-retirement report prints the date found and both plans", async ({
         achieved: 0.871,
         fi_date: null,
         converged: true,
-      },
+      } satisfies RetirementResult,
     }),
   );
   // The seeded salary has no owner, so there is nothing to retire from: add one.
@@ -65,7 +66,7 @@ test("an early-retirement report prints the date found and both plans", async ({
     await expect(report).toBeVisible();
     await expect(report.getByRole("heading", { level: 2 })).toHaveText("When can we stop working?");
     await expect(report).toContainText(`January ${retireYear}`);
-    await expect(report).toContainText("87,1%");
+    await expect(report).toContainText("In 871 of 1.000 simulated market paths (87,1%)");
     await expect(report).toContainText("In today's euros");
     const headers = report.getByRole("table").getByRole("columnheader");
     await expect(headers).toHaveText([

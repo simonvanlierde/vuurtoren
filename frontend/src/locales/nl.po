@@ -716,10 +716,10 @@ msgid "plan.retire.result"
 msgstr "Stoppen in '{'date'}' haalt '{'pct'}' van de paden."
 
 msgid "plan.retire.compare"
-msgstr "Je FI-datum volgens de 4%-regel is '{'fi'}'. Dit zijn verschillende vragen — die is het moment dat je vermogen je FIRE-getal passeert, deze is de gesimuleerde datum met AOW-leeftijd, pensioendatum en Box 3 meegerekend — dus een verschil is informatie, geen fout."
+msgstr "Je FI-datum bij een opnamepercentage van '{'swr'}' is '{'fi'}'. Dit zijn verschillende vragen — die is het moment dat je vermogen je FIRE-getal passeert, deze is de gesimuleerde datum met AOW-leeftijd, pensioendatum en Box 3 meegerekend — dus een verschil is informatie, geen fout."
 
 msgid "plan.retire.noFi"
-msgstr "Dit plan passeert het FIRE-getal van de 4%-regel nooit, dus er is geen tweede datum om mee te vergelijken."
+msgstr "Dit plan passeert het FIRE-getal bij een opnamepercentage van '{'swr'}' nooit, dus er is geen tweede datum om mee te vergelijken."
 
 msgid "plan.retire.noConverge"
 msgstr "Geen datum binnen de horizon haalt '{'pct'}'. Verlaag het doel, houd wat inkomen aan na het stoppen, of geef minder uit."
@@ -950,7 +950,7 @@ msgid "plan.retire.report.odds"
 msgstr "Kans dat het geld genoeg is"
 
 msgid "plan.retire.report.oddsValue"
-msgstr "'{'achieved'}' van '{'runs'}' gesimuleerde marktpaden blijven solvabel tot het eind van het plan (doel '{'target'}')"
+msgstr "In '{'count'}' van de '{'runs'}' gesimuleerde marktpaden ('{'achieved'}') is het geld genoeg tot het eind van het plan; het doel was '{'target'}'."
 
 msgid "plan.retire.report.after"
 msgstr "Daarna nog verdiend"
@@ -968,16 +968,22 @@ msgid "plan.retire.report.retiredLabel"
 msgstr "Stoppen in '{'month'}'"
 
 msgid "plan.retire.report.fiDate"
-msgstr "FI-datum (4%-regel)"
+msgstr "FI-datum ('{'swr'}' opnamepercentage)"
 
 msgid "plan.retire.report.fiNote"
-msgstr "De FI-datum is het moment dat het vermogen het FIRE-getal van de 4%-regel passeert. De vroegste datum is de gesimuleerde, met AOW-leeftijd, pensioendatum en Box 3 meegerekend. Dit zijn verschillende vragen, dus een verschil is te verwachten."
+msgstr "De FI-datum is het moment dat het vermogen het FIRE-getal bij dat opnamepercentage passeert, op het verwachte pad van elk plan. De vroegste datum is de gesimuleerde, met AOW-leeftijd, pensioendatum en Box 3 meegerekend. Dit zijn verschillende vragen, dus een verschil is te verwachten."
 
 msgid "plan.retire.report.tableNote"
 msgstr "De tabel volgt één pad met het verwachte rendement van elke rekening, niet de gesimuleerde paden achter de kans hierboven."
 
 msgid "plan.retire.report.asRun"
 msgstr "Cijfers en aannames zoals ze waren bij het uitvoeren."
+
+msgid "plan.retire.report.unchanged"
+msgstr "Wie stopt heeft op deze datum geen eigen inkomen meer, dus beide kolommen zijn hetzelfde plan."
+
+msgid "plan.retire.householdChanged"
+msgstr "Het huishouden is gewijzigd sinds de laatste berekening, dus het antwoord is gewist. Voer opnieuw uit."
 
 msgid "plan.crossover.passive"
 msgstr "Passief inkomen"

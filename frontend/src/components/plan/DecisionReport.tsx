@@ -18,6 +18,7 @@ import {
   retirementLabels,
   retirementRows,
   type Series,
+  sameSeries,
   type TaxSource,
   uniqueLabels,
 } from "../../lib/decisionReport";
@@ -312,6 +313,9 @@ export function RetirementReport({
           {t("plan.retire.report.fiNote")} {t("plan.retire.report.asRun")}
           {preview && ` ${t("plan.report.previewIncluded")}`}
         </p>
+        {sameSeries(plan, retired) && (
+          <p className="mt-1 font-medium">{t("plan.retire.report.unchanged")}</p>
+        )}
       </section>
 
       <OutcomeTable

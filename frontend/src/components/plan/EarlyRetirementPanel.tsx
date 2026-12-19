@@ -7,9 +7,12 @@
  * The readout deliberately shows the solved date *and* the 4%-rule FI date. They answer
  * different questions and usually disagree; showing one while the user assumes the other
  * would be worse than showing neither. */
-import { useState } from "react";
+
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
+  onHouseholdSaved,
   type ProjectionResponse,
   useCashFlows,
   usePeople,
@@ -28,7 +31,7 @@ import {
 import { apiErrorText } from "../../lib/fieldErrors";
 import { type MsgKey, useT } from "../../lib/i18n";
 import { formatPercent } from "../../lib/money";
-import type { usePlanState } from "../../lib/usePlanState";
+import { DEFAULT_SWR, type usePlanState } from "../../lib/usePlanState";
 import { RetirementReport } from "./DecisionReport";
 
 const UNITS: ResidualUnit[] = ["eur", "pct_salary", "pct_expenses"];
@@ -54,6 +57,19 @@ export function EarlyRetirementPanel({ plan }: { plan: ReturnType<typeof usePlan
   const [solveMode, setSolveMode] = useState(true);
   const [target, setTarget] = useState("85");
   const [atMonth, setAtMonth] = useState(defaultRetireMonth);
+  const [cleared, setCleared] = useState(false);
+
+  // An answer is about the household as it was when Run was pressed. A save changes it
+  // (and refetches the report's projections against the new data), so the answer goes.
+  const queryClient = useQueryClient();
+  const { status, reset } = mutation;
+  useEffect(() => {
+    if (status === "idle") return;
+    return onHouseholdSaved(queryClient, () => {
+      reset();
+      setCleared(true);
+    });
+  }, [status, reset, queryClient]);
 
   const flows = cashFlows.data ?? [];
   const roster = people.data ?? [];
@@ -71,6 +87,7 @@ export function EarlyRetirementPanel({ plan }: { plan: ReturnType<typeof usePlan
   // the request it was sent, as it is and with work stopping on the date it found. Only the
   // earliest-date mode has a date to report; testing a named date does not.
   const sent = mutation.variables;
+  const swr = Number(sent?.assumptions?.swr ?? DEFAULT_SWR);
   const found =
     mutation.data?.converged && mutation.data.retire_date && sent?.probability != null
       ? {
@@ -108,6 +125,7 @@ export function EarlyRetirementPanel({ plan }: { plan: ReturnType<typeof usePlan
   }
 
   function run() {
+    setCleared(false);
     const amount = residualMonthly(Number(residual) || 0, unit, { salary, expenses });
     // The live assumption sliders and any tax edits ride along, exactly as SolvePanel
     // does: a retirement date computed against assumptions the user is not looking at
@@ -157,9 +175,10 @@ export function EarlyRetirementPanel({ plan }: { plan: ReturnType<typeof usePlan
                   .replace("{pct}", formatPercent(result.achieved ?? 0))}
               </p>
               <p className="text-ink-navy/70 dark:text-paper/60 text-sm">
-                {result.fi_date
+                {(result.fi_date
                   ? t("plan.retire.compare").replace("{fi}", result.fi_date.slice(0, 7))
-                  : t("plan.retire.noFi")}
+                  : t("plan.retire.noFi")
+                ).replace("{swr}", formatPercent(swr))}
               </p>
               {reportState && (
                 <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -196,6 +215,7 @@ export function EarlyRetirementPanel({ plan }: { plan: ReturnType<typeof usePlan
                     ),
                     // An absent residual is the server's default: a full stop.
                     residualMonthly: Number(found.sent.residual_monthly ?? 0),
+                    swr,
                     fiPlan: planReport.data?.fire.fi_dates[0],
                     fiRetired: retiredReport.data?.fire.fi_dates[0],
                   }}
@@ -215,7 +235,7 @@ export function EarlyRetirementPanel({ plan }: { plan: ReturnType<typeof usePlan
       ) : (
         !mutation.isPending && (
           <p className="text-ink-navy/70 dark:text-paper/60 max-w-prose text-sm">
-            {t("plan.retire.idle")}
+            {t(cleared ? "plan.retire.householdChanged" : "plan.retire.idle")}
           </p>
         )
       )}

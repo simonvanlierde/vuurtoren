@@ -5,6 +5,7 @@
  */
 import {
   keepPreviousData,
+  type QueryClient,
   useMutation,
   useQueries,
   useQuery,
@@ -420,6 +421,15 @@ export type RetirementResult = Schemas["RetirementOut"];
 
 /** Behind an explicit Run button only: this bisects over Monte Carlo projections and is
  * the most expensive thing in the app. */
+/** Calls `onSaved` whenever a save writes the household: every such mutation invalidates
+ * every query (the `onSettled`s in this file), and nothing else does. Returns the
+ * unsubscribe, so it fits a `useEffect`. */
+export function onHouseholdSaved(client: QueryClient, onSaved: () => void): () => void {
+  return client.getQueryCache().subscribe((event) => {
+    if (event.type === "updated" && event.action.type === "invalidate") onSaved();
+  });
+}
+
 export function useRetirement() {
   return useMutation({
     mutationFn: (body: RetirementRequestBody) => apiPost<RetirementResult>("retirement", body),

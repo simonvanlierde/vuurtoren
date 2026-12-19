@@ -21,5 +21,5 @@
     "types": ["vite/client"],
     "paths": { "@/*": ["./src/*"] }
   },
-  "include": ["src", "vite.config.ts", "vitest.config.ts"]
+  "include": ["src", "e2e", "e2e-pyodide", "vite.config.ts", "vitest.config.ts"]
 }

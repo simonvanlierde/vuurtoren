@@ -716,10 +716,10 @@ msgid "plan.retire.result"
 msgstr "Stopping in '{'date'}' clears '{'pct'}' of runs."
 
 msgid "plan.retire.compare"
-msgstr "Your 4%-rule FI date is '{'fi'}'. These answer different questions — that one is net worth crossing your FIRE number, this one is the simulated date with AOW timing, pension unlock and Box 3 all in play — so a gap between them is information, not an error."
+msgstr "Your FI date at a '{'swr'}' withdrawal rate is '{'fi'}'. These answer different questions — that one is net worth crossing your FIRE number, this one is the simulated date with AOW timing, pension unlock and Box 3 all in play — so a gap between them is information, not an error."
 
 msgid "plan.retire.noFi"
-msgstr "This plan never crosses the 4%-rule FIRE number, so there is no second date to compare against."
+msgstr "This plan never crosses the FIRE number at a '{'swr'}' withdrawal rate, so there is no second date to compare against."
 
 msgid "plan.retire.noConverge"
 msgstr "No date in the horizon clears '{'pct'}'. Lower the target, keep some income after stopping, or spend less."
@@ -950,7 +950,7 @@ msgid "plan.retire.report.odds"
 msgstr "Chance the money lasts"
 
 msgid "plan.retire.report.oddsValue"
-msgstr "'{'achieved'}' of '{'runs'}' simulated market paths stay solvent to the end of the plan (target '{'target'}')"
+msgstr "In '{'count'}' of '{'runs'}' simulated market paths ('{'achieved'}') the money lasts to the end of the plan; the target was '{'target'}'."
 
 msgid "plan.retire.report.after"
 msgstr "Still earned afterwards"
@@ -968,16 +968,22 @@ msgid "plan.retire.report.retiredLabel"
 msgstr "Stop in '{'month'}'"
 
 msgid "plan.retire.report.fiDate"
-msgstr "FI date (4% rule)"
+msgstr "FI date ('{'swr'}' withdrawal rate)"
 
 msgid "plan.retire.report.fiNote"
-msgstr "The FI date is when net worth crosses the 4%-rule FIRE number. The earliest date is the simulated one, with AOW timing, pension unlock and Box 3 in play. They answer different questions, so a gap between them is expected."
+msgstr "The FI date is when net worth crosses the FIRE number at that withdrawal rate, on each plan''s expected path. The earliest date is the simulated one, with AOW timing, pension unlock and Box 3 in play. They answer different questions, so a gap between them is expected."
 
 msgid "plan.retire.report.tableNote"
 msgstr "The table follows one path at each account''s expected return, not the simulated paths behind the chance above."
 
 msgid "plan.retire.report.asRun"
 msgstr "Figures and assumptions as they were when Run was pressed."
+
+msgid "plan.retire.report.unchanged"
+msgstr "Nobody who stops still has income of their own on this date, so both columns are the same plan."
+
+msgid "plan.retire.householdChanged"
+msgstr "The household changed since the last run, so its answer was cleared. Run again."
 
 msgid "plan.crossover.passive"
 msgstr "Passive income"

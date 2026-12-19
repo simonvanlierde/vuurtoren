@@ -266,7 +266,9 @@ export interface RetirementAnswer {
   who: string[];
   /** Euros a month, in the euros of the retirement month (as `retire_at` quotes it). */
   residualMonthly: number;
-  /** Each projection's 4%-rule FI date; null is "not reached". */
+  /** The plan's safe withdrawal rate, which sets the FIRE number the FI dates cross. */
+  swr: number;
+  /** Each projection's FI date on its expected path; null is "not reached". */
   fiPlan?: string | null;
   fiRetired?: string | null;
 }
@@ -282,22 +284,26 @@ export function retirementLabels(t: T, month: MonthFormat, retireDate: string): 
 }
 
 /** The answer section's rows: the date, its odds against the target, who stops, what they
- * still earn, and the 4%-rule FI date of each column. */
+ * still earn, and the FI date of each column. */
 export function retirementRows(
   t: T,
   month: MonthFormat,
   a: RetirementAnswer,
 ): { label: string; value: string }[] {
   const [planName, retiredName] = retirementLabels(t, month, a.retireDate);
-  const fi = t("plan.retire.report.fiDate");
-  const runs = new Intl.NumberFormat("nl-NL").format(a.runs);
+  const fi = t("plan.retire.report.fiDate").replace("{swr}", formatPercent(a.swr));
+  const count = new Intl.NumberFormat("nl-NL");
   return [
     { label: t("plan.retire.report.earliest"), value: month(a.retireDate) },
     {
       label: t("plan.retire.report.odds"),
       value: t("plan.retire.report.oddsValue")
+        .replace(
+          "{count}",
+          a.achieved == null ? "–" : count.format(Math.round(a.achieved * a.runs)),
+        )
+        .replace("{runs}", count.format(a.runs))
         .replace("{achieved}", a.achieved == null ? "–" : formatPercent(a.achieved))
-        .replace("{runs}", runs)
         .replace("{target}", formatPercent(a.probability)),
     },
     { label: t("plan.retire.who"), value: a.who.join(", ") },
@@ -356,4 +362,13 @@ export function optionChanges(
 export function planLabel(t: T, exclusions: MsgKey[]): string {
   const screen = t("plan.scenarios.baselineLabel");
   return exclusions.length > 0 ? `${screen}, ${t("plan.report.publishedTaxFigures")}` : screen;
+}
+
+/** Whether two series are the same plan: retiring someone with no income of their own
+ * left on that date changes nothing, and the report says so rather than print twins. */
+export function sameSeries(a: Series, b: Series): boolean {
+  return (
+    a.months.length === b.months.length &&
+    a.months.every((m, i) => m === b.months[i] && a.values[i] === b.values[i])
+  );
 }
