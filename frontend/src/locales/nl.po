@@ -2017,8 +2017,8 @@ msgstr "Voorbeeldhuishouden voorbereiden…"
 msgid "demo.gate.error"
 msgstr "vuurtoren kon niet starten. De gecompileerde Python-pakketten komen van cdn.jsdelivr.net: controleer je verbinding en probeer het opnieuw."
 
-msgid "demo.gate.retry"
-msgstr "Opnieuw proberen"
+msgid "demo.gate.resetError"
+msgstr "vuurtoren is gestart, maar kon het voorbeeldhuishouden niet weghalen. Kies een manier om opnieuw te beginnen."
 
 msgid "settings.import.createFirst"
 msgstr "Een import vult een huishouden, dus maak er eerst een aan. Je eigen vuurtoren-export terugzetten kan zonder huishouden: gebruik Importeer JSON… hieronder."
@@ -2027,7 +2027,7 @@ msgid "demo.gate.loading.empty"
 msgstr "Leeg huishouden voorbereiden…"
 
 msgid "demo.gate.keep"
-msgstr "Niets blijft bewaard als je het tabblad sluit: exporteer je huishouden vanuit Instellingen naar een bestand, en importeer dat bestand bij je volgende bezoek."
+msgstr "Je huishouden is weg zodra je het tabblad sluit of herlaadt, dus exporteer het vanuit Instellingen naar een bestand. Begin de volgende keer met je eigen cijfers en importeer dat bestand daar."
 
 msgid "demo.gate.import"
 msgstr "Importeer uit een budgetapp"

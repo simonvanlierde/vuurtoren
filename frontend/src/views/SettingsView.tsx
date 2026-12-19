@@ -160,13 +160,13 @@ function CreateHouseholdSection({ importing }: { importing: boolean }) {
       <p className="max-w-prose text-sm text-ink-navy/70 dark:text-paper/70">
         {t("empty.createHousehold")}
       </p>
-      {importing && <p className="max-w-prose text-sm">{t("settings.import.createFirst")}</p>}
       <Field
         kind="text"
         label={t("settings.household.name")}
         value={name}
         onChange={setName}
         autoFocus={importing}
+        hint={importing ? t("settings.import.createFirst") : undefined}
         required
         error={errors.fields.name}
       />
