@@ -365,29 +365,103 @@ def _recorded(
     return recorder, project(plan, regime=recorder)
 
 
+@pytest.mark.parametrize("year", [2026, 2027])
 @pytest.mark.parametrize(
     "moves",
-    [
-        ((date(2026, 4, 1), "AT"), (date(2026, 9, 1), "NL")),
-        ((date(2026, 6, 1), "NL"),),
-    ],
-    ids=["nl-at-nl", "nl-nl"],
+    [((4, "AT"), (9, "NL")), ((6, "NL"),), ((1, "NL"),)],
+    ids=["nl-at-nl", "nl-nl-june", "nl-nl-january"],
 )
-def test_a_year_settled_twice_deducts_one_jaarruimte(
-    moves: tuple[tuple[date, str], ...], monkeypatch: pytest.MonkeyPatch
+def test_a_year_settled_more_than_once_saves_what_one_settlement_does(
+    moves: tuple[tuple[int, str], ...], year: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Every Dutch settlement in a year draws on the same room, never a fresh one."""
-    plan = replace(_lijfrente_plan(4000.0), milestones=_moves(*moves))
-    recorder, p = _recorded(plan, monkeypatch)
-    room = p.contribution_room[1][0, 0]
+    """A move abroad and back, or a move to where you already live, changes nothing.
+
+    Each settlement prices the year's premiums so far and grants only what that adds, as
+    the payout tax does, so an early settlement cannot spend the room at a low price.
+    """
+    dated = tuple((date(year, month, 1), country) for month, country in moves)
+    plan = replace(_lijfrente_plan(4000.0), milestones=_moves(*dated))
+    yi = year - 2026
+    recorder = NLTaxExplanation(year)
+    real = vuurtoren.engine.milestones.regime_for
+    monkeypatch.setattr(
+        vuurtoren.engine.milestones, "regime_for", lambda c: recorder if c == "NL" else real(c)
+    )
+    p = project(plan, regime=recorder)
+    single = project(_lijfrente_plan(4000.0))
+    relief = p.tax_paid["contribution_relief"][0, yi]
+    assert relief == pytest.approx(single.tax_paid["contribution_relief"][0, yi], abs=0.005)
+    room = p.contribution_room[1][0, yi]
     (calc,) = [c for c in recorder.calculations if "lijfrentepremie" in c.label]
-    values = {step.rule: Decimal(step.value) for step in calc.steps}
-    assert float(values["Aftrekbare premie, tot de jaarruimte"]) == pytest.approx(room, abs=0.02)
-    relief = p.tax_paid["contribution_relief"][0, 0]
-    assert float(values["Belastingvoordeel van de aftrek"]) == pytest.approx(relief, abs=0.02)
-    # One room at most: no more than the whole room taken off the whole year's income.
-    single = project(_lijfrente_plan(4000.0)).tax_paid["contribution_relief"][0, 0]
-    assert relief <= single + 0.01
+    values = {step.rule: float(step.value) for step in calc.steps}
+    assert values["Jaarruimte (uit het inkomen van vorig jaar)"] == pytest.approx(room, abs=0.005)
+    assert values["Aftrekbare premie, tot de jaarruimte"] == pytest.approx(room, abs=0.005)
+    assert values["Belastingvoordeel van de aftrek"] == pytest.approx(relief, abs=0.005)
+
+
+def _net_of(gross: float, cfg: NLTaxConfig) -> float:
+    tax = box1_tax_array(
+        np.array([gross]), labour_income=np.array([gross]), aow_share=0.0, cfg=cfg
+    )[0]
+    return gross - float(tax)
+
+
+def test_the_80k_household_keeps_its_room_and_relief() -> None:
+    """A January start at EUR 80,000 gross with EUR 500 a month, checked by hand."""
+    monthly = round(_net_of(80_000.0, CFG_2026) / 12, 2)
+    plan = _lijfrente_plan(500.0)
+    salary = plan.cash_flows[0].model_copy(update={"amount_monthly": Decimal(str(monthly))})
+    p = project(replace(plan, cash_flows=[salary, plan.cash_flows[1]]))
+    room, relief = p.contribution_room[1][0], p.tax_paid["contribution_relief"][0]
+    assert (room[0], relief[0]) == pytest.approx((18_248.40, 2_724.52), abs=0.5)
+    assert (room[1], relief[1]) == pytest.approx((18_032.40, 2_661.60), abs=0.5)
+
+
+def test_the_first_year_scales_payouts_like_the_income_they_stack_on(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A July start: the payouts so far count double, as the salary so far does."""
+    seen: list[tuple[float, float]] = []
+    payouts: list[float] = []
+    real_relief = NLTaxRegime.contribution_relief
+    real_tax = NLTaxRegime.withdrawal_tax
+
+    def relief(self: NLTaxRegime, contributed: np.ndarray, **kw: object) -> object:
+        if kw["year"] == 2026:
+            seen.append((float(kw["withdrawn"][0]), float(kw["owner_income"][0])))  # ty: ignore[not-subscriptable]
+        return real_relief(self, contributed, **kw)  # ty: ignore[invalid-argument-type]
+
+    def tax(self: NLTaxRegime, amount: np.ndarray, **kw: object) -> np.ndarray:
+        if kw["year"] == 2026:
+            payouts.append(float(amount[0]))
+        return real_tax(self, amount, **kw)  # ty: ignore[invalid-argument-type]
+
+    monkeypatch.setattr(NLTaxRegime, "contribution_relief", relief)
+    monkeypatch.setattr(NLTaxRegime, "withdrawal_tax", tax)
+    plan = _lijfrente_plan(500.0)
+    lijfrente = plan.accounts[2].model_copy(
+        update={"manual_value": Decimal(400_000), "liquid_from": date(2020, 1, 1)}
+    )
+    spending = CashFlow(
+        id=3,
+        household_id=1,
+        label="living",
+        amount_monthly=Decimal(9000),
+        kind=CashFlowKind.EXPENSE,
+        inflation_linked=False,
+    )
+    plan = replace(
+        plan,
+        start=date(2026, 7, 1),
+        accounts=[*plan.accounts[:2], lijfrente],
+        cash_flows=[*plan.cash_flows, spending],
+        assumptions=Assumptions(pension_draw="first"),
+    )
+    project(plan)
+    withdrawn, income = seen[-1]
+    assert payouts[-1] > 0.0
+    assert withdrawn == pytest.approx(2 * payouts[-1], rel=1e-9)
+    assert income == pytest.approx(2 * 6 * 4000.0, rel=1e-9)
 
 
 def test_a_move_prices_a_premium_on_the_income_so_far_in_any_year() -> None:

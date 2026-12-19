@@ -70,7 +70,7 @@ class NLTaxExplanation(NLTaxRegime):
         self.housing: list[TaxCalculation] = []
         self.payouts: dict[int | None, list[TaxCalculation]] = {}
         self.premiums: dict[int, TaxCalculation] = {}
-        self._premium_sums: dict[int, tuple[np.ndarray, ...]] = {}
+        self._premium_paid: dict[int, tuple[np.ndarray | float, np.ndarray | float]] = {}
         self.totals: dict[str, str] = {}
 
     @property
@@ -263,7 +263,7 @@ class NLTaxExplanation(NLTaxRegime):
         year: int,
         cfg: NLTaxConfig,
     ) -> tuple[np.ndarray, np.ndarray]:
-        """Add up the owner's premium settlements of the year (more than one after a move)."""
+        """Keep the owner's last settlement of the year, which prices the whole year so far."""
         relief, deducted = super().contribution_relief(
             contributed,
             treatment=treatment,
@@ -277,11 +277,11 @@ class NLTaxExplanation(NLTaxRegime):
         )
         if year != self.year or treatment != PENSION:
             return relief, deducted
-        # The first settlement sees the whole room; later ones see what it left.
-        start = self._premium_sums.get(owner_person_id, (room, 0.0, 0.0, 0.0))
-        whole, paid, used, saved = start
-        paid, used, saved = paid + contributed, used + deducted, saved + relief
-        self._premium_sums[owner_person_id] = (whole, paid, used, saved)
+        # Each call prices the year so far, so its figures replace the last ones; only the
+        # premiums paid are new money since the last call.
+        paid, last_deducted = self._premium_paid.get(owner_person_id, (0.0, 0.0))
+        paid = paid + contributed - last_deducted
+        self._premium_paid[owner_person_id] = (paid, deducted)
         jaarruimte = ("jaarruimte_rate", "jaarruimte_income_cap", "jaarruimte_franchise")
         rates = ("box1_rate_1", "box1_rate_2", "box1_rate_3")
         self.premiums[owner_person_id] = TaxCalculation(
@@ -289,9 +289,9 @@ class NLTaxExplanation(NLTaxRegime):
             person_id=owner_person_id,
             steps=[
                 self._step(cfg, "Ingelegde lijfrentepremie", paid, ("jaarruimte_rate",)),
-                self._step(cfg, "Jaarruimte (uit het inkomen van vorig jaar)", whole, jaarruimte),
-                self._step(cfg, "Aftrekbare premie, tot de jaarruimte", used, jaarruimte),
-                self._step(cfg, "Belastingvoordeel van de aftrek", saved, rates),
+                self._step(cfg, "Jaarruimte (uit het inkomen van vorig jaar)", room, jaarruimte),
+                self._step(cfg, "Aftrekbare premie, tot de jaarruimte", deducted, jaarruimte),
+                self._step(cfg, "Belastingvoordeel van de aftrek", relief, rates),
             ],
         )
         return relief, deducted

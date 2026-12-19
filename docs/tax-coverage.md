@@ -106,7 +106,8 @@ starts five years or more past AOW age there is no jaarruimte.
 The plan charges the tax on the year's income with the premium taken off, so a premium
 and a withdrawal in the same year meet in one schedule. The refund is paid into cash in
 December, at the last month of a plan that ends earlier, and at a move abroad for the
-premiums paid before it. A year settled more than once deducts against one jaarruimte.
+premiums paid before it. Each settlement prices the year so far and pays what it adds,
+so a move abroad and back saves what staying would.
 
 Left out, and which way each bends the answer:
 
@@ -120,6 +121,9 @@ Left out, and which way each bends the answer:
   high).
 - Withdrawals from a pension or lijfrente do not count in the income the jaarruimte comes
   from, although lid 3 counts them (too high).
+- In the year you emigrate, the deduction is priced with the full algemene
+  heffingskorting, where art. 2.7 lid 2 Wet IB 2001 cuts it by time, so the premium's tax
+  saving reads too low (the tax too high).
 
 ## Tax on an Austrian pension withdrawal
 

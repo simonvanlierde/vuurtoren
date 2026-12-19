@@ -99,6 +99,20 @@ _LIMITATIONS = (
         ),
     ),
     Limitation(
+        direction="overstates",
+        nl=(
+            "In het jaar dat je emigreert, wordt de aftrek van een lijfrentepremie "
+            "berekend met de volledige algemene heffingskorting, terwijl art. 2.7 lid 2 "
+            "Wet IB 2001 die naar tijd verkort. Het belastingvoordeel van de premie valt "
+            "daardoor te laag uit."
+        ),
+        en=(
+            "In the year you emigrate, a lijfrente premium's deduction is priced with the "
+            "full algemene heffingskorting, where art. 2.7 lid 2 Wet IB 2001 cuts it by "
+            "time. The premium's tax saving therefore reads too low."
+        ),
+    ),
+    Limitation(
         direction="understates",
         nl=(
             "Schenkbelasting is niet gemodelleerd. Een schenking boven de vrijstelling "

@@ -257,15 +257,15 @@ def _charge_pool(run: _Run, key: _SaleKey, year: int) -> None:
 def _settle_contribution_relief(run: _Run, when: date) -> None:
     """Record each person's room for the year, and pay back what their premiums save in tax.
 
-    Settled on the year's income so far: at the December true-up, like the payout tax, at
-    a plan's last month, and before a change of residence, while the regime the premiums
-    were paid under still holds. The pools empty after each settlement, and a year's room
-    is the largest any of its settlements found; each settlement deducts only the room the
-    earlier ones left. The projection's first year has no year before, so its own income,
-    scaled up to twelve months, stands in for it. The relief is priced on the income from
-    January to `when`, so in the first year the months before the start are filled in at
-    the same rate. A joint account's
-    deposits have no one person to deduct them, so they save nothing.
+    Settled on the year so far: at the December true-up, like the payout tax, at a plan's
+    last month, and before a change of residence, while the regime the premiums were paid
+    under still holds. A year's room is the largest any of its settlements found. Each
+    settlement prices the year's premiums so far and pays only what that adds to the
+    relief already paid. The projection's first year has no year before, so its own
+    income, scaled up to twelve months, stands in for it. The relief is priced on the
+    income and payouts from January to `when`, so in the first year the months before the
+    start are filled in at the same rate. A joint account's deposits have no one person to
+    deduct them, so they save nothing.
     """
     year = when.year
     yi = run.year_index[year]
@@ -289,23 +289,31 @@ def _settle_contribution_relief(run: _Run, when: date) -> None:
             ),
         )
     zero = np.zeros(run.n_runs)
-    for (treatment, owner), contributed in ty.contributed.items():
+    for key, contributed in ty.contributed.items():
+        treatment, owner = key
         if owner is None:
             continue
-        used = ty.room_used.get(owner, zero)
+        # Like `_charge_pool`: price the year's deduction so far on this settlement's
+        # income and grant what it adds, so an early settlement cannot spend the room at
+        # a lower price than December would.
+        deducted_before, granted = (
+            ty.premium_deducted.get(key, zero),
+            ty.premium_relief.get(key, zero),
+        )
         relief, deducted = run.regime.contribution_relief(
-            contributed,
+            deducted_before + contributed,
             treatment=treatment,
             owner_person_id=owner,
-            room=run.contribution_room[owner][:, yi] - used,
-            withdrawn=ty.withdrawn.get((treatment, owner), zero),
+            room=run.contribution_room[owner][:, yi],
+            withdrawn=ty.withdrawn.get(key, zero) * to_january,
             owner_income=ty.income_of(owner, n_people) * to_january,
             owner_state_pension_date=run.state_pension_dates.get(owner),
             year=year,
         )
-        ty.room_used[owner] = used + deducted
-        run.balances[run.cash_id] += relief
-        run.tax_paid["contribution_relief"][:, yi] += relief
+        grant = np.maximum(relief - granted, 0.0)
+        ty.premium_deducted[key], ty.premium_relief[key] = deducted, granted + grant
+        run.balances[run.cash_id] += grant
+        run.tax_paid["contribution_relief"][:, yi] += grant
     ty.contributed = {}
 
 
