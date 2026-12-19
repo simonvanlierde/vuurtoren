@@ -34,7 +34,7 @@ import {
   yearLabel,
 } from "../lib/flowTotals";
 import { useLocale, useT } from "../lib/i18n";
-import { formatCents, formatEuroTick, formatMoney } from "../lib/money";
+import { formatCents, formatEuroTick, formatMoney, formatSignedCents } from "../lib/money";
 import { planVersusActual } from "../lib/planVsActual";
 import { BELOW_SM, useMediaQuery } from "../lib/useMediaQuery";
 
@@ -374,10 +374,7 @@ export function CashFlowView() {
                 header: t("flows.planActual.difference"),
                 numeric: true,
                 cell: (r) => (
-                  <span className="tabular-nums">
-                    {r.differenceCents > 0 ? "+" : ""}
-                    {formatCents(r.differenceCents)}
-                  </span>
+                  <span className="tabular-nums">{formatSignedCents(r.differenceCents)}</span>
                 ),
               },
             ]}

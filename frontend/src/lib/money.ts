@@ -30,6 +30,17 @@ export function formatCents(cents: number): string {
   return EUR_FORMAT.format(cents / 100);
 }
 
+const EUR_SIGNED_FORMAT = new Intl.NumberFormat("nl-NL", {
+  style: "currency",
+  currency: "EUR",
+  signDisplay: "exceptZero",
+});
+
+/** A difference: "+" and "−" in the same place, and zero with neither. */
+export function formatSignedCents(cents: number): string {
+  return EUR_SIGNED_FORMAT.format(cents / 100);
+}
+
 export function formatMoney(value: string): string {
   return formatCents(toCents(value));
 }

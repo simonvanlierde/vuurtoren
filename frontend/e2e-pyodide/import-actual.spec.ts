@@ -42,7 +42,9 @@ test("an Actual export is previewed, mapped and imported in wasm", async ({ page
     .check();
   // The demo household has its own expense flows; the import adds to them.
   await expect(
-    page.getByText(/You already have \d+ expense flows; these are added alongside/),
+    page.getByText(
+      /You already have \d+ expense flows\. Importing adds these flows alongside them/,
+    ),
   ).toBeVisible();
   await page.getByRole("button", { name: "Import", exact: true }).click();
 

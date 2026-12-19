@@ -131,6 +131,11 @@ BAD_ROWS = {
     ),
     # A month is stored by its 1st; any other day would be a second row for the same month.
     "month not on the 1st": ("actual_months", {"month": "2026-11-15", "spending": "1.00"}),
+    # One row per month: a second would be stored over the first and counted twice.
+    "month twice": ("actual_months", {"month": "2026-10-01", "spending": "5.00"}),
+    "month after the current one": ("actual_months", {"month": "2999-01-01", "spending": "1.00"}),
+    "month before 1900": ("actual_months", {"month": "1899-12-01", "spending": "1.00"}),
+    "spending past the cent": ("actual_months", {"month": "2026-09-01", "spending": "1.001"}),
     "unknown account": ("updates", {"account_id": 999, "manual_value": "1.00"}),
     "debt made positive": ("updates", {"account_id": "debt", "manual_value": "1.00"}),
     # The projection opens on the latest price point, so a new manual_value would be ignored.
@@ -193,16 +198,28 @@ def test_actual_months_are_stored_and_a_reimport_replaces_its_months(client: Tes
         rows = [{"household_id": hh, "month": m, "spending": s} for m, s in months]
         return client.post(APPLY, json={"actual_months": rows})
 
-    assert apply(("2026-11-01", "1700.00"), ("2026-12-01", "1650.00")).status_code == 201
-    r = apply(("2026-12-01", "1600.00"), ("2027-01-01", "1800.00"))
+    assert apply(("2026-10-01", "1700.00"), ("2026-11-01", "1650.00")).status_code == 201
+    r = apply(("2026-11-01", "1600.00"), ("2026-12-01", "1800.00"))
     assert r.status_code == 201, r.text
     assert r.json()["actual_months_stored"] == 2
     stored = client.get("/api/actual-months").json()
     assert [(m["household_id"], m["month"], m["spending"]) for m in stored] == [
-        (hh, "2026-11-01", "1700.00"),
-        (hh, "2026-12-01", "1600.00"),
-        (hh, "2027-01-01", "1800.00"),
+        (hh, "2026-10-01", "1700.00"),
+        (hh, "2026-11-01", "1600.00"),
+        (hh, "2026-12-01", "1800.00"),
     ]
+
+
+def test_an_apply_holds_at_most_120_months(client: TestClient) -> None:
+    """Ten years: far past one import's twelve, and a bound on what a body can ask."""
+    hh = _household(client)
+    months = [
+        {"household_id": hh, "month": f"{2000 + i // 12}-{i % 12 + 1:02d}-01", "spending": "1.00"}
+        for i in range(121)
+    ]
+    assert client.post(APPLY, json={"actual_months": months}).status_code == 422
+    r = client.post(APPLY, json={"actual_months": months[:120]})
+    assert r.status_code == 201, r.text
 
 
 def test_actual_months_travel_with_the_export(client: TestClient) -> None:
@@ -221,13 +238,31 @@ def test_actual_months_travel_with_the_export(client: TestClient) -> None:
     assert client.get("/api/export").json() == doc
 
 
-def test_an_imported_month_must_belong_to_the_document(client: TestClient) -> None:
-    """A month naming another household is refused before anything is written."""
+BAD_DOCUMENT_MONTHS = {
+    "another household": ({"household_id": "other"}, "outside the document"),
+    "a month twice": ({}, "share a month"),
+    "after the current month": ({"month": "2999-01-01"}, "after the current month"),
+    "before 1900": ({"month": "1899-12-01"}, "before 1900"),
+}
+
+
+@pytest.mark.parametrize("bad", BAD_DOCUMENT_MONTHS.values(), ids=BAD_DOCUMENT_MONTHS.keys())
+def test_an_imported_month_is_refused_with_its_reason(
+    client: TestClient, bad: tuple[dict[str, Any], str]
+) -> None:
+    """A month the apply would refuse is refused by import too, before anything is written."""
     hh = _household(client)
     doc = client.get("/api/export").json()
-    doc["actual_months"] = [{"household_id": hh + 1, "month": "2026-12-01", "spending": "1.00"}]
+    good = {"household_id": hh, "month": "2026-12-01", "spending": "1.00"}
+    row, reason = bad
+    row = {**good, **row}
+    if row["household_id"] == "other":
+        row["household_id"] = hh + 1
+    doc["actual_months"] = [good, row]
     assert client.delete(f"/api/households/{hh}/all").status_code == 204
-    assert client.post("/api/import", json=doc).status_code == 422
+    r = client.post("/api/import", json=doc)
+    assert r.status_code == 422
+    assert reason in str(r.json()["detail"])
     assert client.get("/api/households").json() == []
 
 

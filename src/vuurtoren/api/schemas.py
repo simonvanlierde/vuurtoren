@@ -217,8 +217,8 @@ class ActualMonth(ApiModel):
     model_config = ConfigDict(from_attributes=True)
     household_id: domain.Id
     month: date
-    """The month's first day."""
-    spending: domain.Amount
+    """The month's first day, from 1900 to the current month."""
+    spending: Annotated[domain.Amount, Field(decimal_places=2)]
 
     @field_validator("month")
     @classmethod
@@ -226,7 +226,20 @@ class ActualMonth(ApiModel):
         if value.day != 1:
             msg = "a month is stored by its first day"
             raise ValueError(msg)
+        if value.year < 1900:
+            msg = f"month {value} is before 1900"
+            raise ValueError(msg)
+        if value > date.today().replace(day=1):  # noqa: DTZ011 -- a calendar day
+            msg = f"month {value} is after the current month"
+            raise ValueError(msg)
         return value
+
+
+def check_one_row_per_month(months: list[ActualMonth]) -> None:
+    """Refuse two rows for one household's month: the second would be stored over the first."""
+    if len({(m.household_id, m.month) for m in months}) < len(months):
+        msg = "two actual months share a month"
+        raise ValueError(msg)
 
 
 class ManualPriceIn(ApiModel):
@@ -468,7 +481,9 @@ class ImportDocument(ExportDocument):
     cash_flows: list[domain.CashFlow] = []
     milestones: list[domain.Milestone] = []
     scenarios: list[domain.Scenario] = []
-    actual_months: list[ActualMonth] = []
+    # Stored months accumulate over years of imports, so the bound is far past one
+    # import's: a backup must restore.
+    actual_months: list[ActualMonth] = Field(default=[], max_length=1200)
 
     @model_validator(mode="before")
     @classmethod
@@ -540,9 +555,7 @@ class ImportDocument(ExportDocument):
             if m.household_id != self.household.id:
                 msg = f"actual month {m.month}: household_id points outside the document"
                 raise ValueError(msg)
-        if len({m.month for m in self.actual_months}) < len(self.actual_months):
-            msg = "two actual months share a month"
-            raise ValueError(msg)
+        check_one_row_per_month(self.actual_months)
         for s in self.scenarios:
             # The checks a scenario save runs, so a stored scenario can always project.
             try:

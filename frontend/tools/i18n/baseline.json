@@ -706,7 +706,7 @@
     "import.chooseTreatment": "Choose a tax treatment for each new account first.",
     "import.done": "Imported: NaN new accounts,  updated, NaN expense flows, NaN months of actual spending.",
     "import.actual.currency": "The budget's currency is , not EUR. Amounts are not converted.",
-    "import.existingFlows": "You already have NaN expense flows; these are added alongside.",
+    "import.existingFlows": "You already have NaN expense flows. Importing adds these flows alongside them, so the plan counts both: remove any old flow the import replaces.",
     "editor.price.fxNoteBrowser": "Converting this price to EUR needs the ECB daily rate, which only the self-hosted version fetches.",
     "settings.currency.noRateBrowser": "USD needs an ECB exchange rate, which only the self-hosted version fetches.",
     "import.sure.title": "Import from Sure",
@@ -721,7 +721,7 @@
     "flows.planActual.difference": "Difference",
     "flows.planActual.heading": "Plan against actual",
     "flows.planActual.month": "Month",
-    "flows.planActual.note": "Actual is the spending Actual Budget or Sure recorded that month, as your last import of it measured. Plan is the expense flows that run that month, at the amounts entered (today's euros). Mortgage payments are in neither. A positive difference means you spent more than planned.",
+    "flows.planActual.note": "Right after an import, the plan here is the average of these same months, so the difference shows how each month varied around that average. The comparison says more for months that arrive after the plan was set. Actual is the spending Actual Budget or Sure recorded that month, as your last import of it measured, shown as imported and not converted from another currency. Plan is the expense flows that run that month, at the amounts entered (today's euros). Transfers and loan payments are left out of both; a mortgage booked as ordinary spending in Actual Budget counts as spending. A positive difference means you spent more than planned.",
     "flows.planActual.plan": "Plan"
   },
   "nl": {
@@ -1431,7 +1431,7 @@
     "import.chooseTreatment": "Kies eerst voor elke nieuwe rekening een fiscale behandeling.",
     "import.done": "Geïmporteerd: NaN nieuwe rekeningen,  bijgewerkt, NaN uitgavenstromen, NaN maanden werkelijke uitgaven.",
     "import.actual.currency": "De valuta van het budget is , niet EUR. Bedragen worden niet omgerekend.",
-    "import.existingFlows": "Je hebt al NaN uitgavenstromen; deze komen erbij.",
+    "import.existingFlows": "Je hebt al NaN uitgavenstromen. De import voegt deze stromen eraan toe, dus het plan telt beide: verwijder een oude stroom die de import vervangt.",
     "editor.price.fxNoteBrowser": "Voor het omrekenen van deze prijs naar EUR is de dagelijkse ECB-koers nodig, en die haalt alleen de zelf gehoste versie op.",
     "settings.currency.noRateBrowser": "Voor USD is een ECB-wisselkoers nodig, en die haalt alleen de zelf gehoste versie op.",
     "import.sure.title": "Importeren uit Sure",
@@ -1446,7 +1446,7 @@
     "flows.planActual.difference": "Verschil",
     "flows.planActual.heading": "Plan tegenover werkelijk",
     "flows.planActual.month": "Maand",
-    "flows.planActual.note": "Werkelijk is wat Actual Budget of Sure die maand aan uitgaven vastlegde, zoals je laatste import ervan het mat. Plan is de som van de uitgavenstromen die die maand lopen, tegen de ingevoerde bedragen (euro's van vandaag). Hypotheeklasten zitten in geen van beide. Een positief verschil betekent dat je meer uitgaf dan gepland.",
+    "flows.planActual.note": "Direct na een import is het plan hier het gemiddelde van diezelfde maanden, dus het verschil laat zien hoe elke maand daarvan afweek. De vergelijking zegt meer over maanden die binnenkomen nadat het plan is vastgesteld. Werkelijk is wat Actual Budget of Sure die maand aan uitgaven vastlegde, zoals je laatste import ervan het mat, getoond zoals geïmporteerd en niet omgerekend uit een andere valuta. Plan is de som van de uitgavenstromen die die maand lopen, tegen de ingevoerde bedragen (euro's van vandaag). Overboekingen en aflossingen van leningen tellen in geen van beide mee; een hypotheek die in Actual Budget als gewone uitgave is geboekt, telt als uitgave. Een positief verschil betekent dat je meer uitgaf dan gepland.",
     "flows.planActual.plan": "Plan"
   }
 }

@@ -899,7 +899,7 @@ export interface components {
             /**
              * Month
              * Format: date
-             * @description The month's first day.
+             * @description The month's first day, from 1900 to the current month.
              */
             month: string;
             /** Spending */
@@ -915,7 +915,7 @@ export interface components {
             /**
              * Month
              * Format: date
-             * @description The month's first day.
+             * @description The month's first day, from 1900 to the current month.
              */
             month: string;
             /** Spending */

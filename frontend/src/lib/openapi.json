@@ -2337,7 +2337,7 @@
             "type": "string",
             "format": "date",
             "title": "Month",
-            "description": "The month's first day."
+            "description": "The month's first day, from 1900 to the current month."
           },
           "spending": {
             "anyOf": [
@@ -2374,7 +2374,7 @@
             "type": "string",
             "format": "date",
             "title": "Month",
-            "description": "The month's first day."
+            "description": "The month's first day, from 1900 to the current month."
           },
           "spending": {
             "type": "string",
@@ -4079,6 +4079,7 @@
               "$ref": "#/components/schemas/ActualMonth-Input"
             },
             "type": "array",
+            "maxItems": 120,
             "title": "Actual Months",
             "default": []
           }
@@ -4150,6 +4151,7 @@
               "$ref": "#/components/schemas/ActualMonth-Input"
             },
             "type": "array",
+            "maxItems": 1200,
             "title": "Actual Months",
             "default": []
           }

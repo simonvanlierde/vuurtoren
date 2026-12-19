@@ -9,12 +9,12 @@ import binascii
 from typing import TYPE_CHECKING
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from vuurtoren import domain
 from vuurtoren.api.crud import validate_account
 from vuurtoren.api.deps import SessionDep, get_or_404, household_or_404, lock_for_write
-from vuurtoren.api.schemas import AccountIn, ActualMonth, CashFlowIn
+from vuurtoren.api.schemas import AccountIn, ActualMonth, CashFlowIn, check_one_row_per_month
 from vuurtoren.imports.actual import read_actual_export
 from vuurtoren.imports.common import MAX_COMPRESSED, BudgetPreview, ExportFileError
 from vuurtoren.imports.sure import read_sure_export
@@ -72,8 +72,13 @@ class ImportApplyIn(BaseModel):
     new_accounts: list[AccountIn] = []
     updates: list[AccountValueIn] = []
     cash_flows: list[CashFlowIn] = []
-    actual_months: list[ActualMonth] = []
+    actual_months: list[ActualMonth] = Field(default=[], max_length=120)
     """The preview's `monthly_spending`; a month already stored is replaced."""
+
+    @model_validator(mode="after")
+    def _one_row_per_month(self) -> ImportApplyIn:
+        check_one_row_per_month(self.actual_months)
+        return self
 
 
 class ImportApplied(BaseModel):
