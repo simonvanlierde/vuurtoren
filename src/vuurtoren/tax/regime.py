@@ -79,10 +79,13 @@ class YearState:
     """
 
     income_by_person: dict[int, np.ndarray] = field(default_factory=dict)
-    """Each person's income flows this year, take-home as entered, plus an equal share of
-    the flows nobody owns: the figure `TaxRegime.withdrawal_tax` gets as `owner_income`.
-    A regime that assesses capital income per person against a tariff reads it. Empty
-    means no person is known."""
+    """Each adult's income flows this year (18 or older by its end), take-home as entered,
+    plus an equal share among the adults of the flows nobody owns. A regime that assesses
+    capital income per person against a tariff reads it. Empty means no adult is known."""
+
+    months: int = 12
+    """How many months of the year the projection covers: fewer in its first year when it
+    starts after January. A regime that compares the year with annual bands annualises."""
 
     investment_gain: np.ndarray | None = None
     """Value change over the year across taxable investments — the actual-return input.

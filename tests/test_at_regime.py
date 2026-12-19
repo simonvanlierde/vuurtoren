@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 import pytest
+from hypothesis import example, given, settings, strategies as st
 
 import vuurtoren.engine.milestones
 import vuurtoren.engine.run
@@ -33,6 +34,7 @@ from vuurtoren.domain import (
 )
 from vuurtoren.engine import project
 from vuurtoren.engine.run import _open_run, _with_pension_unlocks
+from vuurtoren.engine.state import _TaxYear
 from vuurtoren.engine.tax_year import _apply_basis_move, _step_up_basis
 from vuurtoren.tax.at.config import ATTaxConfig
 from vuurtoren.tax.at.income import (
@@ -1073,15 +1075,15 @@ def test_bank_interest_is_taxed_without_a_distribution_yield() -> None:
 # --- the Regelbesteuerungsoption, § 27a Abs 5 EStG ---
 
 
-def _salary_spent(owner: int | None) -> list[CashFlow]:
-    """A salary high enough that 25% beats the tariff, spent in full so no balance moves."""
+def _salary_spent(owner: int | None, monthly: int = 8_000) -> list[CashFlow]:
+    """A salary, by default high enough that 25% beats the tariff, spent in full."""
     return [
         CashFlow(
             id=i,
             household_id=1,
             owner_person_id=owner if kind is CashFlowKind.INCOME else None,
             label=kind.value,
-            amount_monthly=Decimal(8_000),
+            amount_monthly=Decimal(monthly),
             kind=kind,
             inflation_linked=False,
         )
@@ -1247,3 +1249,205 @@ def test_the_option_refunds_only_kest_charged_after_a_move_to_austria() -> None:
     refund = -p.tax_paid["investment_tax"][0][0]
     assert kest > 0.0
     assert refund == pytest.approx(kest)
+
+
+def test_the_option_never_refunds_a_non_reporting_charge_that_was_not_made() -> None:
+    """Each holder's lump-sum estimate is their own, and the option compares against it.
+
+    One fund rose 10,000 and the other fell 5,000. Estimating on the household's sum hid
+    the falling fund's 10% floor, so the option refunded more than was charged.
+    """
+    s = _state(
+        by_owner={
+            1: TreatmentMaps(
+                balances={NONREPORTING: np.array([50_000.0])},
+                value_growth={NONREPORTING: np.array([10_000.0])},
+            ),
+            2: TreatmentMaps(
+                balances={NONREPORTING: np.array([50_000.0])},
+                value_growth={NONREPORTING: np.array([-5_000.0])},
+            ),
+        },
+    )
+    regime = ATTaxRegime()
+    # 90% of 10,000 for one, the 10% floor of 50,000 for the other.
+    assert regime.annual_investment_tax(s, CFG)[0] == pytest.approx(0.275 * 14_000.0)
+    with_people = replace(s, income_by_person={1: _zeros(), 2: _zeros()})
+    assert regime.annual_investment_tax(with_people, CFG)[0] == pytest.approx(0.0)
+
+
+_AMOUNT = st.floats(-60_000.0, 60_000.0, allow_nan=False)
+_INCOME = st.floats(0.0, 150_000.0, allow_nan=False)
+_TREATED = st.sampled_from([BANK, INVESTMENT, NONREPORTING])
+
+
+def _maps(draw: st.DrawFn) -> TreatmentMaps:
+    keys = draw(st.sets(_TREATED, max_size=3))
+    return TreatmentMaps(
+        balances={k: np.array([abs(draw(_AMOUNT))]) for k in keys},
+        income={k: np.array([draw(_AMOUNT)]) for k in keys},
+        fund_realized_gains={k: np.array([draw(_AMOUNT)]) for k in keys},
+        value_growth={k: np.array([draw(_AMOUNT)]) for k in keys},
+        realized_gains={k: np.array([draw(_AMOUNT)]) for k in keys if k != BANK},
+    )
+
+
+@st.composite
+def _households(draw: st.DrawFn) -> YearState:
+    owners = {1: _maps(draw), 2: _maps(draw), None: _maps(draw)}
+    people = draw(st.sets(st.sampled_from([1, 2])))
+    return _state(
+        by_owner=owners,
+        income_by_person={p: np.array([draw(_INCOME)]) for p in people},
+        months=draw(st.integers(1, 12)),
+    )
+
+
+_SPLIT_FUNDS = _state(
+    by_owner={
+        1: TreatmentMaps(
+            balances={NONREPORTING: np.array([50_000.0])},
+            value_growth={NONREPORTING: np.array([10_000.0])},
+        ),
+        2: TreatmentMaps(
+            balances={NONREPORTING: np.array([50_000.0])},
+            value_growth={NONREPORTING: np.array([-5_000.0])},
+        ),
+    },
+    income_by_person={1: _zeros(), 2: _zeros()},
+)
+
+
+@given(_households())
+@example(_SPLIT_FUNDS)
+@settings(max_examples=300, deadline=None)
+def test_the_option_never_refunds_more_kest_than_the_year_charged(s: YearState) -> None:
+    """The saving lies between zero and the KESt charged: annual, plus every sale pool."""
+    regime = ATTaxRegime()
+    charged = regime.annual_investment_tax(replace(s, income_by_person={}), CFG)[0]
+    for maps in s.by_owner.values():
+        for k in (INVESTMENT, NONREPORTING):
+            charged += max(0.0, maps.realized_gains.get(k, _zeros())[0]) * float(CFG.kest_rate)
+    saving = (
+        regime.annual_investment_tax(replace(s, income_by_person={}), CFG)[0]
+        - regime.annual_investment_tax(s, CFG)[0]
+    )
+    assert -1e-6 <= saving <= charged + 1e-6
+
+
+def test_a_sale_loss_offsets_the_years_dividends_inside_the_option() -> None:
+    """§ 27 Abs 8 EStG nets 27.5% income within the year, so a loss shrinks the tariff base.
+
+    Dividends of 5,000 and a sale loss of 5,000 leave nothing to tax at the tariff, even on
+    top of an income in the 40% band; the 1,375 KESt on the dividends comes back.
+    """
+    owned = TreatmentMaps(
+        income={INVESTMENT: np.array([5_000.0])},
+        realized_gains={INVESTMENT: np.array([-5_000.0])},
+    )
+    s = _person_state(other_net=40_000.0, owned=owned)
+    assert ATTaxRegime().annual_investment_tax(s, CFG)[0] == pytest.approx(0.0)
+
+
+def test_a_child_does_not_take_a_share_of_a_joint_account() -> None:
+    """A joint account is split over the adults; a child's empty band is not theirs to use."""
+    adults = [
+        Person(id=i, household_id=1, name=n, birth_date=date(1980, 1, 1))
+        for i, n in ((1, "A"), (2, "B"))
+    ]
+    child = Person(id=3, household_id=1, name="C", birth_date=date(2020, 1, 1))
+    cash = Account(
+        id=1,
+        household_id=1,
+        name="Cash",
+        kind=AccountKind.CASH,
+        tax_treatment=BANK,
+        manual_value=Decimal(2_000_000),
+        return_assumption=0.03,
+    )
+    plan = PlanInput(
+        household=Household(id=1, name="T", tax_country="AT"),
+        people=adults,
+        accounts=[cash],
+        cash_flows=[],
+        milestones=[],
+        start=TODAY,
+        assumptions=Assumptions(inflation=0.0),
+    )
+    two = project(plan).tax_paid["investment_tax"][0][0]
+    with_child = project(replace(plan, people=[*adults, child])).tax_paid["investment_tax"][0][0]
+    assert with_child == pytest.approx(two)
+    alone = project(replace(plan, people=[child])).tax_paid["investment_tax"][0][0]
+    interest = 2_000_000 * ((1 + 0.03 / 12) ** 12 - 1)
+    assert alone == pytest.approx(0.25 * interest, rel=1e-6)
+
+
+def test_a_part_year_compares_annual_figures() -> None:
+    """A plan that starts in July compares a year's income with a year's tariff.
+
+    3,000 a month is in the 40% band over a year, so 25% stands. Half a year of it against
+    the full year's bands once read as the 20% band, and the tariff won.
+    """
+    cash = Account(
+        id=1,
+        household_id=1,
+        name="Cash",
+        kind=AccountKind.CASH,
+        tax_treatment=BANK,
+        owner_person_id=1,
+        manual_value=Decimal(200_000),
+        return_assumption=0.03,
+    )
+    plan = PlanInput(
+        household=Household(id=1, name="T", tax_country="AT"),
+        people=[Person(id=1, household_id=1, name="A", birth_date=date(1990, 1, 1))],
+        accounts=[cash],
+        cash_flows=_salary_spent(owner=1, monthly=3_000),
+        milestones=[],
+        start=date(2026, 7, 1),
+        assumptions=Assumptions(inflation=0.0),
+    )
+    interest = 200_000 * ((1 + 0.03 / 12) ** 6 - 1)
+    charged = float(project(plan).tax_paid["investment_tax"][0][0])
+    assert charged == pytest.approx(0.25 * interest, rel=1e-6)
+
+
+def test_a_rebalance_before_a_move_is_not_taken_off_the_sales_after_it() -> None:
+    """The what-if without rebalancing removes only the rebalance gains since the move.
+
+    A Dutch rebalance in March realized 1,000; the move in July set that aside already. A
+    sale of 3,000 in Austria must stay 3,000, not lose the March 1,000 a second time.
+    """
+    plan = PlanInput(
+        household=Household(id=1, name="T", tax_country="AT"),
+        people=[Person(id=1, household_id=1, name="A", birth_date=date(1990, 1, 1))],
+        accounts=[
+            Account(
+                id=1,
+                household_id=1,
+                name="Equity",
+                kind=AccountKind.EQUITY,
+                tax_treatment=INVESTMENT,
+                owner_person_id=1,
+                manual_value=Decimal(100_000),
+            )
+        ],
+        cash_flows=[],
+        milestones=[],
+        start=TODAY,
+        assumptions=Assumptions(inflation=0.0),
+    )
+    ty = _TaxYear(1, [1], _zeros())
+    ty.record_sale(1, np.array([1_000.0]))
+    ty.rebalance_gain_by_account[1] = np.array([1_000.0])
+    ty.reopen_base(_zeros())
+    ty.record_sale(1, np.array([3_000.0]))
+    s, _ = ty.year_state(
+        plan,
+        {1: np.array([100_000.0])},
+        _zeros(),
+        HouseholdTax(residence=ATTaxRegime()),
+        2026,
+        without_rebalance=True,
+    )
+    assert s.by_owner[1].realized_gains[INVESTMENT][0] == pytest.approx(3_000.0)

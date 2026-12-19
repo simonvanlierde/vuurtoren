@@ -14,17 +14,25 @@ fund, Austria's higher purchase costs, and the Regelpensionsalter.
    accumulating fund. That belongs in `Account.return_assumption`, not in a tax regime —
    it is suffered wherever the holder lives — and a net-return index already embeds it.
    Model it by quoting a net return.
-2. The Regelbesteuerungsoption (§ 27a Abs 5 EStG) is modelled: each person pays the
+2. The Regelbesteuerungsoption (§ 27a Abs 5 EStG) is modelled: each adult pays the
    tariff instead of KESt on all their special-rate capital income when that is cheaper
-   (`ATTaxRegime._option_saving`). What it leaves out:
+   (`ATTaxRegime._option_saving`). Which way each gap bends the answer:
 
-   - The capital income is stacked on the person's take-home income grossed up through
-     the tariff, not on their pension payouts, so for a retiree drawing a Pensionskasse
-     pension the option reads too cheap: **understates**.
-   - § 27a Abs 5 bars the refund as far as the person's income passes on an
-     Alleinverdiener- or Kinderabsetzbetrag. Neither credit is modelled: **understates**.
-   - A December sale made after the close, to pay the year's tax, counts towards next
-     year's comparison. **Either** way, and small.
+   - The tariff has no Absetzbetraege, and take-home income is grossed up through it
+     without them, which reads the other income too high. Both make the option win too
+     rarely: **overstates**.
+   - The capital income is not stacked on Pensionskasse payouts, so a retiree's option
+     reads too cheap: **understates**. Nor is the refund limited where the person passes
+     on an Alleinverdiener- or Kinderabsetzbetrag: **understates**.
+   - A child's own account keeps the flat rate, though a child could elect: **overstates**.
+   - The refund is paid at the December close by the regime of the day, so a household
+     that leaves Austria mid-year loses the Austrian months' refund: **overstates**.
+   - In a move year the whole year's income is compared with the capital income since
+     the move: **either**. A December sale after the close counts towards next year's
+     comparison: **either**, and small.
+   - A US person's foreign tax credit is the annual residence charge, which the refund
+     reduces while the sale KESt it refunds was never in it, so the credit reads low and
+     US tax **overstates**.
 
 3. Depot transfers where the acquisition cost is not transmitted, and the grandfathering
    cutoffs for pre-2011 holdings. Dead weight for a forward-looking projection.
@@ -88,22 +96,26 @@ if TYPE_CHECKING:
 
     from vuurtoren.domain import Sex
     from vuurtoren.tax.at.config import ATTaxConfig
+    from vuurtoren.tax.overlay import TreatmentMaps
     from vuurtoren.tax.regime import YearState
 
 _LIMITATIONS = (
     Limitation(
-        direction="understates",
+        direction="either",
         nl=(
-            "De Regelbesteuerungsoption (§ 27a Abs 5 EStG) stapelt je kapitaalinkomen op je "
-            "overige netto-inkomen, niet op uitkeringen uit een Pensionskasse, en de "
-            "beperking bij een Alleinverdiener- of Kinderabsetzbetrag ontbreekt. Voor een "
-            "gepensioneerde valt de belasting dus te laag uit."
+            "De Regelbesteuerungsoption (§ 27a Abs 5 EStG) kiest het tarief als dat "
+            "goedkoper is dan KESt. Het tarief rekent zonder Absetzbetraege (te hoog). "
+            "Uitkeringen uit een Pensionskasse tellen niet mee en de grens bij een "
+            "Alleinverdiener- of Kinderabsetzbetrag ontbreekt (te laag). Wie halverwege "
+            "het jaar uit Oostenrijk vertrekt, krijgt de teruggave niet (te hoog). In het "
+            "jaar van een verhuizing kan het beide kanten op."
         ),
         en=(
-            "The Regelbesteuerungsoption (§ 27a Abs 5 EStG) stacks your capital income on "
-            "your other take-home income, not on Pensionskasse payouts, and leaves out its "
-            "limit where you pass on an Alleinverdiener- or Kinderabsetzbetrag. For a "
-            "retiree, tax reads too low."
+            "The Regelbesteuerungsoption (§ 27a Abs 5 EStG) takes the tariff when it beats "
+            "KESt. The tariff leaves out the Absetzbetraege (too high). Pensionskasse "
+            "payouts are not counted and the Alleinverdiener- or Kinderabsetzbetrag limit is "
+            "missing (too low). Leaving Austria mid-year loses the refund (too high). In a "
+            "move year it can go either way."
         ),
     ),
     Limitation(
@@ -372,6 +384,25 @@ def _securities_base(
     return base
 
 
+def _owner_bases(maps: TreatmentMaps, cfg: ATTaxConfig) -> tuple[dict[str, np.ndarray], np.ndarray]:
+    """One owner's 27.5% bases per securities treatment, and their bank interest base.
+
+    A deposit's whole return is interest, so its value growth is the base: a
+    distribution_yield on a bank account is part of that growth, not extra to it.
+    """
+    securities = _securities_base(
+        maps.income, maps.fund_realized_gains, maps.value_growth, maps.balances, cfg
+    )
+    return securities, np.maximum(0.0, maps.value_growth.get(BANK, 0.0))
+
+
+def _kest(securities: dict[str, np.ndarray], bank: np.ndarray, cfg: ATTaxConfig) -> np.ndarray:
+    """KESt on one owner's annual bases: 27.5% on securities, 25% on bank interest."""
+    return sum(securities.values(), start=0.0) * float(cfg.kest_rate) + bank * float(
+        cfg.kest_bank_interest_rate
+    )
+
+
 class ATTaxRegime:
     """The Austrian `TaxRegime`. See `vuurtoren.tax.regime.TaxRegime` for the contract."""
 
@@ -397,15 +428,15 @@ class ATTaxRegime:
           in a year the fund fell, which is what makes it punitive.
 
         Securities are charged at 27.5% and deposits at 25%, on the deposit's whole
-        value growth for the year, less what the Regelbesteuerungsoption saves
-        (`_option_saving`), which can make the year a refund.
+        value growth for the year. Each owner's bases are their own (`_owner_bases`): a
+        holder's lump-sum estimate is not reduced by another's falling fund. Less what
+        the Regelbesteuerungsoption saves (`_option_saving`), which can make the year a
+        refund.
         """
-        zero = np.zeros_like(s.home_value)
-        # A deposit's whole return is interest, so its value growth is the base: a
-        # distribution_yield on a bank account is part of that growth, not extra to it.
-        bank = np.maximum(0.0, s.value_growth_by_treatment.get(BANK, zero))
-        securities = sum(self._securities_base(s, cfg).values(), start=zero)
-        kest = securities * float(cfg.kest_rate) + bank * float(cfg.kest_bank_interest_rate)
+        kest = sum(
+            (_kest(*_owner_bases(maps, cfg), cfg) for maps in s.by_owner.values()),
+            start=np.zeros_like(s.home_value),
+        )
         return kest - self._option_saving(s, cfg)
 
     def _securities_base(self, s: YearState, cfg: ATTaxConfig) -> dict[str, np.ndarray]:
@@ -418,28 +449,30 @@ class ATTaxRegime:
         whole gap between a non-reporting fund's lump-sum estimate and what it actually
         reported.
         """
-        return _securities_base(
-            s.income_by_treatment,
-            s.fund_realized_gains_by_treatment,
-            s.value_growth_by_treatment,
-            s.balances_by_treatment,
-            cfg,
-        )
+        base: dict[str, np.ndarray] = {}
+        for maps in s.by_owner.values():
+            for k, v in _owner_bases(maps, cfg)[0].items():
+                base[k] = base[k] + v if k in base else v
+        return base
 
     def _option_saving(self, s: YearState, cfg: ATTaxConfig) -> np.ndarray:
         """What the Regelbesteuerungsoption (§ 27a Abs 5 EStG) saves the household.
 
-        Per person, because each person is assessed on their own: the tariff on all of
+        Per adult, because each person is assessed on their own: the tariff on all of
         their capital income at a special rate, stacked on their other income, against
-        the KESt on it. The option covers all such income or none, so the comparison is
-        made once over the whole of it: the annual bases, bank interest and the year's
-        sale gains. A joint account's figures are split equally, as the model records no
-        shares. The option is an application in the annual return, filed once the year's
-        figures are known (the BMF makes no automatic comparison), so the regime takes it
-        whenever it is cheaper.
+        the KESt charged on it. The option covers all such income or none, so the
+        comparison is made once over the whole of it: the annual bases, bank interest and
+        the year's sale gains. A joint account's figures are split equally over the
+        adults, as the model records no shares. The option is an application in the
+        annual return, filed once the year's figures are known (the BMF makes no automatic
+        comparison), so the regime takes it whenever it is cheaper.
 
-        The sale gains were charged KESt when sold, so the saving can exceed the annual
-        charge and come back as a refund.
+        The KESt side is what the year charged: the annual bases and each sale pool's
+        gain, floored per pool as the depot bank does. The tariff side nets the 27.5%
+        income first, so a sale loss offsets the year's dividends (§ 27 Abs 8 EStG); bank
+        interest is never offset. The saving is at most the KESt charged, and the sale
+        part of it comes back as a refund at the close. A year the projection covers only
+        in part is annualised for the comparison against annual bands, then scaled back.
 
         Sources, verified 2026-12-19: § 27a Abs 5 EStG,
         https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10004570&Paragraf=27a
@@ -447,28 +480,27 @@ class ATTaxRegime:
         none, no automatic comparison, no Werbungskosten),
         https://formulare.bmf.gv.at/service/formulare/inter-Steuern/pdfd/2025/E2.pdf
         """
-        saving = np.zeros_like(s.home_value)
+        zero = np.zeros_like(s.home_value)
         people = s.income_by_person
         joint = s.by_owner.get(None)
+        annual = 12.0 / s.months
+        rate = float(cfg.kest_rate)
+        saving = zero
         for person_id, other_net in people.items():
-            shares = [(s.by_owner.get(person_id), 1.0), (joint, 1.0 / len(people))]
-            securities = bank = np.zeros_like(s.home_value)
-            for maps, share in shares:
+            kest = securities = bank = zero
+            for maps, share in ((s.by_owner.get(person_id), 1.0), (joint, 1.0 / len(people))):
                 if maps is None:
                     continue
-                zero = np.zeros_like(s.home_value)
-                annual = _securities_base(
-                    maps.income, maps.fund_realized_gains, maps.value_growth, maps.balances, cfg
-                )
-                sold = [np.maximum(0.0, maps.realized_gains.get(k, zero)) for k in _SECURITIES]
-                securities = securities + share * sum([*annual.values(), *sold], start=zero)
-                bank = bank + share * np.maximum(0.0, maps.value_growth.get(BANK, zero))
-            kest = securities * float(cfg.kest_rate) + bank * float(cfg.kest_bank_interest_rate)
-            other = gross_from_net_array(other_net, cfg=cfg)
-            tariff = income_tax_array(other + securities + bank, cfg=cfg) - income_tax_array(
-                other, cfg=cfg
-            )
-            saving = saving + np.maximum(0.0, kest - tariff)
+                held, interest = _owner_bases(maps, cfg)
+                sold = [maps.realized_gains.get(k, zero) for k in _SECURITIES]
+                charged_sales = sum((np.maximum(0.0, g) for g in sold), start=zero) * rate
+                kest = kest + share * (_kest(held, interest, cfg) + charged_sales)
+                securities = securities + share * sum([*held.values(), *sold], start=zero)
+                bank = bank + share * interest
+            capital = (np.maximum(0.0, securities) + bank) * annual
+            other = gross_from_net_array(other_net * annual, cfg=cfg)
+            tariff = income_tax_array(other + capital, cfg=cfg) - income_tax_array(other, cfg=cfg)
+            saving = saving + np.clip(kest - tariff / annual, 0.0, kest)
         return saving
 
     def next_carry(self, s: YearState, cfg: ATTaxConfig) -> None:

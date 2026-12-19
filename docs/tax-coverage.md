@@ -124,13 +124,17 @@ Under the Regelbesteuerungsoption (§ 27a Abs. 5) a person can have it taxed at 
 tariff instead, which is cheaper only on a low income. The option covers all of that
 person's special-rate capital income in the year or none of it.
 
-The plan takes the option for each person in each year where it is cheaper: the tariff on
-all their capital income, stacked on their other income, against the KESt on it. You ask
-for the option in the tax return, after the year, and the tax office does not compare for
-you ([BMF notes to form E 1](https://formulare.bmf.gv.at/service/formulare/inter-Steuern/pdfd/2025/E2.pdf)),
-so the plan assumes you would ask when it pays. A jointly held account counts half for
-each of two people. The KESt already paid on a sale comes back at the year end, so a
-year's annual tax can be negative.
+The plan takes the option for each adult in each year where it is cheaper: the tariff on
+all their capital income, stacked on their other income, against the KESt charged on it.
+You ask for the option in the tax return, after the year, and the tax office does not
+compare for you ([BMF notes to form E 1](https://formulare.bmf.gv.at/service/formulare/inter-Steuern/pdfd/2025/E2.pdf)),
+so the plan assumes you would ask when it pays. A sale loss offsets the year's dividends
+and fund income first, as [§ 27 Abs. 8 EStG](https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10004570&Paragraf=27)
+allows; bank interest is never offset. A jointly held account is split equally over the
+adults (18 or older by the end of the year). In a first year that starts after January,
+income and capital income are scaled up to a full year for the comparison. The KESt
+already paid on a sale comes back at the year end, so a year's annual tax can be
+negative. The model limits on the Plan say which way each gap in this bends the answer.
 
 ## Austrian pension age
 
