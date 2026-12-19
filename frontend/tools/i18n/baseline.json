@@ -753,8 +753,9 @@
     "plan.report.field.state_pension_growth_months_per_decade": "State pension age drift (months per decade)",
     "plan.report.field.usd_to_eur": "Euros per US dollar",
     "plan.report.milestonesAdded": "Milestones added",
-    "plan.report.previewExcluded": "The unsaved milestone you are editing is not included.",
-    "plan.report.taxEditsExcluded": "Edits in the tax panel are not included: both options use the published tax figures unless a scenario sets its own."
+    "plan.report.previewExcluded": "The unsaved milestone you are editing is not included, so this plan's numbers differ from the plan column on screen.",
+    "plan.report.taxEditsExcluded": "Edits in the tax panel are not included: this plan uses the published tax figures, as the scenarios do, so its numbers differ from the plan column on screen.",
+    "plan.report.publishedTaxFigures": "published tax figures"
   },
   "nl": {
     "app.loading": "Laden…",
@@ -1510,7 +1511,8 @@
     "plan.report.field.state_pension_growth_months_per_decade": "Verschuiving pensioenleeftijd (maanden per decennium)",
     "plan.report.field.usd_to_eur": "Euro per Amerikaanse dollar",
     "plan.report.milestonesAdded": "Mijlpalen toegevoegd",
-    "plan.report.previewExcluded": "De niet-opgeslagen mijlpaal die je bewerkt telt niet mee.",
-    "plan.report.taxEditsExcluded": "Wijzigingen in het belastingpaneel tellen niet mee: beide opties gebruiken de gepubliceerde belastingcijfers, tenzij een scenario eigen cijfers zet."
+    "plan.report.previewExcluded": "De niet-opgeslagen mijlpaal die je bewerkt telt niet mee, dus de cijfers van dit plan wijken af van de plankolom op het scherm.",
+    "plan.report.taxEditsExcluded": "Wijzigingen in het belastingpaneel tellen niet mee: dit plan gebruikt de gepubliceerde belastingcijfers, net als de scenario's, dus de cijfers wijken af van de plankolom op het scherm.",
+    "plan.report.publishedTaxFigures": "gepubliceerde belastingcijfers"
   }
 }

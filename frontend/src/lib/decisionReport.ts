@@ -123,7 +123,8 @@ const pct = (v: unknown, fallback: number) => formatPercent(Number(v ?? fallback
 const number = (digits: number) => {
   const f = new Intl.NumberFormat("nl-NL", {
     minimumFractionDigits: digits,
-    maximumFractionDigits: Math.max(digits, 2),
+    // Room past the usual digits, so a value just off its default still reads as different.
+    maximumFractionDigits: digits + 4,
   });
   return (v: unknown) => f.format(Number(v));
 };
@@ -138,7 +139,7 @@ const MORE_FIELDS = (t: T): [string, unknown, (v: unknown) => string][] => [
   ["coast_return", 0.06, (v) => formatPercent(Number(v))],
   ["coast_target_age", 67, number(0)],
   ["state_pension_growth_months_per_decade", 3, number(0)],
-  ["usd_to_eur", "0.851", number(3)],
+  ["usd_to_eur", 0.851, number(3)],
   ["cash_buffer_mode", "months", choice(t, "cash_buffer_mode")],
   ["cash_buffer_months", 6, number(0)],
   ["cash_buffer_fixed", 0, (v) => formatEuros(Number(v))],
@@ -176,7 +177,14 @@ export function assumptionRows(
     .map(([k, fallback, fmt]) =>
       row(t(`plan.report.field.${k}` as MsgKey), (e) => fmt(e[k] ?? fallback)),
     )
-    .filter((r, i) => r.a !== more[i][2](more[i][1]) || r.b !== more[i][2](more[i][1]));
+    .filter((_, i) => {
+      const [k, fallback] = more[i];
+      // Raw values, not formatted ones: 0.8505 must not round into the 0.851 default.
+      const isDefault = (v: unknown) =>
+        v === undefined ||
+        (typeof fallback === "number" ? Number(v) === fallback : String(v) === String(fallback));
+      return eff.some((e) => !isDefault(e[k]));
+    });
   const extra = [...new Set(options.flatMap((o) => Object.keys(o.assumptions)))]
     .filter((k) => !handled.has(k))
     .sort();
@@ -254,4 +262,11 @@ export function optionChanges(
   const accounts = Object.keys(overrides.accounts ?? {}).length;
   if (accounts > 0) lines.push(`${t("plan.report.accountsChanged")}: ${accounts}`);
   return lines;
+}
+
+/** The report's name for the plan column. When the printed plan leaves out what the screen
+ * includes (tax-panel edits, a milestone preview), its name says it is a different column. */
+export function planLabel(t: T, exclusions: MsgKey[]): string {
+  const screen = t("plan.scenarios.baselineLabel");
+  return exclusions.length > 0 ? `${screen}, ${t("plan.report.publishedTaxFigures")}` : screen;
 }

@@ -22,7 +22,13 @@ import {
   useScenarioSuccess,
   useScenarios,
 } from "../../lib/api";
-import { optionChanges, planExclusions, realRun0, reportStatus } from "../../lib/decisionReport";
+import {
+  optionChanges,
+  planExclusions,
+  planLabel,
+  realRun0,
+  reportStatus,
+} from "../../lib/decisionReport";
 import { type MsgKey, useLocale, useT } from "../../lib/i18n";
 import { formatEuros, formatEuroTick, formatPercent } from "../../lib/money";
 import { toReal } from "../../lib/realTerms";
@@ -123,7 +129,8 @@ export function ScenariosLens({
   // The report's plan column runs on the scenario columns' request: no live tax edits and no
   // unsaved milestone preview, so the difference is the scenario's alone. Without either,
   // this is the same query as the baseline above.
-  const reportPlan = useProjection(plan.scenarioBase);
+  const reportPlan = useProjection(plan.scenarioBase, selected.length === 1);
+  const exclusions = planExclusions(plan.deferredRequest);
 
   const months = baseline.data?.months ?? [];
 
@@ -160,7 +167,7 @@ export function ScenariosLens({
       ? [
           {
             key: "baseline",
-            label: t("plan.scenarios.baselineLabel"),
+            label: planLabel(t, exclusions),
             query: reportPlan,
             assumptions: {},
             overrides: {},
@@ -399,7 +406,7 @@ export function ScenariosLens({
             options={[reportOptions[0], reportOptions[1]]}
             start={plan.deferredRequest.start}
             assumptions={plan.deferredRequest.assumptions ?? {}}
-            notes={selected.length === 1 ? planExclusions(plan.deferredRequest) : []}
+            notes={selected.length === 1 ? exclusions : []}
           />
         )}
       </section>

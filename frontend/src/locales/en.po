@@ -847,11 +847,14 @@ msgstr "On: spend '{'cut'}' less when the withdrawal rate rises by '{'band'}'"
 msgid "plan.report.limits"
 msgstr "What the plan does not cover"
 
+msgid "plan.report.publishedTaxFigures"
+msgstr "published tax figures"
+
 msgid "plan.report.taxEditsExcluded"
-msgstr "Edits in the tax panel are not included: both options use the published tax figures unless a scenario sets its own."
+msgstr "Edits in the tax panel are not included: this plan uses the published tax figures, as the scenarios do, so its numbers differ from the plan column on screen."
 
 msgid "plan.report.previewExcluded"
-msgstr "The unsaved milestone you are editing is not included."
+msgstr "The unsaved milestone you are editing is not included, so this plan's numbers differ from the plan column on screen."
 
 msgid "plan.report.milestonesAdded"
 msgstr "Milestones added"

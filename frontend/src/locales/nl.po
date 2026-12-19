@@ -847,11 +847,14 @@ msgstr "Aan: '{'cut'}' minder uitgeven als het opnamepercentage '{'band'}' stijg
 msgid "plan.report.limits"
 msgstr "Wat het plan niet meeneemt"
 
+msgid "plan.report.publishedTaxFigures"
+msgstr "gepubliceerde belastingcijfers"
+
 msgid "plan.report.taxEditsExcluded"
-msgstr "Wijzigingen in het belastingpaneel tellen niet mee: beide opties gebruiken de gepubliceerde belastingcijfers, tenzij een scenario eigen cijfers zet."
+msgstr "Wijzigingen in het belastingpaneel tellen niet mee: dit plan gebruikt de gepubliceerde belastingcijfers, net als de scenario''s, dus de cijfers wijken af van de plankolom op het scherm."
 
 msgid "plan.report.previewExcluded"
-msgstr "De niet-opgeslagen mijlpaal die je bewerkt telt niet mee."
+msgstr "De niet-opgeslagen mijlpaal die je bewerkt telt niet mee, dus de cijfers van dit plan wijken af van de plankolom op het scherm."
 
 msgid "plan.report.milestonesAdded"
 msgstr "Mijlpalen toegevoegd"

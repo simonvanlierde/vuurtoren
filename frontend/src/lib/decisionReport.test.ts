@@ -4,6 +4,7 @@ import {
   checkpoints,
   optionChanges,
   planExclusions,
+  planLabel,
   realRun0,
   reportRows,
   reportStatus,
@@ -212,6 +213,19 @@ describe("assumptionRows", () => {
     expect(rows).toHaveLength(5);
   });
 
+  it("keeps a value that differs from the default only below the shown precision", () => {
+    const rows = assumptionRows(t, base, [
+      { assumptions: {}, tax: "published" },
+      { assumptions: { usd_to_eur: "0.8505", cash_buffer_months: 6.4 }, tax: "published" },
+    ]);
+    expect(find(rows, "Euros per US dollar")).toEqual({
+      label: "Euros per US dollar",
+      a: "0,851",
+      b: "0,8505",
+    });
+    expect(find(rows, "Cash buffer (months)")).toMatchObject({ a: "6", b: "6,4" });
+  });
+
   it("lists an override it has no label for rather than hiding it", () => {
     const rows = assumptionRows(t, base, [
       { assumptions: {}, tax: "published" },
@@ -259,5 +273,15 @@ describe("optionChanges", () => {
   it("is empty for the plan and for a scenario that only moves assumptions", () => {
     expect(optionChanges(t, {})).toEqual([]);
     expect(optionChanges(t, { assumptions: { inflation: 0.03 } })).toEqual([]);
+  });
+});
+
+describe("planLabel", () => {
+  it("names the published figures when the printed plan differs from the one on screen", () => {
+    // The on-screen plan column's own name, so the printout points at it.
+    const screen = "Older WWR assumption (2028 baseline)";
+    expect(planLabel(t, [])).toBe(screen);
+    expect(planLabel(t, ["plan.report.taxEditsExcluded"])).toBe(`${screen}, published tax figures`);
+    expect(planLabel(t, ["plan.report.previewExcluded"])).toBe(`${screen}, published tax figures`);
   });
 });
