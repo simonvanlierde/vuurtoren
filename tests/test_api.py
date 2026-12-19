@@ -2491,6 +2491,24 @@ def test_retirement_reports_odds_for_a_named_date(client: TestClient) -> None:
     assert 0.0 <= data["achieved"] <= 1.0
 
 
+def test_a_projection_can_retire_people_on_a_date(client: TestClient) -> None:
+    """`retire` runs the plan the retirement solver tests, so a report can print it.
+
+    Before the date the two runs agree; from the month after it the salary stops, so the
+    retired run ends poorer. A person or date the plan cannot retire is a 400.
+    """
+    _, person_id = _seed_retirable_household(client)
+    base = {"start": "2026-01-01"}
+    retire = {"person_ids": [person_id], "residual_monthly": "0", "at_date": "2040-01-01"}
+    plan = client.post("/api/project", json=base).json()
+    retired = client.post("/api/project", json={**base, "retire": retire}).json()
+    stop = plan["months"].index("2040-01-01")
+    assert retired["net_worth"][0][: stop + 1] == plan["net_worth"][0][: stop + 1]
+    assert retired["net_worth"][0][-1] < plan["net_worth"][0][-1]
+    for bad in ({**retire, "person_ids": [9999]}, {**retire, "at_date": "2300-01-01"}):
+        assert client.post("/api/project", json={**base, "retire": bad}).status_code == 400
+
+
 def test_retirement_needs_exactly_one_of_date_or_probability(client: TestClient) -> None:
     """Both or neither is a caller error, not a silently-picked default."""
     _, person_id = _seed_retirable_household(client)

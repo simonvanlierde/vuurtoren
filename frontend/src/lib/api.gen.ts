@@ -1427,6 +1427,11 @@ export interface components {
             /** @description Inline scenario overrides, applied through `apply_scenario` and never persisted. */
             overrides?: components["schemas"]["ScenarioOverrides-Input"] | null;
             /**
+             * @description Run the plan with these people retired, so a report can print the plan the
+             *     retirement solver found. Applied after the scenario or overrides.
+             */
+            retire?: components["schemas"]["RetireIn"] | null;
+            /**
              * N Runs
              * @default 1
              */
@@ -2231,6 +2236,11 @@ export interface components {
             /** @description Inline scenario overrides, applied through `apply_scenario` and never persisted. */
             overrides?: components["schemas"]["ScenarioOverrides-Input"] | null;
             /**
+             * @description Run the plan with these people retired, so a report can print the plan the
+             *     retirement solver found. Applied after the scenario or overrides.
+             */
+            retire?: components["schemas"]["RetireIn"] | null;
+            /**
              * N Runs
              * @default 1
              */
@@ -2398,6 +2408,25 @@ export interface components {
             type: "retire";
             /** Person Id */
             person_id: number;
+        };
+        /**
+         * RetireIn
+         * @description Stop the named people's income on a date, as /api/retirement tests it.
+         */
+        RetireIn: {
+            /** Person Ids */
+            person_ids: number[];
+            /**
+             * Residual Monthly
+             * @description What they still earn afterwards, in the euros of the retirement month.
+             * @default 0
+             */
+            residual_monthly?: number | string;
+            /**
+             * At Date
+             * Format: date
+             */
+            at_date: string;
         };
         /**
          * RetirementOut

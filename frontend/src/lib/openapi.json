@@ -3484,6 +3484,17 @@
             ],
             "description": "Inline scenario overrides, applied through `apply_scenario` and never persisted."
           },
+          "retire": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RetireIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Run the plan with these people retired, so a report can print the plan the\nretirement solver found. Applied after the scenario or overrides."
+          },
           "n_runs": {
             "type": "integer",
             "maximum": 10000.0,
@@ -5435,6 +5446,17 @@
             ],
             "description": "Inline scenario overrides, applied through `apply_scenario` and never persisted."
           },
+          "retire": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RetireIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Run the plan with these people retired, so a report can print the plan the\nretirement solver found. Applied after the scenario or overrides."
+          },
           "n_runs": {
             "type": "integer",
             "maximum": 10000.0,
@@ -5748,6 +5770,48 @@
         ],
         "title": "Retire",
         "description": "Milestone params: a person stops working.\n\nFrom the month after it fires, the person's own INCOME flows that first paid before its\nmonth stop for good; joint flows keep flowing, and so do owned flows whose first\npayment falls in or after it (their own AOW; a mid-month start first pays the next\nmonth). A flow carries no job-or-pension flag, so retiring after an owned pension has\nstarted stops that pension too."
+      },
+      "RetireIn": {
+        "properties": {
+          "person_ids": {
+            "items": {
+              "type": "integer",
+              "maximum": 9007199254740991.0,
+              "minimum": -9007199254740991.0
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Person Ids"
+          },
+          "residual_monthly": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000000000000.0,
+                "minimum": -10000000000000.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Residual Monthly",
+            "description": "What they still earn afterwards, in the euros of the retirement month.",
+            "default": "0"
+          },
+          "at_date": {
+            "type": "string",
+            "format": "date",
+            "title": "At Date"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "person_ids",
+          "at_date"
+        ],
+        "title": "RetireIn",
+        "description": "Stop the named people's income on a date, as /api/retirement tests it."
       },
       "RetirementOut": {
         "properties": {

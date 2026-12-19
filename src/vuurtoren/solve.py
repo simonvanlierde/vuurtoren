@@ -436,6 +436,32 @@ def _check_people(plan: PlanInput, person_ids: list[int]) -> None:
         raise ValueError(msg)
 
 
+def _check_window(months: list[date], at_month: int) -> int:
+    """Fail on a month a retirement cannot fire in; return how many months it can."""
+    placeable = len(months) - 1
+    if not 0 <= at_month < placeable:
+        msg = f"retirement month {at_month} is outside the projection window 0 to {placeable - 1}"
+        raise ValueError(msg)
+    return placeable
+
+
+def retire_on(
+    plan: PlanInput,
+    at_month: int,
+    *,
+    person_ids: list[int],
+    residual_monthly: Decimal,
+) -> PlanInput:
+    """`retire_at` for a caller's input: unknown people and an out-of-window month raise.
+
+    The plan /api/project runs for its `retire` field, which is the plan the retirement
+    solver tested at that month.
+    """
+    _check_people(plan, person_ids)
+    _check_window(projection_months(plan), at_month)
+    return retire_at(plan, at_month, person_ids=person_ids, residual_monthly=residual_monthly)
+
+
 def _retirement_run(
     plan: PlanInput,
     n_placeable: int,
@@ -532,10 +558,7 @@ def retirement_success(
     """Mode 2: the user names the date, this reports the odds. No bisection."""
     _check_people(plan, person_ids)
     months = projection_months(plan)
-    placeable = len(months) - 1
-    if not 0 <= at_month < placeable:
-        msg = f"retirement month {at_month} is outside the projection window 0 to {placeable - 1}"
-        raise ValueError(msg)
+    placeable = _check_window(months, at_month)
     idx = at_month
     proj = _retirement_run(
         plan,

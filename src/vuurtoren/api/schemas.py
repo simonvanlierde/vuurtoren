@@ -282,8 +282,23 @@ class PlanRequestBase(ApiModel):
     """Inline scenario overrides, applied through `apply_scenario` and never persisted."""
 
 
+class RetireIn(ApiModel):
+    """Stop the named people's income on a date, as /api/retirement tests it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    person_ids: list[domain.Id] = Field(min_length=1)
+    residual_monthly: domain.Amount = Decimal(0)
+    """What they still earn afterwards, in the euros of the retirement month."""
+    at_date: date
+
+
 class ProjectRequest(PlanRequestBase):
     """Request body for /api/project."""
+
+    retire: RetireIn | None = None
+    """Run the plan with these people retired, so a report can print the plan the
+    retirement solver found. Applied after the scenario or overrides."""
 
     n_runs: int = Field(1, ge=1, le=_MAX_PROJECT_RUNS)
     seed: int | None = Field(None, ge=0, le=2**53 - 1)
