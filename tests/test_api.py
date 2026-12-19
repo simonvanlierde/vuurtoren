@@ -1246,6 +1246,19 @@ def test_import_rejects_bad_tax_price_years(
     assert client.get("/api/households").json() == []
 
 
+@pytest.mark.parametrize("field", ["pension_draw", "spending_rule", "cash_sweep_order"])
+def test_import_rejects_an_unknown_assumption_choice(client: TestClient, field: str) -> None:
+    """A saved choice no projection accepts is a 422 at import, not a 400 on every run."""
+    hh_id = _seed_rich_household(client)
+    doc = client.get("/api/export").json()
+    doc["scenarios"][0]["overrides"]["assumptions"] = {field: "never"}
+    assert client.delete(f"/api/households/{hh_id}/all").status_code == 204
+    resp = client.post("/api/import", json=doc)
+    assert resp.status_code == 422
+    assert field in resp.text
+    assert client.get("/api/households").json() == []
+
+
 def test_export_roundtrip_preserves_legacy_tax_override_fields(client: TestClient) -> None:
     """Adding a price year leaves legacy scalar entries intact through backup and restore."""
     hh_id = _seed_rich_household(client)

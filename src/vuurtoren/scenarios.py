@@ -110,7 +110,10 @@ engine, not to second-guess a plan."""
 
 
 def check_assumption_overrides(patch: dict[str, object]) -> None:
-    """Refuse an unknown assumption field, or a rate outside `ASSUMPTION_RANGES`."""
+    """Refuse an unknown field, an out-of-range rate, or a value `Assumptions` refuses.
+
+    The ranges are `ASSUMPTION_RANGES`; `Assumptions.__post_init__` refuses an unknown choice.
+    """
     unknown = set(patch) - {f.name for f in dataclasses.fields(Assumptions)}
     if unknown:
         msg = f"unknown assumptions override field(s): {sorted(unknown)}"
@@ -120,10 +123,17 @@ def check_assumption_overrides(patch: dict[str, object]) -> None:
         if name in patch and not lo <= float(str(patch[name])) <= hi:
             msg = f"{name} must be between {lo} and {hi}, got {patch[name]}"
             raise ValueError(msg)
+    # Building the patched dataclass runs its own checks, so a choice no projection
+    # accepts (`pension_draw: "never"`) is refused here, at save or import, not on every run.
+    _apply_patch(Assumptions(), patch)
 
 
 def _apply_assumptions(assumptions: Assumptions, patch: dict[str, object]) -> Assumptions:
     check_assumption_overrides(patch)
+    return _apply_patch(assumptions, patch)
+
+
+def _apply_patch(assumptions: Assumptions, patch: dict[str, object]) -> Assumptions:
     # Assumptions is a plain dataclass of float/int/bool/str/Decimal; the override group
     # arrives untyped from JSON. Coerce each value to the field's existing type so
     # the engine's float arithmetic never meets a Decimal.
