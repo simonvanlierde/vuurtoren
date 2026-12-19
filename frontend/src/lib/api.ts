@@ -13,6 +13,15 @@ import {
 } from "@tanstack/react-query";
 import type { components } from "./api.gen";
 
+declare module "@tanstack/react-query" {
+  interface Register {
+    mutationMeta: { writes?: true };
+  }
+}
+
+/** The tag on every mutation that writes the household (`onHouseholdSaved` reads it). */
+export const WRITES = { writes: true } as const;
+
 type Schemas = components["schemas"];
 
 export type Household = Schemas["Household-Output"];
@@ -199,6 +208,7 @@ function makeCrudHooks<TIn, TOut>(path: string) {
     const queryClient = useQueryClient();
     return useMutation({
       mutationFn: (body: TIn) => apiPost<TOut>(path, body),
+      meta: WRITES,
       onSettled: () => queryClient.invalidateQueries(),
     });
   }
@@ -207,6 +217,7 @@ function makeCrudHooks<TIn, TOut>(path: string) {
     const queryClient = useQueryClient();
     return useMutation({
       mutationFn: ({ id, body }: { id: number; body: TIn }) => apiPut<TOut>(`${path}/${id}`, body),
+      meta: WRITES,
       onSettled: () => queryClient.invalidateQueries(),
     });
   }
@@ -215,6 +226,7 @@ function makeCrudHooks<TIn, TOut>(path: string) {
     const queryClient = useQueryClient();
     return useMutation({
       mutationFn: (id: number) => apiDelete(`${path}/${id}`),
+      meta: WRITES,
       onSettled: () => queryClient.invalidateQueries(),
     });
   }
@@ -309,6 +321,7 @@ export function useRefreshPrices() {
       apiPost<RefreshOutcome[]>(`refresh-prices?household_id=${householdId}`),
     // New prices move every account's latest value, so the projections too, not only
     // the price history.
+    meta: WRITES,
     onSettled: () => queryClient.invalidateQueries(),
   });
 }
@@ -320,6 +333,7 @@ export function useImportHousehold() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (doc: unknown) => apiPost<Schemas["ImportOut"]>("import", doc),
+    meta: WRITES,
     onSettled: () => queryClient.invalidateQueries(),
   });
 }
@@ -354,6 +368,7 @@ export function useApplyActual() {
   return useMutation({
     mutationFn: (body: ActualApplyIn) =>
       apiPost<Schemas["ActualApplied"]>("import/actual/apply", body),
+    meta: WRITES,
     onSettled: () => queryClient.invalidateQueries(),
   });
 }
@@ -365,6 +380,7 @@ export function useDeleteHouseholdAll() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (householdId: number) => apiDelete(`households/${householdId}/all`),
+    meta: WRITES,
     onSettled: () => queryClient.invalidateQueries(),
   });
 }
@@ -376,6 +392,7 @@ export function useRecordManualPrice() {
   return useMutation({
     mutationFn: (body: { account_id: number; date: string; price?: string; value?: string }) =>
       apiPost<PricePoint>("price-points/manual", body),
+    meta: WRITES,
     onSettled: () => queryClient.invalidateQueries(),
   });
 }
@@ -420,27 +437,14 @@ export type RetirementRequestBody = Schemas["RetirementRequest"];
  * and routinely disagree. */
 export type RetirementResult = Schemas["RetirementOut"];
 
-/** Calls `onSaved` after a save writes the household. Every such mutation in this file
- * invalidates every query in its `onSettled`, which runs before the mutation records
- * success or failure; a computation invalidates nothing. So: a write is a mutation that
- * invalidated, and it counts once it succeeds (a refused save changed nothing). Returns
+/** Calls `onSaved` after a save writes the household: a mutation tagged `WRITES` that
+ * succeeded. A refused save changed nothing, and a computation writes nothing. Returns
  * the unsubscribe, so it fits a `useEffect`. */
 export function onHouseholdSaved(client: QueryClient, onSaved: () => void): () => void {
-  let invalidated = false;
-  const queries = client.getQueryCache().subscribe((event) => {
-    if (event.type === "updated" && event.action.type === "invalidate") invalidated = true;
+  return client.getMutationCache().subscribe((event) => {
+    if (event.type === "updated" && event.action.type === "success" && event.mutation.meta?.writes)
+      onSaved();
   });
-  const mutations = client.getMutationCache().subscribe((event) => {
-    if (event.type !== "updated") return;
-    const { type } = event.action;
-    if (type !== "success" && type !== "error") return;
-    if (type === "success" && invalidated) onSaved();
-    invalidated = false;
-  });
-  return () => {
-    queries();
-    mutations();
-  };
 }
 
 /** Behind an explicit Run button only: this bisects over Monte Carlo projections and is
@@ -613,6 +617,7 @@ export function useCreateScenario() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: ScenarioCreate) => apiPost<Scenario>("scenarios", body),
+    meta: WRITES,
     onSettled: () => queryClient.invalidateQueries(),
   });
 }
