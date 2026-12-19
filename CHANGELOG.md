@@ -10,7 +10,8 @@ All notable changes to vuurtoren are listed here. The format follows
 
 - Settings imports accounts and average monthly spending from a Sure export, with the same
   preview and mapping as the Actual Budget import. Spending follows Sure's own budget rule,
-  except that investment contributions count as saving, not spending.
+  except that investment contributions and loan payments are left out: the plan's accounts
+  already hold them.
 
 ### Changed
 

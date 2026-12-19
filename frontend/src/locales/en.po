@@ -2147,7 +2147,7 @@ msgid "import.sure.spendingTotal"
 msgstr "Spending (Sure)"
 
 msgid "import.sure.notImported"
-msgstr "Not imported: single transactions, trades, budgets, and money in with no category ('{'inflow'}' per month). Spending leaves out transfers, card payments, one-off rows, rows you excluded, investment contributions and disabled accounts, as Sure's budget does, except that saving is not counted as spending. Income is left out too: add it per person under Flows, so it stops when they retire."
+msgstr "Not imported: single transactions, trades, budgets, and money in with no category ('{'inflow'}' per month). Spending leaves out transfers, card payments, one-off rows, rows you excluded, investment contributions, loan payments and disabled accounts. Sure's budget counts those two payments as spending; here the plan's accounts already hold them. Income is left out too: add it per person under Flows, so it stops when they retire."
 
 msgid "import.sure.currency"
 msgstr "Some amounts are in {code}, not EUR. Amounts are not converted."

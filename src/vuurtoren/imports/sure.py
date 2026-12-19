@@ -19,12 +19,14 @@ Sure's conventions, which the file keeps:
 
 Spending follows Sure's own budget rule (`Transaction::BUDGET_EXCLUDED_KINDS`): transfers,
 card payments and one-off rows are left out, as are rows the user excluded and accounts
-that are disabled or excluded from reports. An investment contribution is also left out:
-Sure budgets it as an expense, but it is saving, which the plan models as the account.
+that are disabled or excluded from reports. Two kinds Sure budgets as expenses are left out
+too, because the plan models each as an account: an investment contribution is saving, and
+a loan payment is what the engine already pays on an imported debt.
 """
 
 import json
 import re
+from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any
@@ -71,7 +73,9 @@ _KINDS = {
 }
 _LIABILITIES = frozenset({"Loan", "CreditCard", "OtherLiability"})
 _OPEN = frozenset({"active", "draft"})  # Account::VISIBLE_STATUSES
-_NOT_SPENDING = frozenset({"funds_movement", "one_time", "cc_payment", "investment_contribution"})
+_NOT_SPENDING = frozenset(
+    {"funds_movement", "one_time", "cc_payment", "investment_contribution", "loan_payment"}
+)
 _READ = frozenset({"Account", "Category", "Transaction"})
 _TYPE = re.compile(rb'\{"type":"([A-Za-z]+)"')
 _DECIMAL = re.compile(r"-?\d{1,15}(\.\d{1,4})?")  # Sure's decimal(19, 4), within domain.Amount
@@ -83,24 +87,40 @@ type _Key = tuple[date, str, str | None, bool]
 """Month, account id, category id, and whether the rows brought money in."""
 
 
+@dataclass(frozen=True)
+class _Account:
+    """The fields of an Account record that the preview reads."""
+
+    name: str
+    type: str | None
+    balance: Decimal
+    currency: str
+    open: bool
+    """Active or draft: shown in Sure and imported by default."""
+    reported: bool
+    """Open and not excluded from reports: its rows count toward spending."""
+
+
 class _Totals:
-    """What one pass over the file keeps: records by id, and sums per `_Key`."""
+    """What one pass over the file keeps: the records it needs, and sums per `_Key`."""
 
     def __init__(self) -> None:
-        self.accounts: dict[str, dict[str, Any]] = {}
+        self.accounts: dict[str, _Account] = {}
         self.parents: dict[str, str | None] = {}
         self.names: dict[str, str] = {}
         self.sums: dict[_Key, Decimal] = {}
-        self.first: date | None = None
-        self.last: date | None = None
-        self.foreign: set[str] = set()
+        self.spans: dict[str, tuple[date, date]] = {}
+        """First and last day with a counted row, per account."""
+        self.currencies: dict[str, set[str]] = {}
+        """Codes of counted rows, per account."""
 
     def add(self, record: dict[str, Any]) -> None:
-        kind, data = record.get("type"), record.get("data")
+        kind = _text(record, "type", "line", optional=True)
         if kind not in _READ:
             return
+        data = record.get("data")
         if not isinstance(data, dict):
-            msg = f"A {kind} record in {_NDJSON} is not an object."
+            msg = f"The data of an {_NDJSON} {kind} record is not an object."
             raise ExportFileError(msg)
         if kind == "Account":
             self._account(data)
@@ -116,16 +136,28 @@ class _Totals:
         if id_ in self.accounts:
             msg = f"{_NDJSON} lists the account {id_[:40]!r} twice."
             raise ExportFileError(msg)
-        self.accounts[id_] = data
+        name = _text(data, "name", "Account")
+        where = f"Account {name[:40]!r}"
+        excluded = data.get("exclude_from_reports")
+        if excluded is not None and not isinstance(excluded, bool):
+            msg = f"{where} has an exclude_from_reports that is not true or false."
+            raise ExportFileError(msg)
+        is_open = (_text(data, "status", "Account", optional=True) or "active") in _OPEN
+        self.accounts[id_] = _Account(
+            name=name,
+            type=_text(data, "accountable_type", "Account", optional=True),
+            balance=_amount(data.get("balance"), where),
+            currency=_currency(data, where),
+            open=is_open,
+            reported=is_open and not excluded,
+        )
 
     def _transaction(self, data: dict[str, Any]) -> None:
         day = _day(data)
         lines = data.get("split_lines")
         parts = lines if isinstance(lines, list) and lines else [data]
         account = _text(data, "account_id", "Transaction")
-        _currency(data, "A transaction", self.foreign)
-        self.first = day if self.first is None or day < self.first else self.first
-        self.last = day if self.last is None or day > self.last else self.last
+        code = _currency(data, "A transaction")
         for part in parts:
             if not isinstance(part, dict):
                 msg = "A split line in a transaction is not an object."
@@ -137,6 +169,9 @@ class _Totals:
             category = _text(part, "category_id", "Transaction", optional=True)
             key = (month_start(day), account, category, amount < 0)
             self.sums[key] = self.sums.get(key, Decimal(0)) + amount
+            first, last = self.spans.get(account, (day, day))
+            self.spans[account] = (min(first, day), max(last, day))
+            self.currencies.setdefault(account, set()).add(code)
 
 
 def read_sure_export(data: bytes, today: date | None = None) -> BudgetPreview:
@@ -176,7 +211,7 @@ def _text(data: dict[str, Any], field: str, record: str, *, optional: bool = Fal
     value = data.get(field)
     if isinstance(value, str) or (optional and value is None):
         return value
-    msg = f"The {field} of a {record} record is not text."
+    msg = f"The {field} of an {_NDJSON} {record} record is not text."
     raise ExportFileError(msg)
 
 
@@ -200,49 +235,44 @@ def _day(data: dict[str, Any]) -> date:
     raise ExportFileError(msg)
 
 
-def _currency(data: dict[str, Any], where: str, seen: set[str]) -> None:
-    code = data.get("currency") or ""
-    if not isinstance(code, str) or (code and not _CURRENCY.fullmatch(code)):
+def _currency(data: dict[str, Any], where: str) -> str:
+    """The record's currency code, EUR when it names none."""
+    code = data.get("currency") or "EUR"
+    if not isinstance(code, str) or not _CURRENCY.fullmatch(code):
         msg = f"{where} has an unknown currency ({str(code)[:40]!r})."
         raise ExportFileError(msg)
-    if code and code != "EUR":
-        seen.add(code)
+    return code
 
 
-def _accounts(totals: _Totals, foreign: set[str]) -> list[BudgetAccount]:
+def _accounts(totals: _Totals) -> list[BudgetAccount]:
     out = []
-    for id_, data in totals.accounts.items():
-        name = _text(data, "name", "Account")
-        type_ = _text(data, "accountable_type", "Account", optional=True)
-        _currency(data, f"Account {name[:40]!r}", foreign)
-        amount = _amount(data.get("balance"), f"Account {name[:40]!r}")
-        balance = (-amount if type_ in _LIABILITIES else amount).quantize(CENT)
+    for id_, a in totals.accounts.items():
+        balance = (-a.balance if a.type in _LIABILITIES else a.balance).quantize(CENT)
         out.append(
             BudgetAccount(
                 id=id_,
-                name=name,
+                name=a.name,
                 balance=balance,
                 offbudget=False,
-                closed=data.get("status", "active") not in _OPEN,
-                kind=suggested_kind(_KINDS.get(type_ or ""), balance),
+                closed=not a.open,
+                kind=suggested_kind(_KINDS.get(a.type or ""), balance),
             )
         )
     return out
 
 
 def _preview(totals: _Totals, today: date) -> BudgetPreview:
-    accounts = _accounts(totals, totals.foreign)
-    currency = ", ".join(sorted(totals.foreign)) or None
-    days = [d for d in (totals.first, totals.last) if d is not None]
+    accounts = _accounts(totals)
+    counted = {id_ for id_, a in totals.accounts.items() if a.reported}
+    codes = {a.currency for a in totals.accounts.values() if a.open}.union(
+        *(totals.currencies.get(id_, set()) for id_ in counted)
+    )
+    currency = ", ".join(sorted(codes - {"EUR"})) or None
+    days = [day for id_ in counted if id_ in totals.spans for day in totals.spans[id_]]
     span = window(days, today)
     if span is None:
         return BudgetPreview(None, None, None, 0, accounts, [], Decimal(0), Decimal(0), currency)
     first_month, last_month, months = span
-    counted = {
-        id_
-        for id_, a in totals.accounts.items()
-        if a.get("status", "active") in _OPEN and a.get("exclude_from_reports") is not True
-    }
     net: dict[str | None, Decimal] = {}
     loose = Decimal(0)
     for (month, account, category, inflow), total in totals.sums.items():

@@ -21,7 +21,7 @@ from fastapi.testclient import TestClient
 from vuurtoren.api import app
 from vuurtoren.imports import common
 from vuurtoren.imports.common import MAX_COMPRESSED, MAX_UNCOMPRESSED, ExportFileError
-from vuurtoren.imports.sure import read_sure_export
+from vuurtoren.imports.sure import _Totals, read_sure_export
 
 FIXTURE = Path(__file__).parent / "fixtures" / "sure-lighthouse-keepers.zip"
 """`_zip(_members())` with fixed timestamps, for the browser tests; see `_write_fixture`."""
@@ -260,6 +260,42 @@ def test_a_balance_of_the_other_sign_changes_the_kind(
     assert [(a["balance"], a["kind"]) for a in r.json()["accounts"]] == [expected]
 
 
+def test_the_window_spans_only_rows_that_count() -> None:
+    """A 2024 row on a disabled account must not stretch three months of data to twelve."""
+    rows = [
+        _tx("2024-01-02", "a5", "777.0", "c3"),
+        *(_tx(f"2026-{m:02d}-01", "a1", "300.0", "c3") for m in (9, 10, 11)),
+    ]
+    p = _read(**{"all.ndjson": _ndjson(transactions=rows)})
+    assert (p.first_month, p.last_month, p.months) == (date(2026, 9, 1), date(2026, 11, 1), 3)
+    assert {g.group: g.monthly_average for g in p.spending} == {"Housing": Decimal("300.00")}
+
+
+def test_a_loan_payment_is_not_spending() -> None:
+    """The plan pays a debt account's mortgage itself, so Sure's loan payments would count twice."""
+    rows = [
+        _tx("2026-01-01", "a1", "100.0", "c3"),
+        _tx("2026-01-02", "a1", "1500.0", "c3", "loan_payment"),
+    ]
+    p = _read(**{"all.ndjson": _ndjson(transactions=rows)})
+    assert {g.group: g.monthly_average for g in p.spending} == {"Housing": Decimal("100.00")}
+
+
+def test_an_account_keeps_only_the_fields_read() -> None:
+    """A padded account record must not stay in memory whole."""
+    totals = _Totals()
+    totals.add({"type": "Account", "data": ACCOUNTS[0] | {"padding": "x" * 1000}})
+    kept = vars(totals.accounts["a1"])
+    assert set(kept) == {"name", "type", "balance", "currency", "open", "reported"}
+
+
+def test_a_currency_on_a_disabled_account_is_not_named() -> None:
+    """Only accounts and rows that count can make amounts unconverted."""
+    accounts = [a | {"currency": "USD"} if a["id"] == "a5" else a for a in ACCOUNTS]
+    rows = [*_transactions(), _tx("2026-05-04", "a5", "5.0", "c3", currency="USD")]
+    assert _read(**{"all.ndjson": _ndjson(accounts=accounts, transactions=rows)}).currency is None
+
+
 def test_foreign_currencies_are_named() -> None:
     """Amounts are not converted, so a currency other than EUR is reported."""
     accounts = [a | {"currency": "USD"} if a["id"] == "a4" else a for a in ACCOUNTS]
@@ -311,6 +347,13 @@ def _with_tx(**fields: Any) -> str:  # noqa: ANN401
         ({"all.ndjson": _ndjson(accounts=[ACCOUNTS[0] | {"currency": "€€€"}])}, "currency"),
         ({"all.ndjson": _ndjson(accounts=[ACCOUNTS[0] | {"name": 7}])}, "name"),
         ({"all.ndjson": _ndjson() + "{not json\n"}, "JSON"),
+        ({"all.ndjson": _ndjson() + '{"type":["x"],"data":{}}\n'}, "type"),
+        ({"all.ndjson": _ndjson(accounts=[ACCOUNTS[0] | {"status": ["active"]}])}, "status"),
+        ({"all.ndjson": _ndjson(accounts=[ACCOUNTS[0] | {"status": {}}])}, "status"),
+        (
+            {"all.ndjson": _ndjson(accounts=[ACCOUNTS[0] | {"exclude_from_reports": "no"}])},
+            "exclude_from_reports",
+        ),
         ({"all.ndjson": _ndjson() + '{"type":"Transaction","data":[]}\n'}, "record"),
         ({"all.ndjson": _ndjson() + "[" * 100_000 + "\n"}, "JSON"),
         ({"all.ndjson": _ndjson() + "x" * (common.MAX_LINE + 1)}, "1 MiB"),
