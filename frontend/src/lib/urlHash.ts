@@ -18,6 +18,7 @@ export interface ShareState {
   guardrail?: boolean;
   guardrailBand?: number;
   guardrailCut?: number;
+  pensionDraw?: "alongside" | "first" | "last";
   realTerms?: boolean;
   minEndNetWorth?: string;
 }
@@ -32,6 +33,7 @@ export function encodeShareState(s: ShareState): string {
     if (s.guardrailBand != null) p.set("band", String(s.guardrailBand));
     if (s.guardrailCut != null) p.set("cut", String(s.guardrailCut));
   }
+  if (s.pensionDraw && s.pensionDraw !== "alongside") p.set("draw", s.pensionDraw);
   if (s.realTerms === false) p.set("real", "0");
   if (s.minEndNetWorth) p.set("floor", s.minEndNetWorth);
   return p.toString();
@@ -66,6 +68,8 @@ export function decodeShareState(hash: string): ShareState {
     const cut = within("cut", 0, 0.5);
     if (cut != null) out.guardrailCut = cut;
   }
+  const draw = p.get("draw");
+  if (draw === "first" || draw === "last") out.pensionDraw = draw;
   const real = p.get("real");
   if (real === "1" || real === "0") out.realTerms = real === "1";
   // ±1e13 mirrors the server's `Amount` bound; the floor itself is an unbounded float there,

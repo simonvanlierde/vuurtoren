@@ -1473,6 +1473,94 @@ def test_a_locked_pension_is_never_sold_to_refill_cash() -> None:
     assert projection.tax_paid["withdrawal_tax"][0, unlock.year - 2026] > 0.0
 
 
+def _bridge_accounts(pension_kind: AccountKind) -> list[Account]:
+    """Cash, a Box 3 portfolio and an unlocked lijfrente, both 100k at zero return."""
+    return [
+        Account(
+            id=1,
+            household_id=1,
+            owner_person_id=1,
+            name="Cash",
+            kind=AccountKind.CASH,
+            tax_treatment="nl.box3_bank",
+            manual_value=Decimal(1000),
+        ),
+        Account(
+            id=2,
+            household_id=1,
+            name="Equity",
+            kind=AccountKind.EQUITY,
+            tax_treatment="nl.box3_investment",
+            manual_value=Decimal(100000),
+            cost_basis=Decimal(100000),
+        ),
+        Account(
+            id=3,
+            household_id=1,
+            owner_person_id=1,
+            name="Lijfrente",
+            kind=pension_kind,
+            tax_treatment="nl.box1_pension",
+            manual_value=Decimal(100000),
+            liquid_from=date(2020, 1, 1),
+        ),
+    ]
+
+
+# An EQUITY account on the lijfrente treatment is a lijfrente beleggingsrecht: a pension
+# pot by its wrapper, not its kind.
+@pytest.mark.parametrize("pension_kind", [AccountKind.PENSION, AccountKind.EQUITY])
+def test_pension_draw_orders_the_pension_pots_against_the_rest(pension_kind: AccountKind) -> None:
+    """`pension_draw` drains the unlocked pension pots before or after Box 3, or with it."""
+
+    def balances(draw: str) -> tuple[float, float]:
+        assumptions = Assumptions(pension_draw=draw)  # ty: ignore[invalid-argument-type]
+        p = project(_spender_plan(accounts=_bridge_accounts(pension_kind), assumptions=assumptions))
+        month = p.months.index(date(2027, 1, 1))
+        return p.account_balances[2][0, month], p.account_balances[3][0, month]
+
+    equity, pension = balances("first")
+    assert equity == pytest.approx(100000.0)
+    assert pension < 100000.0
+    equity, pension = balances("last")
+    assert equity < 100000.0
+    assert pension == pytest.approx(100000.0)
+    # The default: the pots sell pro rata with everything else, as before the dial existed.
+    equity, pension = balances("alongside")
+    assert equity < 100000.0
+    assert pension < 100000.0
+
+
+def test_pension_draw_last_still_invests_surplus_cash() -> None:
+    """Split into two passes, the sweep must still buy into Box 3 when income exceeds spending."""
+    salary = CashFlow(
+        id=1,
+        household_id=1,
+        label="salary",
+        amount_monthly=Decimal(5000),
+        kind=CashFlowKind.INCOME,
+        inflation_linked=False,
+    )
+    plans = [
+        simple_plan(
+            accounts=_bridge_accounts(AccountKind.PENSION),
+            cash_flows=[salary],
+            assumptions=Assumptions(pension_draw=draw),
+        )
+        for draw in ("alongside", "first", "last")
+    ]
+    alongside, first, last = (project(p).account_balances[2] for p in plans)
+    assert alongside[0, 12] > 100000.0
+    np.testing.assert_allclose(first, alongside)
+    np.testing.assert_allclose(last, alongside)
+
+
+def test_an_unknown_pension_draw_is_refused() -> None:
+    """A scenario override arrives as a plain string, so the dataclass checks it."""
+    with pytest.raises(ValueError, match="pension_draw"):
+        Assumptions(pension_draw="never")  # ty: ignore[invalid-argument-type]
+
+
 def test_no_withdrawal_tax_is_charged_before_the_pension_unlocks() -> None:
     """The charge must follow the sale, not merely the existence of a pension."""
     unlock = date(2036, 1, 1)

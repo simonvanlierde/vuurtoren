@@ -11,8 +11,8 @@ import { Input } from "@/components/ui/input";
 import { useT } from "../../lib/i18n";
 import { formatPercent, parsePercentInput, percentInputText } from "../../lib/money";
 import { FROM_LG, useMediaQuery } from "../../lib/useMediaQuery";
-import type { usePlanState } from "../../lib/usePlanState";
-import { CheckboxField, Field } from "../editor/fields";
+import type { PensionDraw, usePlanState } from "../../lib/usePlanState";
+import { CheckboxField, Field, SelectField } from "../editor/fields";
 import { ShareButton } from "./ShareButton";
 
 const SliderReleaseContext = createContext<(() => void) | null>(null);
@@ -200,6 +200,17 @@ export function AssumptionsRail({ plan }: { plan: ReturnType<typeof usePlanState
             />
           </>
         )}
+        <SelectField
+          label={t("plan.assumptions.pensionDraw")}
+          value={plan.pensionDraw}
+          onChange={(v) => plan.setPensionDraw(v as PensionDraw)}
+          options={[
+            { value: "alongside", label: t("plan.assumptions.pensionDrawAlongside") },
+            { value: "first", label: t("plan.assumptions.pensionDrawFirst") },
+            { value: "last", label: t("plan.assumptions.pensionDrawLast") },
+          ]}
+          hint={t("plan.assumptions.pensionDrawHint")}
+        />
         {!plan.assumptionsAreDefault && (
           <Button type="button" onClick={plan.resetAssumptions} variant="outline">
             {t("plan.assumptions.reset")}

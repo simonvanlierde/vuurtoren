@@ -469,6 +469,14 @@ decumulation; a deposit order is not, and pro-rata buying keeps the allocation f
 drifting.
 """
 
+PensionDraw = Literal["alongside", "first", "last"]
+"""When the sweep sells the unlocked pension pots (pension and lijfrente) against the rest.
+
+"alongside" treats them like any other sellable account under `SweepOrder`; "first" and
+"last" drain one group before touching the other, each in `SweepOrder` within itself.
+The household picks; choosing for it by tax is the regime's job, not this dial's.
+"""
+
 
 @dataclass(frozen=True)
 class Assumptions:
@@ -549,6 +557,9 @@ class Assumptions:
     """Invest only above `target * deadband`, so the engine is not trading every month
     over rounding. Selling has no deadband: the target is a hard floor."""
     cash_sweep_order: SweepOrder = "pro_rata"
+    pension_draw: PensionDraw = "alongside"
+    """A bridge to the AOW draws Box 3 first and keeps the lijfrente for the low brackets
+    after it, or the reverse; see `PensionDraw`."""
 
     # --- withdrawal rule (`_spending_factor`) ---
     spending_rule: Literal["fixed", "guardrail"] = "fixed"
@@ -595,6 +606,9 @@ class Assumptions:
             raise ValueError(msg)
         if self.cash_sweep_order not in ("pro_rata", "safest_first", "riskiest_first"):
             msg = f"unknown cash_sweep_order {self.cash_sweep_order!r}"
+            raise ValueError(msg)
+        if self.pension_draw not in ("alongside", "first", "last"):
+            msg = f"unknown pension_draw {self.pension_draw!r}"
             raise ValueError(msg)
         if self.spending_rule not in ("fixed", "guardrail"):
             msg = f"unknown spending_rule {self.spending_rule!r}"

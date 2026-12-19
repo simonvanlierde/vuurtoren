@@ -415,6 +415,21 @@ msgstr "Verlaag als het opnamepercentage stijgt met"
 msgid "plan.assumptions.guardrailCut"
 msgstr "Verlaag uitgaven met"
 
+msgid "plan.assumptions.pensionDraw"
+msgstr "Opnemen uit pensioen en lijfrente"
+
+msgid "plan.assumptions.pensionDrawHint"
+msgstr "Als je uitgaven meer vragen dan je spaargeld, bepaalt dit welke potten eerst worden verkocht. Alleen een pensioen of lijfrente die je al kunt opnemen telt mee. De uitkering is Box 1-inkomen; overige beleggingen blijven in Box 3."
+
+msgid "plan.assumptions.pensionDrawAlongside"
+msgstr "Samen met overige beleggingen"
+
+msgid "plan.assumptions.pensionDrawFirst"
+msgstr "Vóór overige beleggingen"
+
+msgid "plan.assumptions.pensionDrawLast"
+msgstr "Na overige beleggingen"
+
 msgid "plan.assumptions.bequestFloor"
 msgstr "Nalatenschapsdrempel (€)"
 

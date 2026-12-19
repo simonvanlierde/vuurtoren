@@ -238,6 +238,9 @@ class AssumptionsIn(ApiModel):
     """Euros per dollar, the assumed yearly average — the rate the IRS mandates for
     translating income and creditable foreign taxes. Only a household with a US person
     reads it. See `Assumptions.usd_to_eur`."""
+    pension_draw: domain.PensionDraw = "alongside"
+    """Whether the unlocked pension and lijfrente pots are sold before the other
+    investments, after them, or alongside them. See `domain.PensionDraw`."""
     spending_rule: Literal["fixed", "guardrail"] = "fixed"
     """See `Assumptions.spending_rule`."""
     guardrail_band: float = 0.2

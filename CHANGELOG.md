@@ -6,6 +6,13 @@ All notable changes to vuurtoren are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Draw order for pension and lijfrente.** The Plan rail sets whether an unlocked pension
+  or lijfrente is drawn before your other investments, after them, or together with them
+  (the default, and the old behaviour) when spending needs more than your cash.
+  `pension_draw` in the projection's assumptions and in a scenario does the same.
+
 ## [0.4.0] - 2026-12-12
 
 ### Upgrading

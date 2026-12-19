@@ -5,6 +5,7 @@ import {
   type Household,
   type InlineOverrides,
   type PlanRequestBody,
+  type ProjectAssumptions,
   type ProjectRequestBody,
   useHouseholds,
 } from "./api";
@@ -23,6 +24,9 @@ export const DEFAULT_SWR = 0.04;
 export const DEFAULT_HOUSE_APPRECIATION = 0.02;
 export const DEFAULT_GUARDRAIL_BAND = 0.2;
 export const DEFAULT_GUARDRAIL_CUT = 0.1;
+export const DEFAULT_PENSION_DRAW = "alongside";
+
+export type PensionDraw = NonNullable<ProjectAssumptions["pension_draw"]>;
 
 export type PlanInputs = {
   start: string;
@@ -32,6 +36,7 @@ export type PlanInputs = {
   guardrail: boolean;
   guardrailBand: number;
   guardrailCut: number;
+  pensionDraw: PensionDraw;
   /** Live tax edits by tax year; a year with no fields sends nothing. */
   overrides: Record<number, Record<string, string>>;
   /** The edits are keyed by this country; with no household yet they are not sent. */
@@ -54,6 +59,8 @@ export function planRequest(p: PlanInputs): PlanRequestBody {
         guardrail_band: p.guardrailBand,
         guardrail_cut: p.guardrailCut,
       }),
+      // The default order sends nothing, for the same reason.
+      ...(p.pensionDraw !== DEFAULT_PENSION_DRAW && { pension_draw: p.pensionDraw }),
     },
   };
   // A drawer preview and live tax edits travel together as one unsaved scenario.
@@ -105,6 +112,10 @@ export function usePlanState() {
     shared.guardrailBand ?? DEFAULT_GUARDRAIL_BAND,
   );
   const [guardrailCut, setGuardrailCut] = useState(shared.guardrailCut ?? DEFAULT_GUARDRAIL_CUT);
+  // Which pots the sweep sells first in a shortfall (`Assumptions.pension_draw`).
+  const [pensionDraw, setPensionDraw] = useState<PensionDraw>(
+    shared.pensionDraw ?? DEFAULT_PENSION_DRAW,
+  );
   // NOTE: no "return" slider here — per-account `return_assumption` overrides are a
   // deferred group; only the assumptions that are global to the plan
   // (inflation, SWR, house appreciation) get a live slider in this view.
@@ -132,7 +143,8 @@ export function usePlanState() {
     inflation === DEFAULT_INFLATION &&
     swr === DEFAULT_SWR &&
     houseAppreciation === DEFAULT_HOUSE_APPRECIATION &&
-    !guardrail;
+    !guardrail &&
+    pensionDraw === DEFAULT_PENSION_DRAW;
 
   function resetAssumptions() {
     setInflation(DEFAULT_INFLATION);
@@ -141,6 +153,7 @@ export function usePlanState() {
     setGuardrail(false);
     setGuardrailBand(DEFAULT_GUARDRAIL_BAND);
     setGuardrailCut(DEFAULT_GUARDRAIL_CUT);
+    setPensionDraw(DEFAULT_PENSION_DRAW);
   }
 
   const taxCountry = household?.tax_country;
@@ -154,6 +167,7 @@ export function usePlanState() {
         guardrail,
         guardrailBand,
         guardrailCut,
+        pensionDraw,
         overrides,
         taxCountry,
         previewOverrides,
@@ -166,6 +180,7 @@ export function usePlanState() {
       guardrail,
       guardrailBand,
       guardrailCut,
+      pensionDraw,
       overrides,
       taxCountry,
       previewOverrides,
@@ -194,6 +209,7 @@ export function usePlanState() {
       guardrail,
       guardrailBand,
       guardrailCut,
+      pensionDraw,
       realTerms,
       // The parsed number, never the typed text: the link stays plain dot-decimal.
       minEndNetWorth: floor === undefined ? undefined : String(floor),
@@ -227,6 +243,8 @@ export function usePlanState() {
     setGuardrailBand,
     guardrailCut,
     setGuardrailCut,
+    pensionDraw,
+    setPensionDraw,
     assumptionsAreDefault,
     resetAssumptions,
     realTerms,

@@ -17,6 +17,7 @@ describe("share-state hash round-trip", () => {
       guardrail: true,
       guardrailBand: 0,
       guardrailCut: 0.25,
+      pensionDraw: "first",
       realTerms: false,
       minEndNetWorth: "100000",
     };
@@ -64,6 +65,12 @@ describe("share-state hash round-trip", () => {
     expect(encodeShareState({ realTerms: false })).toBe("real=0");
     expect(encodeShareState({ realTerms: true })).toBe("");
     expect(decodeShareState(`#${encodeShareState({ realTerms: false })}`).realTerms).toBe(false);
+  });
+
+  it("keeps a pension draw order only when it is one the rail offers", () => {
+    expect(encodeShareState({ pensionDraw: "alongside" })).toBe("");
+    expect(decodeShareState("#draw=last")).toEqual({ pensionDraw: "last" });
+    expect(decodeShareState("#draw=never")).toEqual({});
   });
 
   it("decodes a link from before the guardrail with the guardrail off", () => {

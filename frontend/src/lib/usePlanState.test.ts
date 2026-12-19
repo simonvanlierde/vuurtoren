@@ -5,6 +5,7 @@ import {
   DEFAULT_GUARDRAIL_CUT,
   DEFAULT_HOUSE_APPRECIATION,
   DEFAULT_INFLATION,
+  DEFAULT_PENSION_DRAW,
   DEFAULT_SWR,
   type PlanInputs,
   parseFloor,
@@ -21,6 +22,7 @@ const inputs: PlanInputs = {
   guardrail: false,
   guardrailBand: 0.2,
   guardrailCut: 0.1,
+  pensionDraw: "alongside",
   overrides: {},
   taxCountry: "NL",
   previewOverrides: null,
@@ -39,6 +41,12 @@ describe("planRequest", () => {
       planRequest({ ...inputs, guardrail: true, guardrailBand: 0.3, guardrailCut: 0.15 })
         .assumptions,
     ).toMatchObject({ spending_rule: "guardrail", guardrail_band: 0.3, guardrail_cut: 0.15 });
+  });
+
+  test("a pension draw order other than the default is sent", () => {
+    expect(planRequest({ ...inputs, pensionDraw: "last" }).assumptions).toMatchObject({
+      pension_draw: "last",
+    });
   });
 
   test("tax edits go under the household's country, empty years dropped", () => {
@@ -114,4 +122,6 @@ test("the slider defaults match the server's AssumptionsIn defaults", () => {
   });
   // An off guardrail sends no spending_rule, so it must be the server's default.
   expect(server.spending_rule.default).toBe("fixed");
+  // The default draw order sends nothing too.
+  expect(server.pension_draw.default).toBe(DEFAULT_PENSION_DRAW);
 });

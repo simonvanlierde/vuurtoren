@@ -415,6 +415,21 @@ msgstr "Cut when the withdrawal rate rises by"
 msgid "plan.assumptions.guardrailCut"
 msgstr "Cut spending by"
 
+msgid "plan.assumptions.pensionDraw"
+msgstr "Draw pension and lijfrente"
+
+msgid "plan.assumptions.pensionDrawHint"
+msgstr "When spending needs more than your cash, this decides which pots are sold first. Only a pension or lijfrente you can already draw counts. Its payouts are Box 1 income; other investments stay in Box 3."
+
+msgid "plan.assumptions.pensionDrawAlongside"
+msgstr "Together with other investments"
+
+msgid "plan.assumptions.pensionDrawFirst"
+msgstr "Before other investments"
+
+msgid "plan.assumptions.pensionDrawLast"
+msgstr "After other investments"
+
 msgid "plan.assumptions.bequestFloor"
 msgstr "Bequest floor (€)"
 
