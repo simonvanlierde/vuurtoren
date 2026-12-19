@@ -4,7 +4,7 @@ for (const { locale, name, more, floor, solvency, both } of [
   {
     locale: "en-US",
     name: /^Net worth from/,
-    more: "Display and sharing",
+    more: "More settings",
     floor: "Bequest floor (€)",
     solvency: /cash lasts to the end/,
     both: /In 0% of 750 runs, the plan stays solvent and meets the bequest floor/,
@@ -12,7 +12,7 @@ for (const { locale, name, more, floor, solvency, both } of [
   {
     locale: "nl-NL",
     name: /^Vermogen van/,
-    more: "Weergave en delen",
+    more: "Meer instellingen",
     floor: "Nalatenschapsdrempel (€)",
     solvency: /ontstaat geen kastekort/,
     both: /In 0% van de 750 paden blijft het plan solvabel en haalt het de nalatenschapsdrempel/,

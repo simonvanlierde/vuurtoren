@@ -383,7 +383,7 @@ msgid "plan.assumptions.reset"
 msgstr "Terug naar standaard"
 
 msgid "plan.assumptions.more"
-msgstr "Weergave en delen"
+msgstr "Meer instellingen"
 
 msgid "plan.assumptions.inflation"
 msgstr "Inflatie"

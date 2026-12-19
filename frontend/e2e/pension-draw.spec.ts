@@ -12,7 +12,7 @@ async function openPlan(page: Page, hash: string) {
 test("the rail's pension draw order reaches the projection and resets", async ({ page }) => {
   await openPlan(page, "#plan");
   // A set-once setting, so it sits in the rail's fold, which opens closed.
-  await page.getByText("Display and sharing").click();
+  await page.getByText("More settings").click();
   const order = page.getByLabel("Pension draw order");
   await expect(order).toHaveValue("alongside");
 

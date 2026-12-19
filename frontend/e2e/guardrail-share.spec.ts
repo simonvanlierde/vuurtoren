@@ -7,7 +7,7 @@ test("an old link without real opens in today's euros", async ({ page }) => {
   await expect(page.getByText("In today's euros", { exact: true }).first()).toBeVisible({
     timeout: 30_000,
   });
-  await page.getByText("Display and sharing").click();
+  await page.getByText("More settings").click();
   await expect(page.getByRole("checkbox", { name: realTerms })).toBeChecked();
 });
 
@@ -33,8 +33,8 @@ test("a copied Plan link restores the spending guardrail", async ({ context, pag
   await expect(page.getByText("In today's euros", { exact: true }).first()).toBeVisible({
     timeout: 30_000,
   });
-  // Today's euros is the default, so the display-and-sharing fold starts closed.
-  await page.getByText("Display and sharing").click();
+  // Today's euros is the default, so the settings fold starts closed.
+  await page.getByText("More settings").click();
   await page.getByRole("checkbox", { name: "Spending guardrail" }).check();
   const band = "Cut when the withdrawal rate rises by";
   const cut = "Cut spending by";
