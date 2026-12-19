@@ -1775,7 +1775,7 @@ msgid "flows.planActual.difference"
 msgstr "Verschil"
 
 msgid "flows.planActual.note"
-msgstr "Direct na een import is het plan hier het gemiddelde van diezelfde maanden, dus het verschil laat zien hoe elke maand daarvan afweek. De vergelijking zegt meer over maanden die binnenkomen nadat het plan is vastgesteld. Werkelijk is wat Actual Budget of Sure die maand aan uitgaven vastlegde, zoals je laatste import ervan het mat, getoond zoals geïmporteerd en niet omgerekend uit een andere valuta. Plan is de som van de uitgavenstromen die die maand lopen, tegen de ingevoerde bedragen (euro's van vandaag). Overboekingen en aflossingen van leningen tellen in geen van beide mee; een hypotheek die in Actual Budget als gewone uitgave is geboekt, telt als uitgave. Een positief verschil betekent dat je meer uitgaf dan gepland."
+msgstr "Direct na een import is het plan hier het gemiddelde van diezelfde maanden, dus het verschil laat zien hoe elke maand daarvan afweek. De vergelijking zegt meer over maanden die binnenkomen nadat het plan is vastgesteld. Werkelijk is wat Actual Budget of Sure die maand aan uitgaven vastlegde, zoals je laatste import ervan het mat, getoond zoals geïmporteerd en niet omgerekend uit een andere valuta. Plan is de som van de uitgavenstromen die die maand lopen, tegen de ingevoerde bedragen (euro's van vandaag). Overboekingen en betalingen op leningen tellen in geen van beide mee; een hypotheek die in Actual Budget als gewone uitgave is geboekt, telt als uitgave. Een positief verschil betekent dat je meer uitgaf dan gepland."
 
 msgid "flows.partialYear"
 msgstr "'{'year'}' ('{'months'}' van 12 maanden)"

@@ -217,7 +217,7 @@ class ActualMonth(ApiModel):
     model_config = ConfigDict(from_attributes=True)
     household_id: domain.Id
     month: date
-    """The month's first day, from 1900 to the current month."""
+    """The month's first day."""
     spending: Annotated[domain.Amount, Field(decimal_places=2)]
 
     @field_validator("month")
@@ -226,6 +226,24 @@ class ActualMonth(ApiModel):
         if value.day != 1:
             msg = "a month is stored by its first day"
             raise ValueError(msg)
+        return value
+
+
+MAX_STORED_MONTHS = 1200
+"""A household's stored months: far past one import's, since they accumulate over years.
+Apply stops there, and import refuses past it, so every export can be restored."""
+
+
+class ActualMonthIn(ActualMonth):
+    """A month to store, from 1900 to the current month.
+
+    The bound is on input only: a stored month past a clock that was set back, or on
+    another machine, must still list and export.
+    """
+
+    @field_validator("month")
+    @classmethod
+    def _in_range(cls, value: date) -> date:
         if value.year < 1900:
             msg = f"month {value} is before 1900"
             raise ValueError(msg)
@@ -235,7 +253,7 @@ class ActualMonth(ApiModel):
         return value
 
 
-def check_one_row_per_month(months: list[ActualMonth]) -> None:
+def check_one_row_per_month(months: list[ActualMonthIn]) -> None:
     """Refuse two rows for one household's month: the second would be stored over the first."""
     if len({(m.household_id, m.month) for m in months}) < len(months):
         msg = "two actual months share a month"
@@ -481,9 +499,7 @@ class ImportDocument(ExportDocument):
     cash_flows: list[domain.CashFlow] = []
     milestones: list[domain.Milestone] = []
     scenarios: list[domain.Scenario] = []
-    # Stored months accumulate over years of imports, so the bound is far past one
-    # import's: a backup must restore.
-    actual_months: list[ActualMonth] = Field(default=[], max_length=1200)
+    actual_months: list[ActualMonthIn] = Field(default=[], max_length=MAX_STORED_MONTHS)  # ty: ignore[incompatible-attribute-override] -- import checks the input bound; export reads without it
 
     @model_validator(mode="before")
     @classmethod

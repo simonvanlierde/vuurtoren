@@ -8,6 +8,8 @@ database as it was.
 from __future__ import annotations
 
 import re
+from datetime import date
+from decimal import Decimal
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -16,8 +18,9 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import sessionmaker
 
 from vuurtoren import domain
-from vuurtoren.api import app, get_session
+from vuurtoren.api import app, get_session, imports as imports_api, schemas
 from vuurtoren.db import create_all, make_engine
+from vuurtoren.tables import ActualMonthRow
 from vuurtoren.tax.registry import regime_for, registered_countries
 
 if TYPE_CHECKING:
@@ -220,6 +223,38 @@ def test_an_apply_holds_at_most_120_months(client: TestClient) -> None:
     assert client.post(APPLY, json={"actual_months": months}).status_code == 422
     r = client.post(APPLY, json={"actual_months": months[:120]})
     assert r.status_code == 201, r.text
+
+
+def test_a_stored_month_past_the_clock_still_reads(client: TestClient) -> None:
+    """The date bound is on input only: a clock set back must not break the backup path."""
+    hh = _household(client)
+    with next(app.dependency_overrides[get_session]()) as session:
+        session.add(ActualMonthRow(household_id=hh, month=date(2999, 1, 1), spending=Decimal(1)))
+        session.commit()
+    r = client.get("/api/export")
+    assert r.status_code == 200, r.text
+    assert r.json()["actual_months"][0]["month"] == "2999-01-01"
+    r = client.get("/api/actual-months")
+    assert r.status_code == 200, r.text
+    assert [m["month"] for m in r.json()] == ["2999-01-01"]
+
+
+def test_an_apply_never_stores_more_months_than_an_import_restores(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Repeated applies stop at the bound import holds, so every export can be restored."""
+    assert imports_api.MAX_STORED_MONTHS == schemas.MAX_STORED_MONTHS
+    monkeypatch.setattr(imports_api, "MAX_STORED_MONTHS", 3)
+    hh = _household(client)
+
+    def apply(*months: str) -> int:
+        rows = [{"household_id": hh, "month": m, "spending": "1.00"} for m in months]
+        return client.post(APPLY, json={"actual_months": rows}).status_code
+
+    assert apply("2026-09-01", "2026-10-01") == 201
+    assert apply("2026-10-01", "2026-11-01") == 201  # one replaced, one added: three
+    assert apply("2026-12-01") == 422
+    assert len(client.get("/api/actual-months").json()) == 3
 
 
 def test_actual_months_travel_with_the_export(client: TestClient) -> None:

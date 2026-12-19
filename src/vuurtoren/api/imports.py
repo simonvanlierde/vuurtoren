@@ -14,7 +14,14 @@ from pydantic import BaseModel, Field, ValidationError, model_validator
 from vuurtoren import domain
 from vuurtoren.api.crud import validate_account
 from vuurtoren.api.deps import SessionDep, get_or_404, household_or_404, lock_for_write
-from vuurtoren.api.schemas import AccountIn, ActualMonth, CashFlowIn, check_one_row_per_month
+from vuurtoren.api.schemas import (
+    MAX_STORED_MONTHS,
+    AccountIn,
+    ActualMonth,
+    ActualMonthIn,
+    CashFlowIn,
+    check_one_row_per_month,
+)
 from vuurtoren.imports.actual import read_actual_export
 from vuurtoren.imports.common import MAX_COMPRESSED, BudgetPreview, ExportFileError
 from vuurtoren.imports.sure import read_sure_export
@@ -72,7 +79,7 @@ class ImportApplyIn(BaseModel):
     new_accounts: list[AccountIn] = []
     updates: list[AccountValueIn] = []
     cash_flows: list[CashFlowIn] = []
-    actual_months: list[ActualMonth] = Field(default=[], max_length=120)
+    actual_months: list[ActualMonthIn] = Field(default=[], max_length=120)
     """The preview's `monthly_spending`; a month already stored is replaced."""
 
     @model_validator(mode="after")
@@ -137,6 +144,15 @@ def apply_import(body: ImportApplyIn, session: SessionDep) -> ImportApplied:
     for month in body.actual_months:
         household_or_404(session, month.household_id)
         session.merge(ActualMonthRow(**month.model_dump()))
+    session.flush()
+    for household_id in {m.household_id for m in body.actual_months}:
+        if session.query(ActualMonthRow).filter_by(household_id=household_id).count() > (
+            MAX_STORED_MONTHS
+        ):
+            raise HTTPException(
+                status_code=422,
+                detail=f"a household stores at most {MAX_STORED_MONTHS} months of spending",
+            )
     # The only commit: a refused row above raises first, and the session rolls back on close.
     session.commit()
     return ImportApplied(

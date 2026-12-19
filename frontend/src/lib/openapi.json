@@ -1525,7 +1525,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/ActualMonth-Output"
+                    "$ref": "#/components/schemas/ActualMonth"
                   },
                   "type": "array",
                   "title": "Response List Actual Months Api Actual Months Get"
@@ -2325,7 +2325,7 @@
         "title": "AccountValueIn",
         "description": "A new `manual_value` for an existing MANUAL account with no price points."
       },
-      "ActualMonth-Input": {
+      "ActualMonth": {
         "properties": {
           "household_id": {
             "type": "integer",
@@ -2337,7 +2337,35 @@
             "type": "string",
             "format": "date",
             "title": "Month",
-            "description": "The month's first day, from 1900 to the current month."
+            "description": "The month's first day."
+          },
+          "spending": {
+            "type": "string",
+            "title": "Spending"
+          }
+        },
+        "type": "object",
+        "required": [
+          "household_id",
+          "month",
+          "spending"
+        ],
+        "title": "ActualMonth",
+        "description": "One month's actual spending, net of refunds, from a budgeting-app import."
+      },
+      "ActualMonthIn": {
+        "properties": {
+          "household_id": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": -9007199254740991.0,
+            "title": "Household Id"
+          },
+          "month": {
+            "type": "string",
+            "format": "date",
+            "title": "Month",
+            "description": "The month's first day."
           },
           "spending": {
             "anyOf": [
@@ -2359,36 +2387,8 @@
           "month",
           "spending"
         ],
-        "title": "ActualMonth",
-        "description": "One month's actual spending, net of refunds, from a budgeting-app import."
-      },
-      "ActualMonth-Output": {
-        "properties": {
-          "household_id": {
-            "type": "integer",
-            "maximum": 9007199254740991.0,
-            "minimum": -9007199254740991.0,
-            "title": "Household Id"
-          },
-          "month": {
-            "type": "string",
-            "format": "date",
-            "title": "Month",
-            "description": "The month's first day, from 1900 to the current month."
-          },
-          "spending": {
-            "type": "string",
-            "title": "Spending"
-          }
-        },
-        "type": "object",
-        "required": [
-          "household_id",
-          "month",
-          "spending"
-        ],
-        "title": "ActualMonth",
-        "description": "One month's actual spending, net of refunds, from a budgeting-app import."
+        "title": "ActualMonthIn",
+        "description": "A month to store, from 1900 to the current month.\n\nThe bound is on input only: a stored month past a clock that was set back, or on\nanother machine, must still list and export."
       },
       "AssumptionsIn": {
         "properties": {
@@ -3341,7 +3341,7 @@
           },
           "actual_months": {
             "items": {
-              "$ref": "#/components/schemas/ActualMonth-Output"
+              "$ref": "#/components/schemas/ActualMonth"
             },
             "type": "array",
             "title": "Actual Months",
@@ -4076,7 +4076,7 @@
           },
           "actual_months": {
             "items": {
-              "$ref": "#/components/schemas/ActualMonth-Input"
+              "$ref": "#/components/schemas/ActualMonthIn"
             },
             "type": "array",
             "maxItems": 120,
@@ -4148,7 +4148,7 @@
           },
           "actual_months": {
             "items": {
-              "$ref": "#/components/schemas/ActualMonth-Input"
+              "$ref": "#/components/schemas/ActualMonthIn"
             },
             "type": "array",
             "maxItems": 1200,

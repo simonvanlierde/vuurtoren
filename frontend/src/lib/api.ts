@@ -268,7 +268,7 @@ export function useCashFlows() {
 }
 
 /** One month's actual spending, stored by a budgeting-app import. */
-export type ActualMonth = Schemas["ActualMonth-Output"];
+export type ActualMonth = Schemas["ActualMonth"];
 
 export function useActualMonths() {
   return useQuery({

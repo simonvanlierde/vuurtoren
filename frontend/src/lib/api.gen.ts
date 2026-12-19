@@ -893,33 +893,36 @@ export interface components {
          * ActualMonth
          * @description One month's actual spending, net of refunds, from a budgeting-app import.
          */
-        "ActualMonth-Input": {
+        ActualMonth: {
             /** Household Id */
             household_id: number;
             /**
              * Month
              * Format: date
-             * @description The month's first day, from 1900 to the current month.
-             */
-            month: string;
-            /** Spending */
-            spending: number | string;
-        };
-        /**
-         * ActualMonth
-         * @description One month's actual spending, net of refunds, from a budgeting-app import.
-         */
-        "ActualMonth-Output": {
-            /** Household Id */
-            household_id: number;
-            /**
-             * Month
-             * Format: date
-             * @description The month's first day, from 1900 to the current month.
+             * @description The month's first day.
              */
             month: string;
             /** Spending */
             spending: string;
+        };
+        /**
+         * ActualMonthIn
+         * @description A month to store, from 1900 to the current month.
+         *
+         *     The bound is on input only: a stored month past a clock that was set back, or on
+         *     another machine, must still list and export.
+         */
+        ActualMonthIn: {
+            /** Household Id */
+            household_id: number;
+            /**
+             * Month
+             * Format: date
+             * @description The month's first day.
+             */
+            month: string;
+            /** Spending */
+            spending: number | string;
         };
         /**
          * AssumptionsIn
@@ -1342,7 +1345,7 @@ export interface components {
              * @description Left out when empty, so an export from before it existed keeps its bytes.
              * @default []
              */
-            actual_months?: components["schemas"]["ActualMonth-Output"][];
+            actual_months?: components["schemas"]["ActualMonth"][];
         };
         /**
          * ExportFileIn
@@ -1726,7 +1729,7 @@ export interface components {
              * Actual Months
              * @default []
              */
-            actual_months?: components["schemas"]["ActualMonth-Input"][];
+            actual_months?: components["schemas"]["ActualMonthIn"][];
         };
         /**
          * ImportDocument
@@ -1777,7 +1780,7 @@ export interface components {
              * Actual Months
              * @default []
              */
-            actual_months?: components["schemas"]["ActualMonth-Input"][];
+            actual_months?: components["schemas"]["ActualMonthIn"][];
         };
         /**
          * ImportOut
@@ -4551,7 +4554,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ActualMonth-Output"][];
+                    "application/json": components["schemas"]["ActualMonth"][];
                 };
             };
         };

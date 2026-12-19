@@ -36,7 +36,7 @@ const EUR_SIGNED_FORMAT = new Intl.NumberFormat("nl-NL", {
   signDisplay: "exceptZero",
 });
 
-/** A difference: "+" and "−" in the same place, and zero with neither. */
+/** A difference: "+" and "-" (ASCII, as nl-NL prints it) in the same place, and zero with neither. */
 export function formatSignedCents(cents: number): string {
   return EUR_SIGNED_FORMAT.format(cents / 100);
 }
