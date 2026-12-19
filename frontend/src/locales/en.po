@@ -850,6 +850,24 @@ msgstr "On: spend '{'cut'}' less when the withdrawal rate rises by '{'band'}'"
 msgid "plan.report.limits"
 msgstr "What the plan does not cover"
 
+msgid "plan.report.taxScenario"
+msgstr "Set by this scenario"
+
+msgid "plan.report.allowancesFrozen"
+msgstr "allowances not indexed for inflation"
+
+msgid "plan.report.default"
+msgstr "Default"
+
+msgid "plan.report.loadingHint"
+msgstr "The report waits until the projections it compares are up to date."
+
+msgid "plan.report.failedHint"
+msgstr "A projection in this comparison failed, so there is no report to print."
+
+msgid "plan.report.horizonNote"
+msgstr "The projection for '{'label'}' ends in '{'month'}', so the table stops there."
+
 msgid "plan.crossover.passive"
 msgstr "Passive income"
 

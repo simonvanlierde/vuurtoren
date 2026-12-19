@@ -6,70 +6,60 @@
  * the browser's own dialog, and nothing leaves the machine to make it. */
 import { createPortal } from "react-dom";
 import { useMeta } from "../../lib/api";
+import {
+  assumptionRows,
+  type ReportAssumptions,
+  reportRows,
+  type Series,
+  uniqueLabels,
+} from "../../lib/decisionReport";
 import { useLocale, useT } from "../../lib/i18n";
-import { formatEuros, formatPercent } from "../../lib/money";
-import type { usePlanState } from "../../lib/usePlanState";
+import { formatEuros } from "../../lib/money";
 import { formatMonth } from "./HeadlineStrip";
 
-export interface ReportOption {
+export interface ReportOption extends ReportAssumptions {
+  /** Stable per column (the scenario id), so two options with one name keep their own row. */
+  key: string;
   label: string;
-  /** Net worth per month in start-date euros, whatever the screen's basis toggle says. */
-  realNetWorth: number[];
+  /** Run 0 in start-date euros, whatever the screen's basis toggle says. */
+  series: Series;
   fiDate?: string | null;
-}
-
-const YEARS_PER_ROW = 10;
-
-/** Every tenth year from the start, and the last month, so the report fits one page. */
-export function checkpoints(length: number): number[] {
-  const rows: number[] = [];
-  for (let i = 0; i < length; i += YEARS_PER_ROW * 12) rows.push(i);
-  if (length > 0 && rows.at(-1) !== length - 1) rows.push(length - 1);
-  return rows;
-}
-
-function signed(value: number): string {
-  return `${value > 0 ? "+" : ""}${formatEuros(value)}`;
 }
 
 const SECTION_CLS = "mt-4 break-inside-avoid";
 const H3_CLS = "font-display text-base";
+const money = (v?: number) => (v === undefined ? "–" : formatEuros(v));
+const signed = (v?: number) => (v === undefined ? "–" : `${v > 0 ? "+" : ""}${formatEuros(v)}`);
 
 export function DecisionReport({
   options: [a, b],
-  months,
-  plan,
+  start,
+  assumptions,
 }: {
   options: [ReportOption, ReportOption];
-  months: string[];
-  plan: ReturnType<typeof usePlanState>;
+  /** The plan request's start month and assumptions: the ones the numbers came from. */
+  start: string;
+  assumptions: Record<string, unknown>;
 }) {
   const t = useT();
   const [locale] = useLocale();
   const meta = useMeta();
   const limits = meta.data?.limitations ?? [];
-  const madeOn = new Intl.DateTimeFormat(locale === "nl" ? "nl-NL" : "en-GB", {
+  const [labelA, labelB] = uniqueLabels(a.label, b.label);
+  // en-US, as formatMonth uses for every other date in the app.
+  const madeOn = new Intl.DateTimeFormat(locale === "nl" ? "nl-NL" : "en-US", {
     dateStyle: "long",
   }).format(new Date());
-  const assumptions: [string, string][] = [
-    [t("plan.report.start"), formatMonth(plan.deferredRequest.start, "—", locale)],
-    [t("plan.assumptions.inflation"), formatPercent(plan.inflation)],
-    [t("plan.assumptions.swr"), formatPercent(plan.swr)],
-    [t("plan.assumptions.houseAppreciation"), formatPercent(plan.houseAppreciation)],
-    [
-      t("plan.assumptions.guardrail"),
-      plan.guardrail
-        ? t("plan.report.guardrailOn")
-            .replace("{cut}", formatPercent(plan.guardrailCut))
-            .replace("{band}", formatPercent(plan.guardrailBand))
-        : t("plan.report.guardrailOff"),
-    ],
-    [t("plan.report.returns"), t("plan.report.returnsValue")],
-    [
-      t("plan.report.taxFigures"),
-      plan.hasEdits ? t("plan.report.taxEdited") : t("plan.report.taxPublished"),
-    ],
-  ];
+  const rows = reportRows(a.series, b.series);
+  const shorter =
+    a.series.months.length === b.series.months.length
+      ? undefined
+      : a.series.months.length < b.series.months.length
+        ? { label: labelA, end: a.series.months.at(-1) }
+        : { label: labelB, end: b.series.months.at(-1) };
+  const assumptionList = assumptionRows(t, assumptions, [a, b]);
+  const startMonth = formatMonth(start, "—", locale);
+  const returns = t("plan.report.returnsValue");
 
   return createPortal(
     <article
@@ -83,16 +73,19 @@ export function DecisionReport({
         <p>{t("plan.report.madeOn").replace("{date}", madeOn)}</p>
       </header>
 
-      <h2 className="font-display mt-3 text-xl">
-        {t("plan.report.question").replace("{a}", a.label).replace("{b}", b.label)}
+      <h2 className="font-display mt-3 text-xl break-words">
+        {t("plan.report.question").replace("{a}", labelA).replace("{b}", labelB)}
       </h2>
 
       <section className={SECTION_CLS}>
         <h3 className={H3_CLS}>{t("plan.report.options")}</h3>
         <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1">
-          {[a, b].map((o) => (
-            <div key={o.label} className="contents">
-              <dt>{o.label}</dt>
+          {[
+            { o: a, label: labelA },
+            { o: b, label: labelB },
+          ].map(({ o, label }) => (
+            <div key={o.key} className="contents">
+              <dt className="break-words">{label}</dt>
               <dd className="tabular-nums">
                 {t("plan.scenarios.table.fiDate")}:{" "}
                 {formatMonth(o.fiDate, t("plan.notReached"), locale)}
@@ -108,56 +101,73 @@ export function DecisionReport({
         <table className="mt-1 w-full border-collapse tabular-nums">
           <thead>
             <tr className="border-b border-black/30 text-left">
-              <th scope="col" className="py-1 font-medium">
+              <th scope="col" className="font-medium">
                 {t("plan.report.year")}
               </th>
-              <th scope="col" className="py-1 text-right font-medium">
-                {a.label}
+              <th scope="col" className="text-right font-medium break-words">
+                {labelA}
               </th>
-              <th scope="col" className="py-1 text-right font-medium">
-                {b.label}
+              <th scope="col" className="text-right font-medium break-words">
+                {labelB}
               </th>
-              <th scope="col" className="py-1 text-right font-medium">
+              <th scope="col" className="text-right font-medium">
                 {t("plan.report.difference")}
               </th>
             </tr>
           </thead>
           <tbody>
-            {checkpoints(months.length).map((i) => {
-              const va = a.realNetWorth[i] ?? 0;
-              const vb = b.realNetWorth[i] ?? 0;
-              return (
-                <tr key={months[i]} className="border-b border-black/10">
-                  <th scope="row" className="text-left font-normal">
-                    {months[i].slice(0, 4)}
-                  </th>
-                  <td className="text-right">{formatEuros(va)}</td>
-                  <td className="text-right">{formatEuros(vb)}</td>
-                  <td className="text-right">{signed(vb - va)}</td>
-                </tr>
-              );
-            })}
+            {rows.map((r) => (
+              <tr key={r.date} className="border-b border-black/10">
+                <th scope="row" className="text-left font-normal">
+                  {/* The last row is the horizon's final month, which can share a year with
+                      the row before it; its month says which point it is. */}
+                  {r.last ? formatMonth(r.date, "—", locale) : r.date.slice(0, 4)}
+                </th>
+                <td className="text-right">{money(r.a)}</td>
+                <td className="text-right">{money(r.b)}</td>
+                <td className="text-right">{signed(r.diff)}</td>
+              </tr>
+            ))}
           </tbody>
         </table>
         <p className="mt-1 text-xs">
-          {t("plan.report.differenceNote").replace("{a}", a.label).replace("{b}", b.label)}
+          {t("plan.report.differenceNote").replace("{a}", labelA).replace("{b}", labelB)}
+          {shorter &&
+            ` ${t("plan.report.horizonNote")
+              .replace("{label}", shorter.label)
+              .replace("{month}", formatMonth(shorter.end, "—", locale))}`}
         </p>
       </section>
 
       <section className={SECTION_CLS}>
         <h3 className={H3_CLS}>{t("plan.report.assumptions")}</h3>
-        <dl className="mt-1 grid grid-cols-[auto_1fr_auto_1fr] gap-x-6 gap-y-1">
-          {assumptions.map(([label, value]) => (
-            <div key={label} className="contents">
-              <dt>{label}</dt>
-              <dd className="tabular-nums">{value}</dd>
+        <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1">
+          {[
+            { label: t("plan.report.start"), a: startMonth, b: startMonth },
+            ...assumptionList,
+            { label: t("plan.report.returns"), a: returns, b: returns },
+          ].map((row) => (
+            <div key={row.label} className="contents">
+              <dt className="break-words">{row.label}</dt>
+              <dd className="tabular-nums">
+                {/* A value both options share is printed once; one they differ on, per option. */}
+                {row.a === row.b ? (
+                  row.a
+                ) : (
+                  <>
+                    {labelA}: {row.a}
+                    <br />
+                    {labelB}: {row.b}
+                  </>
+                )}
+              </dd>
             </div>
           ))}
         </dl>
       </section>
 
       {limits.length > 0 && (
-        <section className="mt-4">
+        <section className={SECTION_CLS}>
           <h3 className={H3_CLS}>{t("plan.report.limits")}</h3>
           <ul className="mt-1 list-disc columns-2 gap-6 pl-4 text-[0.625rem] leading-snug">
             {limits.map((lim) => (

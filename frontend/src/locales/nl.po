@@ -850,6 +850,24 @@ msgstr "Aan: '{'cut'}' minder uitgeven als het opnamepercentage '{'band'}' stijg
 msgid "plan.report.limits"
 msgstr "Wat het plan niet meeneemt"
 
+msgid "plan.report.taxScenario"
+msgstr "Aangepast in dit scenario"
+
+msgid "plan.report.allowancesFrozen"
+msgstr "vrijstellingen niet geïndexeerd voor inflatie"
+
+msgid "plan.report.default"
+msgstr "Standaard"
+
+msgid "plan.report.loadingHint"
+msgstr "Het rapport wacht tot de projecties die het vergelijkt bijgewerkt zijn."
+
+msgid "plan.report.failedHint"
+msgstr "Een projectie in deze vergelijking is mislukt, dus er is geen rapport om af te drukken."
+
+msgid "plan.report.horizonNote"
+msgstr "De projectie voor '{'label'}' eindigt in '{'month'}', dus de tabel stopt daar."
+
 msgid "plan.crossover.passive"
 msgstr "Passief inkomen"
 

@@ -13,7 +13,11 @@ test("a decision report prints the comparison and hides the app", async ({ page,
       (window as unknown as { printed: number }).printed += 1;
     };
   });
-  const created: number[] = [];
+  type Saved = { id: number; name: string };
+  const saved = async () => (await (await request.get("/api/scenarios")).json()) as Saved[];
+  // Only what this test makes is cleaned up; a scenario that was there before stays.
+  const before = new Set((await saved()).map((s) => s.id));
+  let created: Saved[] = [];
   try {
     await page.goto("/#scenarios");
     await page.getByRole("tab", { name: "Templates" }).click();
@@ -21,18 +25,11 @@ test("a decision report prints the comparison and hides the app", async ({ page,
     await section.getByRole("button", { name: "Add rent-vs-buy scenarios" }).click();
     await expect
       .poll(async () => {
-        const all = (await (await request.get("/api/scenarios")).json()) as {
-          name: string;
-        }[];
-        return all.filter((s) => /^(Buy|Stay renting|Rent nicer)/.test(s.name)).length;
+        created = (await saved()).filter((s) => !before.has(s.id));
+        return created.length;
       })
       .toBe(4);
-    const all = (await (await request.get("/api/scenarios")).json()) as {
-      id: number;
-      name: string;
-    }[];
-    for (const s of all) if (/^(Buy|Stay renting|Rent nicer)/.test(s.name)) created.push(s.id);
-    const stay = all.find((s) => s.name.startsWith("Stay renting"))?.name ?? "";
+    const stay = created.find((s) => s.name.startsWith("Stay renting"))?.name ?? "";
 
     const print = page.getByRole("button", { name: "Print decision report" });
     await page.getByRole("checkbox", { name: stay }).check();
@@ -74,6 +71,6 @@ test("a decision report prints the comparison and hides the app", async ({ page,
     await expect(page.getByRole("button", { name: "Print decision report" })).toBeHidden();
     await expectNoViolations(page);
   } finally {
-    for (const id of created) await request.delete(`/api/scenarios/${id}`);
+    for (const s of created) await request.delete(`/api/scenarios/${s.id}`);
   }
 });
