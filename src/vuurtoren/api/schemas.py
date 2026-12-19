@@ -738,7 +738,11 @@ class SolveOut(ApiModel):
 
 
 class RetirementOut(ApiModel):
-    """/api/retirement. `fi_date` is the 4%-rule date from the same run, shown beside it."""
+    """/api/retirement.
+
+    `fi_date` is the retired plan's FI date (at the plan's SWR) on its expected path, the
+    deterministic run a report prints; the UI shows it beside the answer.
+    """
 
     retire_date: date | None
     achieved: float | None

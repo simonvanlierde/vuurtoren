@@ -415,21 +415,36 @@ export function useSolve() {
  * Exactly one of `at_date` / `probability`; sending both is a 400. */
 export type RetirementRequestBody = Schemas["RetirementRequest"];
 
-/** `fi_date` is the 4%-rule FI date from the same run — shown *beside* the solved date,
- * never instead of it. They answer different questions and routinely disagree. */
+/** `fi_date` is the retired plan's FI date (at the plan's SWR) on its expected path —
+ * shown *beside* the solved date, never instead of it. They answer different questions
+ * and routinely disagree. */
 export type RetirementResult = Schemas["RetirementOut"];
+
+/** Calls `onSaved` after a save writes the household. Every such mutation in this file
+ * invalidates every query in its `onSettled`, which runs before the mutation records
+ * success or failure; a computation invalidates nothing. So: a write is a mutation that
+ * invalidated, and it counts once it succeeds (a refused save changed nothing). Returns
+ * the unsubscribe, so it fits a `useEffect`. */
+export function onHouseholdSaved(client: QueryClient, onSaved: () => void): () => void {
+  let invalidated = false;
+  const queries = client.getQueryCache().subscribe((event) => {
+    if (event.type === "updated" && event.action.type === "invalidate") invalidated = true;
+  });
+  const mutations = client.getMutationCache().subscribe((event) => {
+    if (event.type !== "updated") return;
+    const { type } = event.action;
+    if (type !== "success" && type !== "error") return;
+    if (type === "success" && invalidated) onSaved();
+    invalidated = false;
+  });
+  return () => {
+    queries();
+    mutations();
+  };
+}
 
 /** Behind an explicit Run button only: this bisects over Monte Carlo projections and is
  * the most expensive thing in the app. */
-/** Calls `onSaved` whenever a save writes the household: every such mutation invalidates
- * every query (the `onSettled`s in this file), and nothing else does. Returns the
- * unsubscribe, so it fits a `useEffect`. */
-export function onHouseholdSaved(client: QueryClient, onSaved: () => void): () => void {
-  return client.getQueryCache().subscribe((event) => {
-    if (event.type === "updated" && event.action.type === "invalidate") onSaved();
-  });
-}
-
 export function useRetirement() {
   return useMutation({
     mutationFn: (body: RetirementRequestBody) => apiPost<RetirementResult>("retirement", body),

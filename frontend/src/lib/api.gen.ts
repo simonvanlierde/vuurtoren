@@ -351,9 +351,9 @@ export interface paths {
          * Run Retirement
          * @description Solve for a retirement date, or report the odds of one.
          *
-         *     The answer deliberately differs from `fire.fi_dates`: that is net worth crossing the
-         *     4%-rule `fire_number`, this is the simulated date with AOW timing, pension unlock and
-         *     Box 3 drag in play. Both travel back so the UI can show them side by side.
+         *     The answer deliberately differs from the FI date: that is net worth crossing the
+         *     `fire_number` at the plan's SWR, this is the simulated date with AOW timing, pension
+         *     unlock and Box 3 drag in play. Both travel back so the UI can show them side by side.
          */
         post: operations["run_retirement_api_retirement_post"];
         delete?: never;
@@ -2425,7 +2425,10 @@ export interface components {
         };
         /**
          * RetirementOut
-         * @description /api/retirement. `fi_date` is the 4%-rule date from the same run, shown beside it.
+         * @description /api/retirement.
+         *
+         *     `fi_date` is the retired plan's FI date (at the plan's SWR) on its expected path, the
+         *     deterministic run a report prints; the UI shows it beside the answer.
          */
         RetirementOut: {
             /** Retire Date */

@@ -1159,7 +1159,7 @@
     "/api/retirement": {
       "post": {
         "summary": "Run Retirement",
-        "description": "Solve for a retirement date, or report the odds of one.\n\nThe answer deliberately differs from `fire.fi_dates`: that is net worth crossing the\n4%-rule `fire_number`, this is the simulated date with AOW timing, pension unlock and\nBox 3 drag in play. Both travel back so the UI can show them side by side.",
+        "description": "Solve for a retirement date, or report the odds of one.\n\nThe answer deliberately differs from the FI date: that is net worth crossing the\n`fire_number` at the plan's SWR, this is the simulated date with AOW timing, pension\nunlock and Box 3 drag in play. Both travel back so the UI can show them side by side.",
         "operationId": "run_retirement_api_retirement_post",
         "requestBody": {
           "content": {
@@ -5852,7 +5852,7 @@
           "converged"
         ],
         "title": "RetirementOut",
-        "description": "/api/retirement. `fi_date` is the 4%-rule date from the same run, shown beside it."
+        "description": "/api/retirement.\n\n`fi_date` is the retired plan's FI date (at the plan's SWR) on its expected path, the\ndeterministic run a report prints; the UI shows it beside the answer."
       },
       "RetirementRequest": {
         "properties": {

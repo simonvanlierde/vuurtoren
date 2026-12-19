@@ -265,9 +265,9 @@ def _month_index(start: date, at: date) -> int:
 def run_retirement(body: RetirementRequest, session: SessionDep) -> dict[str, Any]:
     """Solve for a retirement date, or report the odds of one.
 
-    The answer deliberately differs from `fire.fi_dates`: that is net worth crossing the
-    4%-rule `fire_number`, this is the simulated date with AOW timing, pension unlock and
-    Box 3 drag in play. Both travel back so the UI can show them side by side.
+    The answer deliberately differs from the FI date: that is net worth crossing the
+    `fire_number` at the plan's SWR, this is the simulated date with AOW timing, pension
+    unlock and Box 3 drag in play. Both travel back so the UI can show them side by side.
     """
     if (body.at_date is None) == (body.probability is None):
         raise HTTPException(status_code=400, detail="send exactly one of at_date or probability")

@@ -4,7 +4,8 @@
  * reports the odds. Behind an explicit Run button: this is the most expensive thing in
  * the app, a bisection over thousands of Monte Carlo paths.
  *
- * The readout deliberately shows the solved date *and* the 4%-rule FI date. They answer
+ * The readout deliberately shows the solved date *and* the FI date (at the plan's SWR, on
+ * the retired plan's expected path). They answer
  * different questions and usually disagree; showing one while the user assumes the other
  * would be worse than showing neither. */
 
