@@ -671,3 +671,45 @@ def test_a_salary_share_counts_only_the_income_that_stops() -> None:
     assert [c.new_amount_monthly for c in changes] == [
         (Decimal(2500) * _level(plan, 120)).quantize(Decimal("0.01"))
     ]
+
+
+def _salary_change(on: date, amount: str) -> Milestone:
+    return Milestone(
+        id=8,
+        household_id=1,
+        label="change",
+        on_date=on,
+        params=IncomeChange(cash_flow_id=1, new_amount_monthly=Decimal(amount)),
+    )
+
+
+@pytest.mark.parametrize(
+    ("linked", "changes"),
+    [
+        (False, []),
+        (True, []),
+        (True, [_salary_change(date(2028, 1, 1), "8000")]),
+        (False, [_salary_change(date(2028, 1, 1), "8000")]),
+        (True, [_salary_change(date(2030, 1, 1), "0")]),
+    ],
+    ids=["fixed", "linked", "raise-linked", "raise-fixed", "cut-to-zero"],
+)
+def test_a_share_pays_that_share_of_what_the_plan_pays(
+    linked: bool,  # noqa: FBT001  # a parametrize column
+    changes: list[Milestone],
+) -> None:
+    """Half of the salary is half of what the plan itself pays the month after stopping.
+
+    Read from the engine's own flow state, so a stored raise or cut before retiring
+    counts, and a fixed salary is not inflated a second time.
+    """
+    base = _plan()
+    salary = base.cash_flows[0].model_copy(update={"inflation_linked": linked})
+    plan = replace(base, cash_flows=[salary, *base.cash_flows[1:]], milestones=changes)
+    month = 120
+    retired = retire_at(
+        plan, month, person_ids=[1], residual_monthly=Decimal(0), residual_share=Decimal("0.5")
+    )
+    paid = project(retired).flow_totals["income"][month + 2]
+    planned = project(plan).flow_totals["income"][month + 2]
+    assert paid == pytest.approx(planned / 2, abs=0.01)

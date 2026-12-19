@@ -33,6 +33,7 @@ from .domain import (
 from .engine import (
     closing_year,
     flow_active,
+    flow_amounts_after,
     monthly_inflation_rate,
     pays_before,
     project,
@@ -380,12 +381,12 @@ def retire_at(
     Each owned income flow ends in the retirement month, like a `Retire` milestone, so a
     stored IncomeChange firing later cannot bring it back. Its continuation is a
     synthetic copy that starts the month after, with an `IncomeChange` setting it to the
-    flow's share of the residual (shares keep their relative sizes). The residual is in
-    today's euros when they stop: each share is scaled by the price level of the
-    retirement month, then an inflation-linked share keeps growing with prices and a
-    fixed one stays flat, as the income itself would. `residual_share`, when given,
-    replaces `residual_monthly` with a fraction of the income that stops, so the base is
-    exactly the flows retired here (not an AOW that starts later).
+    flow's share of the residual, split by what each flow pays then (`flow_amounts_after`,
+    so stored raises and cuts count). `residual_monthly` is in today's euros when they
+    stop; from there an inflation-linked share keeps growing with prices and a fixed one
+    stays flat, as the income itself would. `residual_share`, when given, replaces it
+    with a fraction of what the stopping flows pay then, so the base is exactly the flows
+    retired here (not an AOW that starts later, nor a salary already cut).
     `residual_monthly=0` is full retirement and a positive figure is baristaFIRE, one
     code path rather than two; joint flows keep flowing, and so does owned income whose
     first payment falls in or after the retirement month (their own AOW). A flow that
@@ -422,12 +423,20 @@ def retire_at(
         and pays_before(f, on_date)
         and (f.end_date is None or f.end_date >= on_date)
     ]
-    total = sum((f.amount_monthly for f in owned), Decimal(0))
+    # What each stopping flow pays from the month after, in this month's euros, with the
+    # stored raises, cuts and stops before it: the engine's own flow state, replayed.
+    paying = flow_amounts_after(plan, month_index)
+    weight = {f.id: Decimal(paying[f.id]) for f in owned}
+    total = sum(weight.values(), Decimal(0))
     if total <= 0:
         return plan
-    factor = residual_share if residual_share is not None else residual_monthly / total
-    # An IncomeChange is quoted in the euros of its month; the residual is in today's.
+    # A share is of what the plan pays then, already in this month's euros. An amount is
+    # in today's euros, split by those payments and scaled to this month's euros, since
+    # an IncomeChange is quoted in the euros of its month.
     price_level = Decimal((1.0 + monthly_inflation_rate(plan.assumptions)) ** month_index)
+    factor = (
+        residual_share if residual_share is not None else residual_monthly * price_level / total
+    )
     # Synthetic ids: negative, so they exist only inside this candidate plan.
     residual = {
         f.id: f.model_copy(update={"id": -(i + 1), "start_date": after})
@@ -444,9 +453,7 @@ def retire_at(
             on_date=on_date,
             params=IncomeChange(
                 cash_flow_id=residual[f.id].id,
-                new_amount_monthly=(f.amount_monthly * factor * price_level).quantize(
-                    Decimal("0.01")
-                ),
+                new_amount_monthly=(weight[f.id] * factor).quantize(Decimal("0.01")),
             ),
         )
         for i, f in enumerate(owned)

@@ -20,6 +20,7 @@ from vuurtoren.engine.calendar import (
     _month_after,
     _month_starts,
     _parse_age_override,
+    monthly_inflation_rate,
     projection_months,
 )
 from vuurtoren.engine.metrics import FireMetrics, _fire_metrics, _first_hit
@@ -128,17 +129,6 @@ class Projection:
 def _index_inflation(assumptions: Assumptions) -> float | None:
     """The rate tax allowances are indexed by, or None when indexing is off."""
     return assumptions.inflation if assumptions.index_tax_allowances else None
-
-
-def monthly_inflation_rate(assumptions: Assumptions) -> float:
-    """The monthly price-level change behind `inflation_factor`.
-
-    Geometric, unlike `fixed_returns`, and deliberately so: inflation is a year-on-year
-    price-level change (what CBS and the ECB publish), so a 2% assumption has to deliver
-    exactly 2% over twelve months. A nominal rate like `return_assumption` is a
-    different kind of number and compounds past its own headline figure.
-    """
-    return (1.0 + assumptions.inflation) ** (1 / 12) - 1.0
 
 
 def project(

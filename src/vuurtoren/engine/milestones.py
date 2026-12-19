@@ -29,7 +29,8 @@ from vuurtoren.domain import (
     needs_owner,
     pension_label,
 )
-from vuurtoren.engine.calendar import _age_on, pays_before
+from vuurtoren.engine.calendar import _age_on, monthly_inflation_rate, pays_before
+from vuurtoren.engine.state import _FlowState
 from vuurtoren.engine.tax_year import _book_moves
 from vuurtoren.mortgage import annuity_payment
 from vuurtoren.sweep import sellable_accounts
@@ -107,6 +108,34 @@ def check_milestones(plan: PlanInput) -> None:
     _schedule_milestones(cast("_Run", run))
 
 
+def _fire_month(milestone: Milestone, people_by_id: dict[int, Person], window: str) -> date:
+    """The month a milestone fires: its date's month, or when the person turns `age_years`.
+
+    `window` names the projection window in an out-of-range error.
+    """
+    if milestone.on_date is not None:
+        return milestone.on_date.replace(day=1)
+    if milestone.age_person_id is not None and milestone.age_years is not None:
+        person = people_by_id.get(milestone.age_person_id)
+        if person is None:
+            msg = (
+                f"milestone {milestone.label!r} is timed on the age of unknown "
+                f"person {milestone.age_person_id}"
+            )
+            raise ValueError(msg)
+        year = person.birth_date.year + milestone.age_years
+        if not MINYEAR <= year <= MAXYEAR:
+            # date() would raise OverflowError past a C long, which is no plan error.
+            msg = (
+                f"milestone {milestone.label!r} fires at age {milestone.age_years}, "
+                f"outside the projection window {window}"
+            )
+            raise ValueError(msg)
+        return date(year, person.birth_date.month, 1)
+    msg = f"milestone {milestone.label!r} has neither on_date nor age-based timing"
+    raise ValueError(msg)
+
+
 def _schedule_milestones(run: _Run) -> list[tuple[date, Milestone]]:
     """Resolve every milestone to the month it fires; fail on anything unmodellable.
 
@@ -123,28 +152,7 @@ def _schedule_milestones(run: _Run) -> list[tuple[date, Milestone]]:
     flows_by_id = {f.id: f for f in plan.cash_flows}
     milestone_fires: list[tuple[date, Milestone]] = []
     for milestone in plan.milestones:
-        if milestone.on_date is not None:
-            fire = milestone.on_date.replace(day=1)
-        elif milestone.age_person_id is not None and milestone.age_years is not None:
-            person = run.people_by_id.get(milestone.age_person_id)
-            if person is None:
-                msg = (
-                    f"milestone {milestone.label!r} is timed on the age of unknown "
-                    f"person {milestone.age_person_id}"
-                )
-                raise ValueError(msg)
-            year = person.birth_date.year + milestone.age_years
-            if not MINYEAR <= year <= MAXYEAR:
-                # date() would raise OverflowError past a C long, which is no plan error.
-                msg = (
-                    f"milestone {milestone.label!r} fires at age {milestone.age_years}, "
-                    f"outside the projection window {plan.start} to {calc_months[-1]}"
-                )
-                raise ValueError(msg)
-            fire = date(year, person.birth_date.month, 1)
-        else:
-            msg = f"milestone {milestone.label!r} has neither on_date nor age-based timing"
-            raise ValueError(msg)
+        fire = _fire_month(milestone, run.people_by_id, f"{plan.start} to {calc_months[-1]}")
         if fire < plan.start.replace(day=1) and isinstance(milestone.params, Rebalance):
             continue
         if fire < plan.start.replace(day=1) or fire > calc_months[-1]:
@@ -290,29 +298,71 @@ def _fire_milestone(run: _Run, milestone: Milestone, when: date, inflation_facto
         _receive_lump_sum(run, params, on)
     elif isinstance(params, LumpSumOut):
         run.balances[run.cash_id] -= float(params.amount)
-    elif isinstance(params, IncomeChange | ExpenseChange | ContributionChange):
-        # Takes effect from the next month: this month's flows already ran in steps 1-3.
-        # The new amount is quoted in this month's euros.
-        run.flows.change(params.cash_flow_id, params.new_amount_monthly, inflation_factor)
+    elif isinstance(params, IncomeChange | ExpenseChange | ContributionChange | Retire):
+        _fire_on_flows(run.flows, run.plan.cash_flows, params, when, inflation_factor)
     elif isinstance(params, ExtraRepayment):
         # Runs from here until the mortgage is gone. Deliberately additive, so a second
         # milestone raises the amount rather than replacing it — two "aflossen more"
         # decisions compose the way a user would expect.
         run.home.extra_repayment += float(params.monthly_amount)
-    elif isinstance(params, Retire):
-        run.flows.stopped.update(
+    elif isinstance(params, SellProperty):
+        _sell_property(run, milestone, params, when)
+    elif isinstance(params, Rebalance):
+        _rebalance(run, milestone, params, when)
+
+
+def _fire_on_flows(
+    flows: _FlowState,
+    cash_flows: list[CashFlow],
+    params: IncomeChange | ExpenseChange | ContributionChange | Retire,
+    when: date,
+    inflation_factor: float,
+) -> None:
+    """The milestones that move cash flow amounts, applied to `flows`."""
+    if isinstance(params, Retire):
+        flows.stopped.update(
             f.id
-            for f in run.plan.cash_flows
+            for f in cash_flows
             if f.kind is CashFlowKind.INCOME
             and f.owner_person_id == params.person_id
             # Income first paying this month or later (their own AOW) is not a job they
             # leave; this month's flows already ran, so the stop takes effect from the next.
             and pays_before(f, when)
         )
-    elif isinstance(params, SellProperty):
-        _sell_property(run, milestone, params, when)
-    elif isinstance(params, Rebalance):
-        _rebalance(run, milestone, params, when)
+    else:
+        # Takes effect from the next month: this month's flows already ran in steps 1-3.
+        # The new amount is quoted in this month's euros.
+        flows.change(params.cash_flow_id, params.new_amount_monthly, inflation_factor)
+
+
+def flow_amounts_after(plan: PlanInput, month_index: int) -> dict[int, float]:
+    """Each cash flow's monthly amount after `month_index`, as the engine pays it.
+
+    Quoted in the euros of `month_index`, as a change milestone firing then would be.
+    Replays the stored changes and Retires that fire up to and including that month
+    through the engine's own `_FlowState`, so a raise, a cut or a stop counts. A
+    milestone the engine would refuse is skipped here; the projection refuses it.
+    """
+    people = {p.id: p for p in plan.people}
+    step = 1.0 + monthly_inflation_rate(plan.assumptions)
+    start = plan.start.year * 12 + plan.start.month - 1
+    fires: list[tuple[int, date, Milestone]] = []
+    for m in plan.milestones:
+        if not isinstance(m.params, IncomeChange | ExpenseChange | ContributionChange | Retire):
+            continue
+        try:
+            fire = _fire_month(m, people, "")
+        except ValueError:
+            continue
+        index = fire.year * 12 + fire.month - 1 - start
+        if 0 <= index <= month_index:
+            fires.append((index, fire, m))
+    flows = _FlowState.initial(plan.cash_flows)
+    # Month by month, and within a month in list order, as the engine fires them.
+    for index, fire, m in sorted(fires, key=lambda x: x[0]):
+        params = cast("IncomeChange | ExpenseChange | ContributionChange | Retire", m.params)
+        _fire_on_flows(flows, plan.cash_flows, params, fire, step**index)
+    return {f.id: flows.amount(f, step**month_index) for f in plan.cash_flows}
 
 
 def _change_residence(run: _Run, params: ChangeTaxResidence) -> None:

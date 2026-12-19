@@ -27,8 +27,10 @@ All notable changes to vuurtoren are listed here. The format follows
 - The income kept after stopping early is read in today's euros when you stop, whether
   the income it replaces is inflation-linked or fixed. Before, a 50 % residual in 2036 was
   worth about 41 %.
-- "% of salary" after stopping early is a share of the income that actually stops: an
-  owned AOW that starts later no longer inflates it (50 % once paid 65 % of the salary).
+- "% of salary" after stopping early is a share of what the stopping income actually pays
+  then, with any raise or cut before it: an owned AOW that starts later no longer counts
+  (50 % once paid 65 % of the salary), and a fixed salary is not inflated a second time.
+  The field stops at 100 % and starts from zero when its unit changes.
 
 ## [0.4.0] - 2026-12-12
 
