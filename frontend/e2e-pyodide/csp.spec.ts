@@ -20,7 +20,7 @@ test("the worker refuses a fetch the page policy does not allow", async ({ page 
   page.on("worker", (w) => w.on("console", collect));
   const workerEvent = page.waitForEvent("worker");
   await page.goto("/");
-  await page.getByRole("button", { name: /start the demo/i }).click();
+  await page.getByRole("button", { name: "Try the example" }).click();
   const worker = await workerEvent;
   // The boot itself must not trip the policy: every request it makes is allowed. A blocked
   // boot request usually stalls the boot, so stop at the first violation and name it.

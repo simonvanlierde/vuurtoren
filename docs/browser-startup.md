@@ -41,7 +41,7 @@ the wheel hashes verify the files it receives.
    };
    ```
 
-3. Start the demo. `wheel` follows package installation; `seed` begins household creation
+3. Click Try the example. `wheel` follows package installation; `seed` begins household creation
    and app imports. `ready` means the worker can serve requests. The first rendered plan
    also needs those requests and its React chunks, so record that separately.
 4. Reload and repeat the console setup for each warm run. Keep the browser context and

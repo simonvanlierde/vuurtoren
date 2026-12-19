@@ -2000,7 +2000,7 @@ msgid "demo.gate.network"
 msgstr "Your browser''s Network tab shows it: requests go only to this site and cdn.jsdelivr.net, and none carries your numbers."
 
 msgid "demo.gate.start"
-msgstr "Start the demo"
+msgstr "Try the example"
 
 msgid "demo.gate.loading.runtime"
 msgstr "Starting the engine. That takes a few seconds, on every visit…"
@@ -2015,10 +2015,25 @@ msgid "demo.gate.loading.seed"
 msgstr "Preparing the example household…"
 
 msgid "demo.gate.error"
-msgstr "Could not start the demo. The compiled Python packages download from cdn.jsdelivr.net, so check your connection, then try again."
+msgstr "Could not start vuurtoren. The compiled Python packages download from cdn.jsdelivr.net, so check your connection, then try again."
 
-msgid "demo.gate.retry"
-msgstr "Try again"
+msgid "demo.gate.resetError"
+msgstr "vuurtoren started, but could not clear the example household. Pick a way in to try again."
+
+msgid "settings.import.createFirst"
+msgstr "An import fills a household, so create one first. Restoring your own vuurtoren export needs no household: use Import JSON… below."
+
+msgid "demo.gate.loading.empty"
+msgstr "Preparing an empty household…"
+
+msgid "demo.gate.keep"
+msgstr "Your household is gone when you close or reload the tab, so export it to a file from Settings. Next time, start with your own numbers and import that file in Settings."
+
+msgid "demo.gate.import"
+msgstr "Import from a budget app"
+
+msgid "demo.gate.empty"
+msgstr "Start with my own numbers"
 
 msgid "demo.exampleData"
 msgstr "Example household, not yours."

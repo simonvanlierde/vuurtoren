@@ -6,7 +6,7 @@ import { expect, test } from "@playwright/test";
 test("start empty, then import a saved export", async ({ page }) => {
   test.setTimeout(240_000);
   await page.goto("/#settings");
-  await page.getByRole("button", { name: /start the demo/i }).click();
+  await page.getByRole("button", { name: "Try the example" }).click();
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Voorbeeldhuishouden", {
     timeout: 150_000,
   });

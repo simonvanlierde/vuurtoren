@@ -136,7 +136,9 @@ function HouseholdSection({ household }: { household: Household }) {
   );
 }
 
-function CreateHouseholdSection() {
+/** `importing`: the start screen's import path landed here, so the name field takes focus
+ * and a line says why a household comes first. */
+function CreateHouseholdSection({ importing }: { importing: boolean }) {
   const t = useT();
   const create = householdApi.useCreate();
   const [name, setName] = useState("");
@@ -163,6 +165,8 @@ function CreateHouseholdSection() {
         label={t("settings.household.name")}
         value={name}
         onChange={setName}
+        autoFocus={importing}
+        hint={importing ? t("settings.import.createFirst") : undefined}
         required
         error={errors.fields.name}
       />
@@ -425,6 +429,7 @@ export function SettingsView() {
   const people = usePeople();
   const meta = useMeta();
   const household = households.data?.[0];
+  const importing = useRawHash() === "#settings/import";
 
   return (
     <div className="max-w-2xl space-y-8 p-4 sm:p-8">
@@ -501,7 +506,9 @@ export function SettingsView() {
         )}
       </div>
 
-      {households.data && households.data.length === 0 && <CreateHouseholdSection />}
+      {households.data && households.data.length === 0 && (
+        <CreateHouseholdSection importing={importing} />
+      )}
       {household && (
         <>
           <HouseholdSection key={household.id} household={household} />
@@ -510,7 +517,7 @@ export function SettingsView() {
       )}
 
       <BackupSection household={household} />
-      {household && <ImportBudgetSection household={household} />}
+      {household && <ImportBudgetSection household={household} focusHeading={importing} />}
 
       {meta.data && (
         <footer className="text-xs text-ink-navy/70 dark:text-paper/60">

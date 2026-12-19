@@ -34,8 +34,9 @@ the engine and its other dependencies come from the site itself. You keep
 your work by exporting a JSON file and importing it back. Live price refresh is the one
 thing it can't do without a server.
 
-**[Try the demo in your browser →](https://simonvanlierde.com/vuurtoren/)** It runs a
-made-up example household, and the first start downloads about 20 MB.
+**[Try it in your browser →](https://simonvanlierde.com/vuurtoren/)** Start from a made-up
+example household, an empty one, or an Actual Budget export. The first start downloads
+about 20 MB.
 
 ## Quick start
 

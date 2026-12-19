@@ -10,7 +10,7 @@ const FIXTURE = fileURLToPath(
 test("an Actual export is previewed, mapped and imported in wasm", async ({ page, baseURL }) => {
   test.setTimeout(400_000);
   await page.goto("/#settings");
-  await page.getByRole("button", { name: /start the demo/i }).click();
+  await page.getByRole("button", { name: "Try the example" }).click();
   await expect(page.getByLabel("Name", { exact: true })).not.toHaveValue("", { timeout: 150_000 });
 
   const hosts = new Set<string>();

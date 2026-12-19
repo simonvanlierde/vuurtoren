@@ -21,7 +21,7 @@ test("the demo household retires, draws down and shows the natively pinned FI mo
   await page.clock.setFixedTime(new Date(year, fixture.getMonth(), fixture.getDate(), 12));
 
   await page.goto("/#real=1");
-  await page.getByRole("button", { name: /start the demo/i }).click();
+  await page.getByRole("button", { name: "Try the example" }).click();
 
   const [fiYear, fiMonth] = expected.fi_month.split("-").map(Number);
   const shift = year - fixture.getFullYear();

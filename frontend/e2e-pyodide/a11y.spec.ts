@@ -30,7 +30,7 @@ for (const colorScheme of ["light", "dark"] as const) {
         colorScheme === "dark" ? /\bdark\b/ : /^(?!.*\bdark\b)/,
       );
       await expectNoViolations(page);
-      await page.getByRole("button", { name: /start the demo/i }).click();
+      await page.getByRole("button", { name: "Try the example" }).click();
       await expect(page.getByText(/\d+ tax figures with source/i).first()).toBeVisible({
         timeout: 150_000,
       });
@@ -74,7 +74,7 @@ test.describe("Browser demo accessibility — Dutch", () => {
     test.setTimeout(180_000);
     await page.goto("/");
     await expect(page.locator("html")).toHaveAttribute("lang", "nl");
-    await page.getByRole("button", { name: /start de demo/i }).click();
+    await page.getByRole("button", { name: "Probeer het voorbeeld" }).click();
     await expect(page.locator("dd.text-2xl").first()).toHaveText(/[1-9]/, { timeout: 150_000 });
     await expectNoViolations(page);
 

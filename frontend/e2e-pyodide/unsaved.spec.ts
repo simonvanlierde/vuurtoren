@@ -3,7 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 // The browser build keeps everything in memory, so a reload loses every edit since the
 // last export. The page asks before it lets that happen, and only then.
 async function boot(page: Page) {
-  await page.getByRole("button", { name: /start the demo/i }).click();
+  await page.getByRole("button", { name: "Try the example" }).click();
   await expect(page.getByLabel("Name", { exact: true })).not.toHaveValue("", { timeout: 150_000 });
 }
 

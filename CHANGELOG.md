@@ -6,6 +6,13 @@ All notable changes to vuurtoren are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The browser build's start screen offers three ways in: try the example, start with your
+  own numbers in an empty household, or import from a budget app (Actual Budget today). It
+  also says that nothing is kept when the tab closes, and that an export is how you keep
+  your data.
+
 ## [0.4.0] - 2026-12-12
 
 ### Upgrading
