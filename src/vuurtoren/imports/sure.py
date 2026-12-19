@@ -111,8 +111,8 @@ class _Totals:
         self.sums: dict[_Key, Decimal] = {}
         self.spans: dict[str, tuple[date, date]] = {}
         """First and last day with a counted row, per account."""
-        self.currencies: dict[str, set[str]] = {}
-        """Codes of counted rows, per account."""
+        self.currencies: dict[tuple[str, date], set[str]] = {}
+        """Codes of counted rows, per account and month."""
 
     def add(self, record: dict[str, Any]) -> None:
         kind = _text(record, "type", "line", optional=True)
@@ -163,15 +163,22 @@ class _Totals:
                 msg = "A split line in a transaction is not an object."
                 raise ExportFileError(msg)
             kind = _text(part, "kind", "Transaction", optional=True) or "standard"
-            if part.get("excluded") is True or kind in _NOT_SPENDING:
-                continue
+            excluded = part.get("excluded")
+            if excluded is not None and not isinstance(excluded, bool):
+                msg = "A transaction has an excluded that is not true or false."
+                raise ExportFileError(msg)
+            if part.get("amount") is None:
+                msg = "A transaction has no amount."
+                raise ExportFileError(msg)
             amount = _amount(part.get("amount"), "A transaction")
+            if excluded or kind in _NOT_SPENDING:
+                continue
             category = _text(part, "category_id", "Transaction", optional=True)
             key = (month_start(day), account, category, amount < 0)
             self.sums[key] = self.sums.get(key, Decimal(0)) + amount
             first, last = self.spans.get(account, (day, day))
             self.spans[account] = (min(first, day), max(last, day))
-            self.currencies.setdefault(account, set()).add(code)
+            self.currencies.setdefault((account, key[0]), set()).add(code)
 
 
 def read_sure_export(data: bytes, today: date | None = None) -> BudgetPreview:
@@ -209,8 +216,15 @@ def _lines(data: bytes) -> Iterator[dict[str, Any]]:
 
 def _text(data: dict[str, Any], field: str, record: str, *, optional: bool = False) -> Any:  # noqa: ANN401
     value = data.get(field)
-    if isinstance(value, str) or (optional and value is None):
+    if optional and value is None:
         return value
+    if isinstance(value, str):
+        try:
+            value.encode()  # a lone surrogate from a JSON escape cannot be sent back
+        except UnicodeEncodeError:
+            pass
+        else:
+            return value
     msg = f"The {field} of an {_NDJSON} {record} record is not text."
     raise ExportFileError(msg)
 
@@ -264,15 +278,17 @@ def _accounts(totals: _Totals) -> list[BudgetAccount]:
 def _preview(totals: _Totals, today: date) -> BudgetPreview:
     accounts = _accounts(totals)
     counted = {id_ for id_, a in totals.accounts.items() if a.reported}
-    codes = {a.currency for a in totals.accounts.values() if a.open}.union(
-        *(totals.currencies.get(id_, set()) for id_ in counted)
-    )
-    currency = ", ".join(sorted(codes - {"EUR"})) or None
+    codes = {a.currency for a in totals.accounts.values() if a.open}
     days = [day for id_ in counted if id_ in totals.spans for day in totals.spans[id_]]
     span = window(days, today)
     if span is None:
+        currency = ", ".join(sorted(codes - {"EUR"})) or None
         return BudgetPreview(None, None, None, 0, accounts, [], Decimal(0), Decimal(0), currency)
     first_month, last_month, months = span
+    for (account, month), found in totals.currencies.items():
+        if account in counted and first_month <= month <= last_month:
+            codes |= found
+    currency = ", ".join(sorted(codes - {"EUR"})) or None
     net: dict[str | None, Decimal] = {}
     loose = Decimal(0)
     for (month, account, category, inflow), total in totals.sums.items():

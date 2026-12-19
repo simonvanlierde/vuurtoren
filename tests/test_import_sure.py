@@ -296,6 +296,12 @@ def test_a_currency_on_a_disabled_account_is_not_named() -> None:
     assert _read(**{"all.ndjson": _ndjson(accounts=accounts, transactions=rows)}).currency is None
 
 
+def test_a_currency_outside_the_window_is_not_named() -> None:
+    """A foreign row from before the months averaged does not touch the averages."""
+    rows = [*_transactions(), _tx("2025-03-04", "a1", "5.0", "c3", currency="USD")]
+    assert _read(**{"all.ndjson": _ndjson(transactions=rows)}).currency is None
+
+
 def test_foreign_currencies_are_named() -> None:
     """Amounts are not converted, so a currency other than EUR is reported."""
     accounts = [a | {"currency": "USD"} if a["id"] == "a4" else a for a in ACCOUNTS]
@@ -347,6 +353,12 @@ def _with_tx(**fields: Any) -> str:  # noqa: ANN401
         ({"all.ndjson": _ndjson(accounts=[ACCOUNTS[0] | {"currency": "€€€"}])}, "currency"),
         ({"all.ndjson": _ndjson(accounts=[ACCOUNTS[0] | {"name": 7}])}, "name"),
         ({"all.ndjson": _ndjson() + "{not json\n"}, "JSON"),
+        ({"all.ndjson": _ndjson(accounts=[ACCOUNTS[0] | {"name": "x\ud800"}])}, "name"),
+        ({"all.ndjson": _ndjson(accounts=[ACCOUNTS[0] | {"id": "\ud800"}])}, "id"),
+        ({"all.ndjson": _ndjson(categories=[CATEGORIES[2] | {"name": "\udfff"}])}, "name"),
+        ({"all.ndjson": _with_tx(amount=None)}, "amount"),
+        ({"all.ndjson": _with_tx(split_lines=[{"amount": None, "kind": "standard"}])}, "amount"),
+        ({"all.ndjson": _with_tx(excluded="true")}, "excluded"),
         ({"all.ndjson": _ndjson() + '{"type":["x"],"data":{}}\n'}, "type"),
         ({"all.ndjson": _ndjson(accounts=[ACCOUNTS[0] | {"status": ["active"]}])}, "status"),
         ({"all.ndjson": _ndjson(accounts=[ACCOUNTS[0] | {"status": {}}])}, "status"),
