@@ -386,15 +386,16 @@ def retire_at(
     stop; from there an inflation-linked share keeps growing with prices and a fixed one
     stays flat, as the income itself would. `residual_share`, when given, replaces it
     with a fraction of what the stopping flows pay then, so the base is exactly the flows
-    retired here (not an AOW that starts later, nor a salary already cut).
+    retired here (not an AOW that starts later, nor a salary already cut). A flow
+    that pays nothing then (a sabbatical) still ends, so it cannot resume.
     `residual_monthly=0` is full retirement and a positive figure is baristaFIRE, one
     code path rather than two; joint flows keep flowing, and so does owned income whose
     first payment falls in or after the retirement month (their own AOW). A flow that
     ended before it is left alone, and so is one a stored `Retire` already stopped by
     then: the engine stops it by id at runtime, so its residual copy would otherwise pay
     again. A stored `Retire` after the
-    retirement month ends the person's residual in its month. Nothing to retire from
-    returns the plan untouched rather than dividing by zero.
+    retirement month ends the person's residual in its month. With no owned income to
+    stop, the plan comes back untouched.
 
     `PlanInput` carries `start`, not a month list, so the date is arithmetic: no
     projection happens here, which matters because this runs on every bisection step.
@@ -423,13 +424,17 @@ def retire_at(
         and pays_before(f, on_date)
         and (f.end_date is None or f.end_date >= on_date)
     ]
+    if not owned:
+        return plan
     # What each stopping flow pays from the month after, in this month's euros, with the
     # stored raises, cuts and stops before it: the engine's own flow state, replayed.
     paying = flow_amounts_after(plan, month_index)
     weight = {f.id: Decimal(paying[f.id]) for f in owned}
     total = sum(weight.values(), Decimal(0))
-    if total <= 0:
-        return plan
+    if total <= 0 and residual_share is None:
+        # Nothing pays when they stop (a sabbatical cut to 0): the flows still end, a
+        # share of nothing stays 0, and an amount goes all on the first flow.
+        weight[owned[0].id] = total = Decimal(1)
     # A share is of what the plan pays then, already in this month's euros. An amount is
     # in today's euros, split by those payments and scaled to this month's euros, since
     # an IncomeChange is quoted in the euros of its month.

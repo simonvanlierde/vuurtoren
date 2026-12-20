@@ -713,3 +713,29 @@ def test_a_share_pays_that_share_of_what_the_plan_pays(
     paid = project(retired).flow_totals["income"][month + 2]
     planned = project(plan).flow_totals["income"][month + 2]
     assert paid == pytest.approx(planned / 2, abs=0.01)
+
+
+@pytest.mark.parametrize(("residual", "share"), [("1000", None), ("0", "0.5")])
+def test_retiring_during_a_sabbatical_stops_the_salary_for_good(
+    residual: str, share: str | None
+) -> None:
+    """A salary cut to 0 that resumes later is still the person's income to stop.
+
+    Nothing pays when they stop, so a share of it is 0 and an amount still pays in full;
+    the resumed salary never comes back either way.
+    """
+    sabbatical = _salary_change(date(2030, 1, 1), "0")
+    back = _salary_change(date(2040, 1, 1), "5000").model_copy(update={"id": 9})
+    plan = replace(_plan(), milestones=[sabbatical, back])
+    month = 120
+    retired = retire_at(
+        plan,
+        month,
+        person_ids=[1],
+        residual_monthly=Decimal(residual),
+        residual_share=None if share is None else Decimal(share),
+    )
+    income = project(retired).flow_totals["income"]
+    # Index 0 is the opening position, so calc month k is index k + 1.
+    for k in (month + 1, _month_of(plan, date(2045, 1, 1))):
+        assert income[k + 1] == pytest.approx(float(Decimal(residual) * _level(plan, k)), abs=0.02)
