@@ -1,6 +1,7 @@
 """The projection endpoints: project, solve, retirement, sweep and sensitivity."""
 
 import secrets
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from typing import TYPE_CHECKING, Any
 
@@ -34,6 +35,7 @@ from vuurtoren.solve import (
     NetWorthAt,
     SuccessAtLeast,
     baseline_monthly,
+    retire_on,
     retirement_success,
     solve,
     solve_retirement,
@@ -195,6 +197,14 @@ def run_projection(body: ProjectRequest, session: SessionDep) -> dict[str, Any]:
         returns = historical_returns(seed)
     plan, tax_overrides = planned(session, body)
     with plan_errors_as_400():
+        if body.retire is not None:
+            plan = retire_on(
+                plan,
+                _month_index(body.start, body.retire.at_date),
+                person_ids=body.retire.person_ids,
+                residual_monthly=body.retire.residual_monthly,
+                residual_share=body.retire.residual_share,
+            )
         projection = project(
             plan, n_runs=n_runs, seed=seed, returns=returns, tax_overrides=tax_overrides
         )
@@ -247,13 +257,18 @@ def run_solve(body: SolveRequest, session: SessionDep) -> dict[str, Any]:
     }
 
 
+def _month_index(start: date, at: date) -> int:
+    """Months from the projection's start month to `at`'s month."""
+    return (at.year - start.year) * 12 + (at.month - start.month)
+
+
 @router.post("/api/retirement", response_model=RetirementOut, response_class=JSONResponse)
 def run_retirement(body: RetirementRequest, session: SessionDep) -> dict[str, Any]:
     """Solve for a retirement date, or report the odds of one.
 
-    The answer deliberately differs from `fire.fi_dates`: that is net worth crossing the
-    4%-rule `fire_number`, this is the simulated date with AOW timing, pension unlock and
-    Box 3 drag in play. Both travel back so the UI can show them side by side.
+    The answer deliberately differs from the FI date: that is net worth crossing the
+    `fire_number` at the plan's SWR, this is the simulated date with AOW timing, pension
+    unlock and Box 3 drag in play. Both travel back so the UI can show them side by side.
     """
     if (body.at_date is None) == (body.probability is None):
         raise HTTPException(status_code=400, detail="send exactly one of at_date or probability")
@@ -264,14 +279,12 @@ def run_retirement(body: RetirementRequest, session: SessionDep) -> dict[str, An
     n_runs = body.n_runs
     with plan_errors_as_400():
         if body.at_date is not None:
-            at_month = (body.at_date.year - body.start.year) * 12 + (
-                body.at_date.month - body.start.month
-            )
             result = retirement_success(
                 plan,
-                at_month=at_month,
+                at_month=_month_index(body.start, body.at_date),
                 person_ids=body.person_ids,
                 residual_monthly=body.residual_monthly,
+                residual_share=body.residual_share,
                 n_runs=n_runs,
                 tax_overrides=tax_overrides,
             )
@@ -283,6 +296,7 @@ def run_retirement(body: RetirementRequest, session: SessionDep) -> dict[str, An
                 plan,
                 person_ids=body.person_ids,
                 residual_monthly=body.residual_monthly,
+                residual_share=body.residual_share,
                 probability=probability,
                 n_runs=n_runs,
                 tax_overrides=tax_overrides,

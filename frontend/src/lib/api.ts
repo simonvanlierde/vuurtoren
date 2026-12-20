@@ -5,12 +5,22 @@
  */
 import {
   keepPreviousData,
+  type QueryClient,
   useMutation,
   useQueries,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
 import type { components } from "./api.gen";
+
+declare module "@tanstack/react-query" {
+  interface Register {
+    mutationMeta: { writes?: true };
+  }
+}
+
+/** The tag on every mutation that writes the household (`onHouseholdSaved` reads it). */
+export const WRITES = { writes: true } as const;
 
 type Schemas = components["schemas"];
 
@@ -198,6 +208,7 @@ function makeCrudHooks<TIn, TOut>(path: string) {
     const queryClient = useQueryClient();
     return useMutation({
       mutationFn: (body: TIn) => apiPost<TOut>(path, body),
+      meta: WRITES,
       onSettled: () => queryClient.invalidateQueries(),
     });
   }
@@ -206,6 +217,7 @@ function makeCrudHooks<TIn, TOut>(path: string) {
     const queryClient = useQueryClient();
     return useMutation({
       mutationFn: ({ id, body }: { id: number; body: TIn }) => apiPut<TOut>(`${path}/${id}`, body),
+      meta: WRITES,
       onSettled: () => queryClient.invalidateQueries(),
     });
   }
@@ -214,6 +226,7 @@ function makeCrudHooks<TIn, TOut>(path: string) {
     const queryClient = useQueryClient();
     return useMutation({
       mutationFn: (id: number) => apiDelete(`${path}/${id}`),
+      meta: WRITES,
       onSettled: () => queryClient.invalidateQueries(),
     });
   }
@@ -308,6 +321,7 @@ export function useRefreshPrices() {
       apiPost<RefreshOutcome[]>(`refresh-prices?household_id=${householdId}`),
     // New prices move every account's latest value, so the projections too, not only
     // the price history.
+    meta: WRITES,
     onSettled: () => queryClient.invalidateQueries(),
   });
 }
@@ -319,6 +333,7 @@ export function useImportHousehold() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (doc: unknown) => apiPost<Schemas["ImportOut"]>("import", doc),
+    meta: WRITES,
     onSettled: () => queryClient.invalidateQueries(),
   });
 }
@@ -353,6 +368,7 @@ export function useApplyActual() {
   return useMutation({
     mutationFn: (body: ActualApplyIn) =>
       apiPost<Schemas["ActualApplied"]>("import/actual/apply", body),
+    meta: WRITES,
     onSettled: () => queryClient.invalidateQueries(),
   });
 }
@@ -364,6 +380,7 @@ export function useDeleteHouseholdAll() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (householdId: number) => apiDelete(`households/${householdId}/all`),
+    meta: WRITES,
     onSettled: () => queryClient.invalidateQueries(),
   });
 }
@@ -375,6 +392,7 @@ export function useRecordManualPrice() {
   return useMutation({
     mutationFn: (body: { account_id: number; date: string; price?: string; value?: string }) =>
       apiPost<PricePoint>("price-points/manual", body),
+    meta: WRITES,
     onSettled: () => queryClient.invalidateQueries(),
   });
 }
@@ -414,9 +432,20 @@ export function useSolve() {
  * Exactly one of `at_date` / `probability`; sending both is a 400. */
 export type RetirementRequestBody = Schemas["RetirementRequest"];
 
-/** `fi_date` is the 4%-rule FI date from the same run — shown *beside* the solved date,
- * never instead of it. They answer different questions and routinely disagree. */
+/** `fi_date` is the retired plan's FI date (at the plan's SWR) on its expected path —
+ * shown *beside* the solved date, never instead of it. They answer different questions
+ * and routinely disagree. */
 export type RetirementResult = Schemas["RetirementOut"];
+
+/** Calls `onSaved` after a save writes the household: a mutation tagged `WRITES` that
+ * succeeded. A refused save changed nothing, and a computation writes nothing. Returns
+ * the unsubscribe, so it fits a `useEffect`. */
+export function onHouseholdSaved(client: QueryClient, onSaved: () => void): () => void {
+  return client.getMutationCache().subscribe((event) => {
+    if (event.type === "updated" && event.action.type === "success" && event.mutation.meta?.writes)
+      onSaved();
+  });
+}
 
 /** Behind an explicit Run button only: this bisects over Monte Carlo projections and is
  * the most expensive thing in the app. */
@@ -588,6 +617,7 @@ export function useCreateScenario() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: ScenarioCreate) => apiPost<Scenario>("scenarios", body),
+    meta: WRITES,
     onSettled: () => queryClient.invalidateQueries(),
   });
 }

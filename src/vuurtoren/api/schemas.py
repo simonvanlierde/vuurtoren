@@ -282,8 +282,35 @@ class PlanRequestBase(ApiModel):
     """Inline scenario overrides, applied through `apply_scenario` and never persisted."""
 
 
-class ProjectRequest(PlanRequestBase):
-    """Request body for /api/project."""
+class ResidualIn(ApiModel):
+    """What the people who stop still earn: an amount or a share of what stops."""
+
+    residual_monthly: Annotated[domain.Amount, Field(ge=0)] = Decimal(0)
+    """Euros a month, in today's euros when they stop (see `solve.retire_at`). 0 is full
+    retirement; a positive figure is baristaFIRE."""
+    residual_share: Annotated[Decimal, Field(ge=0, le=1)] | None = None
+    """A fraction of the income that stops, in place of `residual_monthly`. The server
+    knows which income that is at the date, so the UI's "% of salary" sends this."""
+
+    @model_validator(mode="after")
+    def _one_residual(self) -> ResidualIn:
+        if self.residual_share is not None and self.residual_monthly != 0:
+            msg = "send residual_monthly or residual_share, not both"
+            raise ValueError(msg)
+        return self
+
+
+class RetireIn(ResidualIn):
+    """Stop the named people's income on a date, as /api/retirement tests it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    person_ids: list[domain.Id] = Field(min_length=1)
+    at_date: date
+
+
+class ProjectionRequestBase(PlanRequestBase):
+    """The projection knobs /api/project and the FBAR worksheet share."""
 
     n_runs: int = Field(1, ge=1, le=_MAX_PROJECT_RUNS)
     seed: int | None = Field(None, ge=0, le=2**53 - 1)
@@ -300,6 +327,14 @@ class ProjectRequest(PlanRequestBase):
     """Bequest floor / die-with-zero: a run counts as a success only if it ends with at
     least this much net worth. None keeps plain solvency. Monte Carlo only — it shapes
     `success_probability`, which the deterministic run does not report."""
+
+
+class ProjectRequest(ProjectionRequestBase):
+    """Request body for /api/project."""
+
+    retire: RetireIn | None = None
+    """Run the plan with these people retired, so a report can print the plan the
+    retirement solver found. Applied after the scenario or overrides."""
 
 
 class TaxExplanationRequest(PlanRequestBase):
@@ -337,7 +372,7 @@ class SolveRequest(PlanRequestBase):
     goal: SolveGoal
 
 
-class RetirementRequest(PlanRequestBase):
+class RetirementRequest(ResidualIn, PlanRequestBase):
     """Request body for /api/retirement — early retirement, both directions.
 
     Exactly one of `at_date` / `probability`: the first reports the odds for a date the
@@ -351,10 +386,6 @@ class RetirementRequest(PlanRequestBase):
     person_ids: list[domain.Id] = Field(min_length=1)
     """Whose income stops. One id solves one person's date; several solve a shared one —
     "retire together" is a longer list, not a second mode."""
-    residual_monthly: domain.Amount = Decimal(0)
-    """What the named people still earn afterwards. 0 is full retirement; a positive
-    figure is baristaFIRE. The UI's %-of-salary / %-of-expenses toggles resolve to this
-    absolute amount before sending, so the server has no opinion about which produced it."""
     at_date: date | None = None
     probability: float | None = Field(None, gt=0, lt=1)
     n_runs: int = Field(1000, ge=1, le=MAX_SOLVE_RUNS)
@@ -378,10 +409,10 @@ class SweepRequest(PlanRequestBase):
     n_runs: int = Field(500, ge=1, le=MAX_SOLVE_RUNS)
 
 
-class FbarRequest(ProjectRequest):
+class FbarRequest(ProjectionRequestBase):
     """A projection request plus the reporting year to read off it.
 
-    Subclasses `ProjectRequest` rather than repeating it: the worksheet is a *reading* of
+    Subclasses `ProjectionRequestBase` rather than repeating it: the worksheet is a *reading* of
     a projection, so it must be built from the same plan, the same assumptions and the
     same start date the user is looking at. Monte Carlo fields are inherited and ignored —
     a filing obligation is not a distribution, so run 0 is what gets read.
@@ -719,7 +750,11 @@ class SolveOut(ApiModel):
 
 
 class RetirementOut(ApiModel):
-    """/api/retirement. `fi_date` is the 4%-rule date from the same run, shown beside it."""
+    """/api/retirement.
+
+    `fi_date` is the retired plan's FI date (at the plan's SWR) on its expected path, the
+    deterministic run a report prints; the UI shows it beside the answer.
+    """
 
     retire_date: date | None
     achieved: float | None

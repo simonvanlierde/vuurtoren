@@ -25,6 +25,7 @@ from .domain import (
     ExpenseChange,
     IncomeChange,
     Milestone,
+    Retire,
     Scenario,
     ScenarioOverrides,
     TaxOverrides,
@@ -32,6 +33,8 @@ from .domain import (
 from .engine import (
     closing_year,
     flow_active,
+    flow_amounts_after,
+    monthly_inflation_rate,
     pays_before,
     project,
     projection_months,
@@ -354,7 +357,8 @@ class RetirementResult:
     retire_date: date | None
     achieved: float | None
     fi_date: date | None
-    """The 4%-rule FI date from the same run, for the UI to show *beside* this one.
+    """The FI date (the plan's SWR) of the retired plan on its expected path, the
+    deterministic run, for the UI to show *beside* this one.
 
     They answer different questions and routinely disagree: `fi_date` is net worth
     crossing `fire_number`, `retire_date` is the simulated date that clears a chosen
@@ -370,18 +374,28 @@ def retire_at(
     *,
     person_ids: list[int],
     residual_monthly: Decimal,
+    residual_share: Decimal | None = None,
 ) -> PlanInput:
     """`plan` with the named people's income cut to `residual_monthly` at `month_index`.
 
     Each owned income flow ends in the retirement month, like a `Retire` milestone, so a
     stored IncomeChange firing later cannot bring it back. Its continuation is a
     synthetic copy that starts the month after, with an `IncomeChange` setting it to the
-    flow's share of the residual (shares keep their relative sizes, and the amount is
-    quoted in the euros of the retirement month). `residual_monthly=0` is full
-    retirement and a positive figure is baristaFIRE, one code path rather than two;
-    joint flows keep flowing, and so does owned income whose first payment falls in or
-    after the retirement month (their own AOW). A flow that ended before it is left alone. Nothing
-    to retire from returns the plan untouched rather than dividing by zero.
+    flow's share of the residual, split by what each flow pays then (`flow_amounts_after`,
+    so stored raises and cuts count). `residual_monthly` is in today's euros when they
+    stop; from there an inflation-linked share keeps growing with prices and a fixed one
+    stays flat, as the income itself would. `residual_share`, when given, replaces it
+    with a fraction of what the stopping flows pay then, so the base is exactly the flows
+    retired here (not an AOW that starts later, nor a salary already cut). A flow
+    that pays nothing then (a sabbatical) still ends, so it cannot resume.
+    `residual_monthly=0` is full retirement and a positive figure is baristaFIRE, one
+    code path rather than two; joint flows keep flowing, and so does owned income whose
+    first payment falls in or after the retirement month (their own AOW). A flow that
+    ended before it is left alone, and so is one a stored `Retire` already stopped by
+    then: the engine stops it by id at runtime, so its residual copy would otherwise pay
+    again. A stored `Retire` after the
+    retirement month ends the person's residual in its month. With no owned income to
+    stop, the plan comes back untouched.
 
     `PlanInput` carries `start`, not a month list, so the date is arithmetic: no
     projection happens here, which matters because this runs on every bisection step.
@@ -389,20 +403,45 @@ def retire_at(
     zero = plan.start.year * 12 + (plan.start.month - 1) + month_index
     on_date = date(zero // 12, zero % 12 + 1, 1)
     after = date((zero + 1) // 12, (zero + 1) % 12 + 1, 1)
+    stored = _stored_retires(plan)
+    # Income a stored Retire stopped by this month, by the engine's rule: the person's
+    # own income first paying before the month it fires in.
+    stopped = {
+        f.id
+        for fire, person_id in stored
+        if fire <= on_date
+        for f in plan.cash_flows
+        if f.kind is CashFlowKind.INCOME and f.owner_person_id == person_id and pays_before(f, fire)
+    }
     owned = [
         f
         for f in plan.cash_flows
         if f.kind is CashFlowKind.INCOME
         and f.owner_person_id in person_ids
+        and f.id not in stopped
         # Running before the retirement month: not a job that already ended, and not
         # income (their own AOW) whose first payment falls in or after it.
         and pays_before(f, on_date)
         and (f.end_date is None or f.end_date >= on_date)
     ]
-    total = sum((f.amount_monthly for f in owned), Decimal(0))
-    if total <= 0:
+    if not owned:
         return plan
-    factor = residual_monthly / total
+    # What each stopping flow pays from the month after, in this month's euros, with the
+    # stored raises, cuts and stops before it: the engine's own flow state, replayed.
+    paying = flow_amounts_after(plan, month_index)
+    weight = {f.id: Decimal(paying[f.id]) for f in owned}
+    total = sum(weight.values(), Decimal(0))
+    if total <= 0 and residual_share is None:
+        # Nothing pays when they stop (a sabbatical cut to 0): the flows still end, a
+        # share of nothing stays 0, and an amount goes all on the first flow.
+        weight[owned[0].id] = total = Decimal(1)
+    # A share is of what the plan pays then, already in this month's euros. An amount is
+    # in today's euros, split by those payments and scaled to this month's euros, since
+    # an IncomeChange is quoted in the euros of its month.
+    price_level = Decimal((1.0 + monthly_inflation_rate(plan.assumptions)) ** month_index)
+    factor = (
+        residual_share if residual_share is not None else residual_monthly * price_level / total
+    )
     # Synthetic ids: negative, so they exist only inside this candidate plan.
     residual = {
         f.id: f.model_copy(update={"id": -(i + 1), "start_date": after})
@@ -419,13 +458,73 @@ def retire_at(
             on_date=on_date,
             params=IncomeChange(
                 cash_flow_id=residual[f.id].id,
-                new_amount_monthly=(f.amount_monthly * factor).quantize(Decimal("0.01")),
+                new_amount_monthly=(weight[f.id] * factor).quantize(Decimal("0.01")),
             ),
         )
         for i, f in enumerate(owned)
     ]
+    # A later stored Retire ends the residual too. The engine would stop it only from two
+    # months after the retirement month: one month after, the copy first pays in the
+    # Retire's own month, so it does not count as income from before it.
+    ends = [
+        (fire, residual[f.id].id)
+        for fire, person_id in stored
+        if fire > on_date
+        for f in owned
+        if f.owner_person_id == person_id
+    ]
+    added += [
+        Milestone(
+            id=-(len(owned) + j + 1),
+            household_id=plan.household.id,
+            label=f"stored retire ends {flow_id}",
+            on_date=fire,
+            params=IncomeChange(cash_flow_id=flow_id, new_amount_monthly=Decimal(0)),
+        )
+        for j, (fire, flow_id) in enumerate(ends)
+    ]
     flows = [ended.get(f.id, f) for f in plan.cash_flows] + list(residual.values())
     return replace(plan, cash_flows=flows, milestones=[*plan.milestones, *added])
+
+
+def _stored_retires(plan: PlanInput) -> list[tuple[date, int]]:
+    """Each stored `Retire`'s firing month and person, timed as the engine times it."""
+    people = {p.id: p for p in plan.people}
+    fires: list[tuple[date, int]] = []
+    for m in plan.milestones:
+        if not isinstance(m.params, Retire):
+            continue
+        if m.on_date is not None:
+            fire = m.on_date.replace(day=1)
+        elif (person := people.get(m.age_person_id or 0)) and m.age_years is not None:
+            fire = date(person.birth_date.year + m.age_years, person.birth_date.month, 1)
+        else:
+            continue  # The engine refuses it with a reason; nothing to stop here.
+        fires.append((fire, m.params.person_id))
+    return fires
+
+
+def _expected_fi_date(
+    plan: PlanInput,
+    month_index: int,
+    *,
+    person_ids: list[int],
+    residual_monthly: Decimal,
+    residual_share: Decimal | None = None,
+    tax_overrides: TaxOverrides | None,
+) -> date | None:
+    """The FI date of the retired plan on its expected (deterministic) path.
+
+    The run a printed report shows, rather than one random Monte Carlo path.
+    """
+    retired = retire_at(
+        plan,
+        month_index,
+        person_ids=person_ids,
+        residual_monthly=residual_monthly,
+        residual_share=residual_share,
+    )
+    return project(retired, n_runs=1, tax_overrides=tax_overrides).fire.fi_dates[0]
 
 
 def _check_people(plan: PlanInput, person_ids: list[int]) -> None:
@@ -436,12 +535,46 @@ def _check_people(plan: PlanInput, person_ids: list[int]) -> None:
         raise ValueError(msg)
 
 
+def _check_window(months: list[date], at_month: int) -> int:
+    """Fail on a month a retirement cannot fire in; return how many months it can."""
+    placeable = len(months) - 1
+    if not 0 <= at_month < placeable:
+        msg = f"retirement month {at_month} is outside the projection window 0 to {placeable - 1}"
+        raise ValueError(msg)
+    return placeable
+
+
+def retire_on(
+    plan: PlanInput,
+    at_month: int,
+    *,
+    person_ids: list[int],
+    residual_monthly: Decimal,
+    residual_share: Decimal | None = None,
+) -> PlanInput:
+    """`retire_at` for a caller's input: unknown people and an out-of-window month raise.
+
+    The plan /api/project runs for its `retire` field, which is the plan the retirement
+    solver tested at that month.
+    """
+    _check_people(plan, person_ids)
+    _check_window(projection_months(plan), at_month)
+    return retire_at(
+        plan,
+        at_month,
+        person_ids=person_ids,
+        residual_monthly=residual_monthly,
+        residual_share=residual_share,
+    )
+
+
 def _retirement_run(
     plan: PlanInput,
     n_placeable: int,
     *,
     person_ids: list[int],
     residual_monthly: Decimal,
+    residual_share: Decimal | None = None,
     n_runs: int,
     seed: int,
     tax_overrides: TaxOverrides | None,
@@ -456,7 +589,13 @@ def _retirement_run(
 
     def run(month: Decimal) -> Projection:
         idx = max(0, min(n_placeable - 1, int(month)))
-        candidate = retire_at(plan, idx, person_ids=person_ids, residual_monthly=residual_monthly)
+        candidate = retire_at(
+            plan,
+            idx,
+            person_ids=person_ids,
+            residual_monthly=residual_monthly,
+            residual_share=residual_share,
+        )
         return project(
             candidate, n_runs=n_runs, seed=seed, returns=returns, tax_overrides=tax_overrides
         )
@@ -469,6 +608,7 @@ def solve_retirement(
     *,
     person_ids: list[int],
     residual_monthly: Decimal,
+    residual_share: Decimal | None = None,
     probability: float,
     n_runs: int = 1000,
     seed: int = 0,
@@ -494,6 +634,7 @@ def solve_retirement(
         placeable,
         person_ids=person_ids,
         residual_monthly=residual_monthly,
+        residual_share=residual_share,
         n_runs=n_runs,
         seed=seed,
         tax_overrides=tax_overrides,
@@ -514,7 +655,14 @@ def solve_retirement(
     return RetirementResult(
         retire_date=months[hi],
         achieved=best.success_probability(),
-        fi_date=best.fire.fi_dates[0],
+        fi_date=_expected_fi_date(
+            plan,
+            hi,
+            person_ids=person_ids,
+            residual_monthly=residual_monthly,
+            residual_share=residual_share,
+            tax_overrides=tax_overrides,
+        ),
         converged=True,
     )
 
@@ -525,6 +673,7 @@ def retirement_success(
     at_month: int,
     person_ids: list[int],
     residual_monthly: Decimal,
+    residual_share: Decimal | None = None,
     n_runs: int = 1000,
     seed: int = 0,
     tax_overrides: TaxOverrides | None = None,
@@ -532,16 +681,14 @@ def retirement_success(
     """Mode 2: the user names the date, this reports the odds. No bisection."""
     _check_people(plan, person_ids)
     months = projection_months(plan)
-    placeable = len(months) - 1
-    if not 0 <= at_month < placeable:
-        msg = f"retirement month {at_month} is outside the projection window 0 to {placeable - 1}"
-        raise ValueError(msg)
+    placeable = _check_window(months, at_month)
     idx = at_month
     proj = _retirement_run(
         plan,
         placeable,
         person_ids=person_ids,
         residual_monthly=residual_monthly,
+        residual_share=residual_share,
         n_runs=n_runs,
         seed=seed,
         tax_overrides=tax_overrides,
@@ -549,7 +696,14 @@ def retirement_success(
     return RetirementResult(
         retire_date=months[idx],
         achieved=proj.success_probability(),
-        fi_date=proj.fire.fi_dates[0],
+        fi_date=_expected_fi_date(
+            plan,
+            idx,
+            person_ids=person_ids,
+            residual_monthly=residual_monthly,
+            residual_share=residual_share,
+            tax_overrides=tax_overrides,
+        ),
         converged=True,
     )
 

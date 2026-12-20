@@ -12,6 +12,29 @@ All notable changes to vuurtoren are listed here. The format follows
   two options, their net worth every ten years in today's euros, the assumptions and the
   limits the plan states, on one page with the date it was made. It uses the browser's print
   dialog, so it works in the browser build and nothing leaves the machine.
+- The same report for early retirement: when can we stop working, the earliest date the
+  solver found and its odds, and the plan as it is against stopping on that date, every ten
+  years in today's euros. `/api/project` takes a `retire` field to run that second plan.
+
+### Fixed
+
+- Early retirement keeps a stored Retire milestone's stop: it pays no residual income from
+  a salary that milestone already stopped, and a stored Retire after the retirement date
+  ends the residual too, so retiring earlier can no longer read richer than the plan.
+- The FI date shown beside the early-retirement answer is the retired plan's expected path,
+  not one random simulated path, and names the plan's own withdrawal rate instead of 4%.
+- A negative income after stopping (`residual_monthly`) is refused with a 422.
+- The income kept after stopping early is read in today's euros when you stop, whether
+  the income it replaces is inflation-linked or fixed. Before, a 50 % residual in 2036 was
+  worth about 41 %.
+- "% of salary" after stopping early is a share of what the stopping income actually pays
+  then, with any raise or cut before it: an owned AOW that starts later no longer counts
+  (50 % once paid 65 % of the salary), and a fixed salary is not inflated a second time.
+  The field stops at 100 %, shows 100 when given more, and starts from zero when its
+  unit changes.
+- Early retirement during a pause (a salary cut to 0 that resumes later) now stops that
+  salary for good and pays the income kept after stopping. Before, the salary came back
+  after the pause, so the date found could be too early.
 
 ## [0.4.0] - 2026-12-12
 

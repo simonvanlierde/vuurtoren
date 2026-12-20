@@ -2491,6 +2491,140 @@ def test_retirement_reports_odds_for_a_named_date(client: TestClient) -> None:
     assert 0.0 <= data["achieved"] <= 1.0
 
 
+def test_a_projection_can_retire_people_on_a_date(client: TestClient) -> None:
+    """`retire` runs the plan the retirement solver tests, so a report can print it.
+
+    Before the date the two runs agree; from the month after it the salary stops, so the
+    retired run ends poorer. A person or date the plan cannot retire is a 400.
+    """
+    _, person_id = _seed_retirable_household(client)
+    base = {"start": "2026-01-01"}
+    retire = {"person_ids": [person_id], "residual_monthly": "0", "at_date": "2040-01-01"}
+    plan = client.post("/api/project", json=base).json()
+    retired = client.post("/api/project", json={**base, "retire": retire}).json()
+    stop = plan["months"].index("2040-01-01")
+    assert retired["net_worth"][0][: stop + 1] == plan["net_worth"][0][: stop + 1]
+    assert retired["net_worth"][0][-1] < plan["net_worth"][0][-1]
+    for bad in ({**retire, "person_ids": [9999]}, {**retire, "at_date": "2300-01-01"}):
+        assert client.post("/api/project", json={**base, "retire": bad}).status_code == 400
+
+
+def test_retiring_after_a_stored_retire_revives_no_income(client: TestClient) -> None:
+    """A `retire` after a stored Retire has no salary left to cut; one before it does.
+
+    After it, the plan is unchanged, not paid the residual again, so its odds are the
+    plan's own. Before it, the salary drops to the residual until the stored stop, so the
+    odds can only be lower, and with a volatile pot they are strictly lower.
+    """
+    hh_id, person_id = _seed_retirable_household(client)
+    client.post(
+        "/api/accounts",
+        json={
+            "household_id": hh_id,
+            "name": "Big equity",
+            "kind": "equity",
+            "tax_treatment": "nl.box3_investment",
+            "manual_value": "300000.00",
+            "return_assumption": 0.05,
+            "volatility_assumption": 0.2,
+        },
+    )
+    client.post(
+        "/api/milestones",
+        json={
+            "household_id": hh_id,
+            "label": "Retire",
+            "on_date": "2040-01-01",
+            "params": {"type": "retire", "person_id": person_id},
+        },
+    )
+    base = {"start": "2026-01-01"}
+    after = {"person_ids": [person_id], "residual_monthly": "1000", "at_date": "2045-01-01"}
+    plan = client.post("/api/project", json=base).json()
+    retired = client.post("/api/project", json={**base, "retire": after}).json()
+    assert retired["net_worth"] == plan["net_worth"]
+    odds = {**base, **after, "n_runs": 200}
+    late = client.post("/api/retirement", json=odds).json()["achieved"]
+    early = client.post("/api/retirement", json={**odds, "at_date": "2035-01-01"}).json()[
+        "achieved"
+    ]
+    assert 0 < early < late < 1
+
+
+def test_the_retirement_fi_date_is_the_expected_path_the_report_prints(
+    client: TestClient,
+) -> None:
+    """The solver's FI date is the retired plan's deterministic one, as /api/project has it.
+
+    Not one random Monte Carlo path's.
+    """
+    hh_id, person_id = _seed_retirable_household(client)
+    # A volatile pot, so one random path reaches FI in another month than the expected one.
+    client.post(
+        "/api/accounts",
+        json={
+            "household_id": hh_id,
+            "name": "Big equity",
+            "kind": "equity",
+            "tax_treatment": "nl.box3_investment",
+            "manual_value": "300000.00",
+            "return_assumption": 0.05,
+            "volatility_assumption": 0.2,
+        },
+    )
+    retire = {"person_ids": [person_id], "residual_monthly": "0", "at_date": "2045-06-01"}
+    solved = client.post(
+        "/api/retirement", json={"start": "2026-01-01", **retire, "n_runs": 50}
+    ).json()
+    projected = client.post("/api/project", json={"start": "2026-01-01", "retire": retire}).json()
+    assert solved["fi_date"] == projected["fire"]["fi_dates"][0]
+
+
+@pytest.mark.parametrize("path", ["/api/project", "/api/retirement"])
+def test_a_negative_residual_income_is_a_422(client: TestClient, path: str) -> None:
+    """Earning less than nothing after stopping is a typo, not a plan."""
+    _, person_id = _seed_retirable_household(client)
+    retire = {"person_ids": [person_id], "residual_monthly": "-100", "at_date": "2040-01-01"}
+    body = (
+        {"start": "2026-01-01", "retire": retire}
+        if path == "/api/project"
+        else {"start": "2026-01-01", **retire, "n_runs": 10}
+    )
+    assert client.post(path, json=body).status_code == 422
+
+
+@pytest.mark.parametrize("path", ["/api/project", "/api/retirement"])
+def test_a_residual_share_is_a_fraction_and_not_beside_an_amount(
+    client: TestClient, path: str
+) -> None:
+    """A share replaces the amount: both at once, or a share above 1, is a 422."""
+    _, person_id = _seed_retirable_household(client)
+    retire = {"person_ids": [person_id], "at_date": "2040-01-01"}
+
+    def post(residual: dict[str, str]) -> int:
+        fields = {**retire, **residual}
+        body = (
+            {"start": "2026-01-01", "retire": fields}
+            if path == "/api/project"
+            else {"start": "2026-01-01", **fields, "n_runs": 10}
+        )
+        return client.post(path, json=body).status_code
+
+    assert post({"residual_share": "0.5"}) == 200
+    assert post({"residual_share": "0.5", "residual_monthly": "100"}) == 422
+    assert post({"residual_share": "1.5"}) == 422
+
+
+def test_the_fbar_worksheet_refuses_a_retire_field(client: TestClient) -> None:
+    """`retire` belongs to /api/project; the worksheet would ignore it silently."""
+    _, person_id = _seed_retirable_household(client)
+    retire = {"person_ids": [person_id], "at_date": "2040-01-01"}
+    resp = client.post(
+        "/api/reporting/fbar", json={"start": "2026-01-01", "year": 2026, "retire": retire}
+    )
+    assert resp.status_code == 422
+
+
 def test_retirement_needs_exactly_one_of_date_or_probability(client: TestClient) -> None:
     """Both or neither is a caller error, not a silently-picked default."""
     _, person_id = _seed_retirable_household(client)

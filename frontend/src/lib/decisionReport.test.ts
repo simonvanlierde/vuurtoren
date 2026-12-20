@@ -8,10 +8,15 @@ import {
   realRun0,
   reportRows,
   reportStatus,
+  retirementLabels,
+  retirementRequests,
+  retirementRows,
+  sameSeries,
+  taxSource,
   uniqueLabels,
 } from "./decisionReport";
 import { type MsgKey, translators } from "./i18n";
-import { formatEuros } from "./money";
+import { formatEuros, formatPercent } from "./money";
 
 const t = (key: MsgKey) => translators.en._(key);
 
@@ -103,22 +108,18 @@ describe("uniqueLabels", () => {
 
 describe("reportStatus", () => {
   const ready = { data: {}, isError: false, isPlaceholderData: false };
-  it("asks for one or two scenarios", () => {
-    expect(reportStatus(0, [])).toBe("pick");
-    expect(reportStatus(3, [ready, ready])).toBe("pick");
-  });
   it("waits for every compared projection, including one shown from a previous request", () => {
-    expect(reportStatus(1, [ready, { ...ready, isPlaceholderData: true }])).toBe("loading");
-    expect(reportStatus(2, [ready, { data: undefined, isError: false }])).toBe("loading");
+    expect(reportStatus([ready, { ...ready, isPlaceholderData: true }])).toBe("loading");
+    expect(reportStatus([ready, { data: undefined, isError: false }])).toBe("loading");
   });
   it("waits for a refetch under the same key, whose old data is not a placeholder", () => {
-    expect(reportStatus(2, [ready, { ...ready, isFetching: true }])).toBe("loading");
+    expect(reportStatus([ready, { ...ready, isFetching: true }])).toBe("loading");
   });
   it("says when a projection failed", () => {
-    expect(reportStatus(2, [ready, { data: undefined, isError: true }])).toBe("failed");
+    expect(reportStatus([ready, { data: undefined, isError: true }])).toBe("failed");
   });
   it("is ready when both are current", () => {
-    expect(reportStatus(2, [ready, ready])).toBe("ready");
+    expect(reportStatus([ready, ready])).toBe("ready");
   });
 });
 
@@ -283,5 +284,122 @@ describe("planLabel", () => {
     expect(planLabel(t, [])).toBe(screen);
     expect(planLabel(t, ["plan.report.taxEditsExcluded"])).toBe(`${screen}, published tax figures`);
     expect(planLabel(t, ["plan.report.previewExcluded"])).toBe(`${screen}, published tax figures`);
+  });
+});
+
+describe("taxSource", () => {
+  it("names the tax panel's edits when the request carries them", () => {
+    expect(taxSource({})).toBe("published");
+    expect(taxSource({ overrides: { added_milestones: [{ label: "x" }] } } as never)).toBe(
+      "published",
+    );
+    expect(taxSource({ overrides: { tax: { NL: { 2027: { box3_rate: "0.4" } } } } })).toBe("edits");
+  });
+});
+
+describe("retirementRows", () => {
+  const month = (iso?: string | null) => (iso ? iso.slice(0, 7) : "never");
+  const answer = {
+    retireDate: "2040-01-01",
+    achieved: 0.871,
+    probability: 0.85,
+    runs: 1000,
+    who: ["Alex", "Sam"],
+    residualMonthly: 0,
+    swr: 0.035,
+    fiPlan: "2045-06-01",
+    fiRetired: null,
+  };
+  const value = (rows: ReturnType<typeof retirementRows>, label: string) =>
+    rows.find((r) => r.label === label)?.value;
+  const fi = `FI date (${formatPercent(0.035)} withdrawal rate)`;
+
+  it("states the date, the odds against the target, who stops and both FI dates", () => {
+    const rows = retirementRows(t, month, answer);
+    const [plan, retired] = retirementLabels(t, month, answer.retireDate);
+    expect(retired).toBe("Stop in 2040-01");
+    expect(value(rows, "Earliest date found")).toBe("2040-01");
+    expect(value(rows, "Chance the money lasts")).toBe(
+      `In 871 of 1.000 simulated market paths (${formatPercent(0.871)}) the money lasts to the end of the plan; the target was ${formatPercent(0.85)}.`,
+    );
+    expect(value(rows, "Who stops")).toBe("Alex, Sam");
+    expect(value(rows, "Still earned afterwards")).toBe("Nothing: their income stops");
+    // The plan's own withdrawal rate, not a fixed 4%.
+    expect(value(rows, `${fi}, ${plan}`)).toBe("2045-06");
+    // Not reaching FI is an answer, printed as one.
+    expect(value(rows, `${fi}, ${retired}`)).toBe("never");
+  });
+
+  it("reads the same in Dutch", () => {
+    const nl = (key: MsgKey) => translators.nl._(key);
+    const rows = retirementRows(nl, month, answer);
+    expect(value(rows, "Kans dat het geld genoeg is")).toBe(
+      `In 871 van de 1.000 gesimuleerde marktpaden (${formatPercent(0.871)}) is het geld genoeg tot het eind van het plan; het doel was ${formatPercent(0.85)}.`,
+    );
+  });
+
+  it("quotes a residual income in today's euros when they stop, as the solver reads it", () => {
+    const rows = retirementRows(t, month, { ...answer, residualMonthly: 1500 });
+    expect(value(rows, "Still earned afterwards")).toBe(
+      `${formatEuros(1500)} a month, in today's euros when they stop`,
+    );
+  });
+
+  it("quotes a share of the income that stops as a share", () => {
+    const rows = retirementRows(t, month, { ...answer, residualShare: 0.5 });
+    expect(value(rows, "Still earned afterwards")).toBe(
+      `${formatPercent(0.5)} of the income that stops`,
+    );
+  });
+
+  it("prints a dash, never 0, for odds the solver did not return", () => {
+    const rows = retirementRows(t, month, { ...answer, achieved: null });
+    expect(value(rows, "Chance the money lasts")).toMatch(
+      /^In – of 1\.000 simulated market paths \(–\)/,
+    );
+  });
+});
+
+describe("sameSeries", () => {
+  it("is true only when every month and value match", () => {
+    const m = months(3);
+    const a = { months: m, values: [1, 2, 3] };
+    expect(sameSeries(a, { months: m, values: [1, 2, 3] })).toBe(true);
+    expect(sameSeries(a, { months: m, values: [1, 2, 4] })).toBe(false);
+    expect(sameSeries(a, { months: m.slice(0, 2), values: [1, 2] })).toBe(false);
+  });
+});
+
+describe("retirementRequests", () => {
+  it("runs the solver's plan as it is and retired on the found date, without solver fields", () => {
+    const sent = {
+      start: "2026-01-01",
+      assumptions: { inflation: 0.03 },
+      overrides: { tax: { NL: { 2027: { box3_rate: "0.4" } } } },
+      person_ids: [1, 2],
+      residual_monthly: "0",
+      residual_share: "0.5",
+      probability: 0.85,
+      n_runs: 1000,
+    };
+    const [plan, retired] = retirementRequests(sent, "2040-01-01");
+    const {
+      person_ids: _i,
+      residual_monthly: _r,
+      residual_share: _s,
+      probability: _p,
+      n_runs: _n,
+      ...expected
+    } = sent;
+    expect(plan).toEqual(expected);
+    expect(retired).toEqual({
+      ...expected,
+      retire: {
+        person_ids: [1, 2],
+        residual_monthly: "0",
+        residual_share: "0.5",
+        at_date: "2040-01-01",
+      },
+    });
   });
 });

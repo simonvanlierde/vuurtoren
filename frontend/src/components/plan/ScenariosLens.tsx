@@ -178,10 +178,8 @@ export function ScenariosLens({
       : selected.length === 2
         ? selected.map((s, i) => scenarioOption(s, scenarioProjections[i]))
         : [];
-  const reportState = reportStatus(
-    selected.length,
-    compared.map((c) => c.query),
-  );
+  const reportState =
+    compared.length === 2 ? reportStatus(compared.map((c) => c.query)) : ("pick" as const);
   const reportOptions: ReportOption[] =
     reportState === "ready"
       ? compared.map(({ query, overrides, ...c }) => ({

@@ -17,13 +17,16 @@ from vuurtoren.engine.calendar import (
     year_close_indices,
 )
 from vuurtoren.engine.metrics import FireMetrics
-from vuurtoren.engine.run import Projection, project
+from vuurtoren.engine.milestones import flow_amounts_after
+from vuurtoren.engine.run import Projection, monthly_inflation_rate, project
 
 __all__ = [
     "FireMetrics",
     "Projection",
     "closing_year",
     "flow_active",
+    "flow_amounts_after",
+    "monthly_inflation_rate",
     "pays_before",
     "project",
     "projection_months",

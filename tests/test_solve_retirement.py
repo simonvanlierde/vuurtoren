@@ -21,8 +21,9 @@ from vuurtoren.domain import (
     IncomeChange,
     Milestone,
     Person,
+    Retire,
 )
-from vuurtoren.engine import project, projection_months
+from vuurtoren.engine import monthly_inflation_rate, project, projection_months
 from vuurtoren.solve import _retirement_run, retire_at, retirement_success, solve_retirement
 
 if TYPE_CHECKING:
@@ -76,6 +77,11 @@ def _plan(*, salary: str = "5000", spend: str = "2500", equity: str = "400000") 
         ),
     ]
     return simple_plan(household=household, people=people, accounts=accounts, cash_flows=flows)
+
+
+def _no_inflation(plan: PlanInput) -> PlanInput:
+    """`plan` at 0 % inflation, where a residual's quote is the residual itself."""
+    return replace(plan, assumptions=replace(plan.assumptions, inflation=0.0))
 
 
 def _one_year_plan(*, cash: str = "500") -> PlanInput:
@@ -167,7 +173,7 @@ def test_retire_at_zeroes_the_owned_income_flow() -> None:
 
 def test_retire_at_keeps_a_residual_for_barista() -> None:
     """BaristaFIRE is the same milestone with a non-zero amount — not a second path."""
-    out = retire_at(_plan(), 60, person_ids=[1], residual_monthly=Decimal(1500))
+    out = retire_at(_no_inflation(_plan()), 60, person_ids=[1], residual_monthly=Decimal(1500))
     added = [m.params for m in out.milestones if isinstance(m.params, IncomeChange)]
     assert added[0].new_amount_monthly == Decimal(1500)
 
@@ -189,7 +195,7 @@ def test_retire_at_splits_the_residual_across_several_owned_flows() -> None:
         update={"id": 9, "amount_monthly": Decimal(5000), "label": "bonus"}
     )
     plan = replace(plan, cash_flows=[*plan.cash_flows, second])
-    out = retire_at(plan, 60, person_ids=[1], residual_monthly=Decimal(2000))
+    out = retire_at(_no_inflation(plan), 60, person_ids=[1], residual_monthly=Decimal(2000))
     amounts = [
         p.new_amount_monthly
         for p in (m.params for m in out.milestones)
@@ -379,7 +385,10 @@ def test_a_single_run_retirement_is_the_deterministic_projection() -> None:
 
 
 def test_a_seeded_retirement_is_the_seeded_monte_carlo() -> None:
-    """Both modes report the success of `n_runs` seeded runs at the date, and run 0's FI date."""
+    """Both modes report the success of `n_runs` seeded runs at the date.
+
+    The FI date is the retired plan's expected path, the one a printed report shows.
+    """
     plan = _plan()
     at = retirement_success(
         plan, at_month=180, n_runs=40, seed=3, person_ids=[1], residual_monthly=Decimal(0)
@@ -390,7 +399,9 @@ def test_a_seeded_retirement_is_the_seeded_monte_carlo() -> None:
     success = runs.success_probability()
     assert at.achieved == success
     assert 0.0 < success < 1.0  # a month where the runs disagree, so the seed matters
-    assert at.fi_date == runs.fire.fi_dates[0]
+    expected = project(retire_at(plan, 180, person_ids=[1], residual_monthly=Decimal(0)))
+    assert at.fi_date == expected.fire.fi_dates[0]
+    assert at.fi_date != runs.fire.fi_dates[0]  # run 0 is one random path, not this one
     solved = solve_retirement(
         plan, probability=0.5, n_runs=40, seed=3, person_ids=[1], residual_monthly=Decimal(0)
     )
@@ -400,7 +411,77 @@ def test_a_seeded_retirement_is_the_seeded_monte_carlo() -> None:
         retire_at(plan, month, person_ids=[1], residual_monthly=Decimal(0)), n_runs=40, seed=3
     )
     assert solved.achieved == runs.success_probability()
-    assert solved.fi_date == runs.fire.fi_dates[0]
+    expected = project(retire_at(plan, month, person_ids=[1], residual_monthly=Decimal(0)))
+    assert solved.fi_date == expected.fire.fi_dates[0]
+
+
+@pytest.mark.parametrize("stored", [date(2030, 1, 1), date(2036, 3, 1)])
+def test_a_stored_retire_leaves_no_income_to_cut(stored: date) -> None:
+    """Retiring after a stored Retire revives none of the stopped salary as residual.
+
+    The engine stops it at runtime, in the solver as in a report.
+    """
+    plan = _plan()
+    retire = Milestone(
+        id=9,
+        household_id=1,
+        label="Retire",
+        on_date=stored,
+        params=Retire(person_id=1),
+    )
+    plan = replace(plan, milestones=[retire])
+    month = _month_of(plan, date(2036, 3, 1))
+    assert retire_at(plan, month, person_ids=[1], residual_monthly=Decimal(1000)) == plan
+    later = retire_at(plan, month - 1, person_ids=[1], residual_monthly=Decimal(1000))
+    # A month before the stored stop there is still a salary to cut.
+    assert (later == plan) is (stored < date(2036, 3, 1))
+
+
+def _with_stored_retire(timing: str) -> tuple[PlanInput, int]:
+    """`_plan()` with a stored Retire for person 1 in January 2036, and that month's index.
+
+    By date or by age: person 1 was born in January 1990, so 46 is the same month.
+    """
+    plan = _plan()
+    stored = Milestone(id=9, household_id=1, label="Retire", params=Retire(person_id=1))
+    if timing == "age":
+        stored = stored.model_copy(update={"age_person_id": 1, "age_years": 46})
+    else:
+        stored = stored.model_copy(update={"on_date": date(2036, 1, 1)})
+    plan = replace(plan, milestones=[stored])
+    return plan, _month_of(plan, date(2036, 1, 1))
+
+
+@pytest.mark.parametrize("timing", ["date", "age"])
+@pytest.mark.parametrize("gap", [1, 2, 3])
+def test_a_later_stored_retire_ends_the_residual(timing: str, gap: int) -> None:
+    """A stored Retire after the retirement month ends the residual too, at every gap.
+
+    The residual (3000) is less than the salary (5000) it replaces until the stored stop,
+    so retiring earlier must end poorer than the plan, never richer.
+    """
+    plan, stop = _with_stored_retire(timing)
+    retired = retire_at(plan, stop - gap, person_ids=[1], residual_monthly=Decimal(3000))
+    assert project(retired).net_worth[0, -1] < project(plan).net_worth[0, -1]
+
+
+@pytest.mark.parametrize("timing", ["date", "age"])
+def test_success_never_falls_as_retirement_nears_a_stored_retire(timing: str) -> None:
+    """Retiring later is never worse, also across the month of a stored Retire."""
+    plan, stop = _with_stored_retire(timing)
+    odds = [
+        retirement_success(
+            plan,
+            at_month=month,
+            n_runs=50,
+            seed=1,
+            person_ids=[1],
+            residual_monthly=Decimal(3000),
+        ).achieved
+        or 0.0
+        for month in range(stop - 3, stop + 2)
+    ]
+    assert odds == sorted(odds)
 
 
 def test_retirement_solves_apply_the_tax_overrides() -> None:
@@ -489,7 +570,7 @@ def test_the_residual_splits_over_running_flows_and_later_ones_stay_untouched() 
     last_job = salary.model_copy(update={"id": 10, "label": "last job", "end_date": retire_month})
     flows = [*_plan().cash_flows, old_job, aow_now, aow_later, last_job]
     plan = replace(_plan(), cash_flows=flows)
-    out = retire_at(plan, 12, person_ids=[1], residual_monthly=Decimal(1000))
+    out = retire_at(_no_inflation(plan), 12, person_ids=[1], residual_monthly=Decimal(1000))
     changes = [m.params for m in out.milestones if isinstance(m.params, IncomeChange)]
     assert [c.new_amount_monthly for c in changes] == [Decimal(500), Decimal(500)]
     assert {aow_now, aow_later, old_job} <= set(out.cash_flows)
@@ -529,3 +610,132 @@ def test_the_retirement_solvers_refuse_an_unknown_person() -> None:
         solve_retirement(
             _plan(), person_ids=[99], residual_monthly=Decimal(0), probability=0.5, n_runs=1
         )
+
+
+@pytest.mark.parametrize("month", [1, 120])
+def test_a_residual_is_quoted_in_todays_euros(month: int) -> None:
+    """Half of today's salary as residual pays half the salary of the month after.
+
+    The "% of salary" the panel offers, in real terms, for an inflation-linked salary.
+    """
+    plan = _plan()  # salary 5000, inflation-linked, 2 % inflation
+    retired = retire_at(plan, month, person_ids=[1], residual_monthly=Decimal(2500))
+    income = project(retired).flow_totals["income"]
+    salary = project(plan).flow_totals["income"]
+    # Index 0 is the opening position, so calc month `month + 1` is index `month + 2`.
+    # To the cent: the quoted amount is rounded to cents in the retirement month's euros.
+    assert income[month + 2] == pytest.approx(salary[month + 2] / 2, abs=0.01)
+
+
+def _level(plan: PlanInput, month: int) -> Decimal:
+    """The engine's price level at calc month `month`, as `retire_at` reads it."""
+    return Decimal((1.0 + monthly_inflation_rate(plan.assumptions)) ** month)
+
+
+@pytest.mark.parametrize(("indexed", "fixed"), [("0", "5000"), ("4000", "1000"), ("5000", "0")])
+def test_a_residual_is_todays_euros_when_you_stop(indexed: str, fixed: str) -> None:
+    """Over any mix of indexed and fixed income, the residual is today's euros when you stop.
+
+    An indexed share keeps growing from there and a fixed one stays flat, as each income
+    would.
+    """
+    base = _plan()
+    salary = base.cash_flows[0]
+    flows = [
+        salary.model_copy(update={"amount_monthly": Decimal(indexed)}),
+        salary.model_copy(
+            update={"id": 9, "amount_monthly": Decimal(fixed), "inflation_linked": False}
+        ),
+        base.cash_flows[1],
+    ]
+    plan = replace(base, cash_flows=[f for f in flows if f.amount_monthly > 0])
+    out = retire_at(plan, 120, person_ids=[1], residual_monthly=Decimal(2500))
+    quoted = sum(
+        m.params.new_amount_monthly for m in out.milestones if isinstance(m.params, IncomeChange)
+    )
+    assert quoted == pytest.approx(Decimal(2500) * _level(plan, 120), abs=Decimal("0.02"))
+
+
+def test_a_salary_share_counts_only_the_income_that_stops() -> None:
+    """Half of the salary is half of what stops, not of an AOW that starts later."""
+    base = _plan()
+    salary = base.cash_flows[0]
+    aow = salary.model_copy(
+        update={"id": 9, "amount_monthly": Decimal(1500), "start_date": date(2050, 1, 1)}
+    )
+    plan = replace(base, cash_flows=[*base.cash_flows, aow])
+    out = retire_at(
+        plan, 120, person_ids=[1], residual_monthly=Decimal(0), residual_share=Decimal("0.5")
+    )
+    changes = [m.params for m in out.milestones if isinstance(m.params, IncomeChange)]
+    assert [c.new_amount_monthly for c in changes] == [
+        (Decimal(2500) * _level(plan, 120)).quantize(Decimal("0.01"))
+    ]
+
+
+def _salary_change(on: date, amount: str) -> Milestone:
+    return Milestone(
+        id=8,
+        household_id=1,
+        label="change",
+        on_date=on,
+        params=IncomeChange(cash_flow_id=1, new_amount_monthly=Decimal(amount)),
+    )
+
+
+@pytest.mark.parametrize(
+    ("linked", "changes"),
+    [
+        (False, []),
+        (True, []),
+        (True, [_salary_change(date(2028, 1, 1), "8000")]),
+        (False, [_salary_change(date(2028, 1, 1), "8000")]),
+        (True, [_salary_change(date(2030, 1, 1), "0")]),
+    ],
+    ids=["fixed", "linked", "raise-linked", "raise-fixed", "cut-to-zero"],
+)
+def test_a_share_pays_that_share_of_what_the_plan_pays(
+    linked: bool,  # noqa: FBT001  # a parametrize column
+    changes: list[Milestone],
+) -> None:
+    """Half of the salary is half of what the plan itself pays the month after stopping.
+
+    Read from the engine's own flow state, so a stored raise or cut before retiring
+    counts, and a fixed salary is not inflated a second time.
+    """
+    base = _plan()
+    salary = base.cash_flows[0].model_copy(update={"inflation_linked": linked})
+    plan = replace(base, cash_flows=[salary, *base.cash_flows[1:]], milestones=changes)
+    month = 120
+    retired = retire_at(
+        plan, month, person_ids=[1], residual_monthly=Decimal(0), residual_share=Decimal("0.5")
+    )
+    paid = project(retired).flow_totals["income"][month + 2]
+    planned = project(plan).flow_totals["income"][month + 2]
+    assert paid == pytest.approx(planned / 2, abs=0.01)
+
+
+@pytest.mark.parametrize(("residual", "share"), [("1000", None), ("0", "0.5")])
+def test_retiring_during_a_sabbatical_stops_the_salary_for_good(
+    residual: str, share: str | None
+) -> None:
+    """A salary cut to 0 that resumes later is still the person's income to stop.
+
+    Nothing pays when they stop, so a share of it is 0 and an amount still pays in full;
+    the resumed salary never comes back either way.
+    """
+    sabbatical = _salary_change(date(2030, 1, 1), "0")
+    back = _salary_change(date(2040, 1, 1), "5000").model_copy(update={"id": 9})
+    plan = replace(_plan(), milestones=[sabbatical, back])
+    month = 120
+    retired = retire_at(
+        plan,
+        month,
+        person_ids=[1],
+        residual_monthly=Decimal(residual),
+        residual_share=None if share is None else Decimal(share),
+    )
+    income = project(retired).flow_totals["income"]
+    # Index 0 is the opening position, so calc month k is index k + 1.
+    for k in (month + 1, _month_of(plan, date(2045, 1, 1))):
+        assert income[k + 1] == pytest.approx(float(Decimal(residual) * _level(plan, k)), abs=0.02)

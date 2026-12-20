@@ -4,18 +4,41 @@
  * reports the odds. Behind an explicit Run button: this is the most expensive thing in
  * the app, a bisection over thousands of Monte Carlo paths.
  *
- * The readout deliberately shows the solved date *and* the 4%-rule FI date. They answer
+ * The readout deliberately shows the solved date *and* the FI date (at the plan's SWR, on
+ * the retired plan's expected path). They answer
  * different questions and usually disagree; showing one while the user assumes the other
  * would be worse than showing neither. */
-import { useState } from "react";
+
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { useCashFlows, usePeople, useRetirement } from "../../lib/api";
-import { type ResidualUnit, residualMonthly } from "../../lib/baristaResidual";
+import {
+  onHouseholdSaved,
+  type ProjectionResponse,
+  useCashFlows,
+  usePeople,
+  useProjection,
+  useRetirement,
+} from "../../lib/api";
+import {
+  clampResidual,
+  RESIDUAL_INPUT,
+  type ResidualUnit,
+  residualFields,
+} from "../../lib/baristaResidual";
 import { monthsFromNow } from "../../lib/dates";
+import {
+  liveEdits,
+  realRun0,
+  reportStatus,
+  retirementRequests,
+  taxSource,
+} from "../../lib/decisionReport";
 import { apiErrorText } from "../../lib/fieldErrors";
-import { useT } from "../../lib/i18n";
+import { type MsgKey, useT } from "../../lib/i18n";
 import { formatPercent } from "../../lib/money";
-import type { usePlanState } from "../../lib/usePlanState";
+import { DEFAULT_SWR, type usePlanState } from "../../lib/usePlanState";
+import { RetirementReport } from "./DecisionReport";
 
 const UNITS: ResidualUnit[] = ["eur", "pct_salary", "pct_expenses"];
 
@@ -40,6 +63,19 @@ export function EarlyRetirementPanel({ plan }: { plan: ReturnType<typeof usePlan
   const [solveMode, setSolveMode] = useState(true);
   const [target, setTarget] = useState("85");
   const [atMonth, setAtMonth] = useState(defaultRetireMonth);
+  const [cleared, setCleared] = useState(false);
+
+  // An answer is about the household as it was when Run was pressed. A save changes it
+  // (and refetches the report's projections against the new data), so the answer goes.
+  const queryClient = useQueryClient();
+  const { status, reset } = mutation;
+  useEffect(() => {
+    if (status === "idle") return;
+    return onHouseholdSaved(queryClient, () => {
+      reset();
+      setCleared(true);
+    });
+  }, [status, reset, queryClient]);
 
   const flows = cashFlows.data ?? [];
   const roster = people.data ?? [];
@@ -52,6 +88,34 @@ export function EarlyRetirementPanel({ plan }: { plan: ReturnType<typeof usePlan
   const expenses = flows
     .filter((f) => f.kind === "expense")
     .reduce((sum, f) => sum + Number(f.amount_monthly), 0);
+
+  // The report prints what the solver ran on, not what the sliders say now: the plan from
+  // the request it was sent, as it is and with work stopping on the date it found. Only the
+  // earliest-date mode has a date to report; testing a named date does not.
+  const sent = mutation.variables;
+  const swr = Number(sent?.assumptions?.swr ?? DEFAULT_SWR);
+  const found =
+    mutation.data?.converged && mutation.data.retire_date && sent?.probability != null
+      ? {
+          ...mutation.data,
+          retire_date: mutation.data.retire_date,
+          probability: sent.probability,
+          sent,
+        }
+      : undefined;
+  const [planSent, retiredSent] = found
+    ? retirementRequests(found.sent, found.retire_date)
+    : [plan.analysisBase, plan.analysisBase];
+  const planReport = useProjection(planSent, found !== undefined);
+  const retiredReport = useProjection(retiredSent, found !== undefined);
+  const reportState = found ? reportStatus([planReport, retiredReport]) : undefined;
+  const reportHint =
+    reportState &&
+    {
+      loading: "plan.report.loadingHint" as MsgKey,
+      failed: "plan.report.failedHint" as MsgKey,
+      ready: undefined,
+    }[reportState];
 
   if (!people.isLoading && roster.length === 0) {
     return (
@@ -67,14 +131,14 @@ export function EarlyRetirementPanel({ plan }: { plan: ReturnType<typeof usePlan
   }
 
   function run() {
-    const amount = residualMonthly(Number(residual) || 0, unit, { salary, expenses });
+    setCleared(false);
     // The live assumption sliders and any tax edits ride along, exactly as SolvePanel
     // does: a retirement date computed against assumptions the user is not looking at
     // would answer the wrong question.
     mutation.mutate({
       ...plan.analysisBase,
       person_ids: selected,
-      residual_monthly: amount.toFixed(2),
+      ...residualFields(Number(residual) || 0, unit, expenses),
       ...(solveMode
         ? { probability: Math.min(100, Math.max(1, Number(target) || 85)) / 100 }
         : { at_date: `${atMonth}-01` }),
@@ -116,10 +180,60 @@ export function EarlyRetirementPanel({ plan }: { plan: ReturnType<typeof usePlan
                   .replace("{pct}", formatPercent(result.achieved ?? 0))}
               </p>
               <p className="text-ink-navy/70 dark:text-paper/60 text-sm">
-                {result.fi_date
+                {(result.fi_date
                   ? t("plan.retire.compare").replace("{fi}", result.fi_date.slice(0, 7))
-                  : t("plan.retire.noFi")}
+                  : t("plan.retire.noFi")
+                ).replace("{swr}", formatPercent(swr))}
               </p>
+              {reportState && (
+                <div className="flex flex-wrap items-center gap-3 pt-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => window.print()}
+                    disabled={reportState !== "ready"}
+                    aria-describedby={reportHint ? "retire-report-hint" : undefined}
+                  >
+                    {t("plan.report.print")}
+                  </Button>
+                  {reportHint && (
+                    <p
+                      id="retire-report-hint"
+                      className="text-ink-navy/70 dark:text-paper/60 text-sm"
+                    >
+                      {t(reportHint)}
+                    </p>
+                  )}
+                </div>
+              )}
+              {reportState === "ready" && found && (
+                <RetirementReport
+                  answer={{
+                    retireDate: found.retire_date,
+                    achieved: found.achieved,
+                    probability: found.probability,
+                    // An absent n_runs is the server's default, 1000.
+                    runs: found.sent.n_runs ?? 1000,
+                    // A person deleted since the run keeps their id rather than vanishing.
+                    who: found.sent.person_ids.map(
+                      (id) => roster.find((p) => p.id === id)?.name ?? `#${id}`,
+                    ),
+                    // An absent residual is the server's default: a full stop.
+                    residualMonthly: Number(found.sent.residual_monthly ?? 0),
+                    residualShare:
+                      found.sent.residual_share == null ? null : Number(found.sent.residual_share),
+                    swr,
+                    fiPlan: planReport.data?.fire.fi_dates[0],
+                    fiRetired: retiredReport.data?.fire.fi_dates[0],
+                  }}
+                  plan={realRun0(planReport.data as ProjectionResponse)}
+                  retired={realRun0(retiredReport.data as ProjectionResponse)}
+                  start={planSent.start}
+                  assumptions={planSent.assumptions ?? {}}
+                  tax={taxSource(planSent)}
+                  preview={liveEdits(planSent).preview}
+                />
+              )}
             </>
           ) : (
             <p className="text-lg">{t("plan.retire.noConverge").replace("{pct}", targetPct)}</p>
@@ -128,7 +242,7 @@ export function EarlyRetirementPanel({ plan }: { plan: ReturnType<typeof usePlan
       ) : (
         !mutation.isPending && (
           <p className="text-ink-navy/70 dark:text-paper/60 max-w-prose text-sm">
-            {t("plan.retire.idle")}
+            {t(cleared ? "plan.retire.householdChanged" : "plan.retire.idle")}
           </p>
         )
       )}
@@ -159,14 +273,20 @@ export function EarlyRetirementPanel({ plan }: { plan: ReturnType<typeof usePlan
             <input
               id="retire-residual"
               type="number"
-              step="50"
+              {...RESIDUAL_INPUT[unit]}
               value={residual}
               onChange={(e) => setResidual(e.target.value)}
+              // The request clamps (Run is a plain click), so the box shows the clamped value.
+              onBlur={() => setResidual(String(clampResidual(Number(residual) || 0, unit)))}
               className={`${FIELD_CLS} mt-0 w-24`}
             />
             <select
               value={unit}
-              onChange={(e) => setUnit(e.target.value as ResidualUnit)}
+              onChange={(e) => {
+                setUnit(e.target.value as ResidualUnit);
+                // 500 euros is not 500 % of a salary: a new unit starts from nothing.
+                setResidual("0");
+              }}
               aria-label={t("plan.retire.residual")}
               className="border-input rounded border bg-transparent px-2 py-1 text-sm"
             >

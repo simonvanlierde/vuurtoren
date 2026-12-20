@@ -1159,7 +1159,7 @@
     "/api/retirement": {
       "post": {
         "summary": "Run Retirement",
-        "description": "Solve for a retirement date, or report the odds of one.\n\nThe answer deliberately differs from `fire.fi_dates`: that is net worth crossing the\n4%-rule `fire_number`, this is the simulated date with AOW timing, pension unlock and\nBox 3 drag in play. Both travel back so the UI can show them side by side.",
+        "description": "Solve for a retirement date, or report the odds of one.\n\nThe answer deliberately differs from the FI date: that is net worth crossing the\n`fire_number` at the plan's SWR, this is the simulated date with AOW timing, pension\nunlock and Box 3 drag in play. Both travel back so the UI can show them side by side.",
         "operationId": "run_retirement_api_retirement_post",
         "requestBody": {
           "content": {
@@ -3558,7 +3558,7 @@
           "year"
         ],
         "title": "FbarRequest",
-        "description": "A projection request plus the reporting year to read off it.\n\nSubclasses `ProjectRequest` rather than repeating it: the worksheet is a *reading* of\na projection, so it must be built from the same plan, the same assumptions and the\nsame start date the user is looking at. Monte Carlo fields are inherited and ignored —\na filing obligation is not a distribution, so run 0 is what gets read."
+        "description": "A projection request plus the reporting year to read off it.\n\nSubclasses `ProjectionRequestBase` rather than repeating it: the worksheet is a *reading* of\na projection, so it must be built from the same plan, the same assumptions and the\nsame start date the user is looking at. Monte Carlo fields are inherited and ignored —\na filing obligation is not a distribution, so run 0 is what gets read."
       },
       "FbarWorksheetOut": {
         "properties": {
@@ -5478,6 +5478,17 @@
             ],
             "title": "Min End Net Worth",
             "description": "Bequest floor / die-with-zero: a run counts as a success only if it ends with at\nleast this much net worth. None keeps plain solvency. Monte Carlo only — it shapes\n`success_probability`, which the deterministic run does not report."
+          },
+          "retire": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RetireIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Run the plan with these people retired, so a report can print the plan the\nretirement solver found. Applied after the scenario or overrides."
           }
         },
         "additionalProperties": false,
@@ -5749,6 +5760,65 @@
         "title": "Retire",
         "description": "Milestone params: a person stops working.\n\nFrom the month after it fires, the person's own INCOME flows that first paid before its\nmonth stop for good; joint flows keep flowing, and so do owned flows whose first\npayment falls in or after it (their own AOW; a mid-month start first pays the next\nmonth). A flow carries no job-or-pension flag, so retiring after an owned pension has\nstarted stops that pension too."
       },
+      "RetireIn": {
+        "properties": {
+          "residual_monthly": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000000000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Residual Monthly",
+            "description": "Euros a month, in today's euros when they stop (see `solve.retire_at`). 0 is full\nretirement; a positive figure is baristaFIRE.",
+            "default": "0"
+          },
+          "residual_share": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Residual Share",
+            "description": "A fraction of the income that stops, in place of `residual_monthly`. The server\nknows which income that is at the date, so the UI's \"% of salary\" sends this."
+          },
+          "person_ids": {
+            "items": {
+              "type": "integer",
+              "maximum": 9007199254740991.0,
+              "minimum": -9007199254740991.0
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Person Ids"
+          },
+          "at_date": {
+            "type": "string",
+            "format": "date",
+            "title": "At Date"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "person_ids",
+          "at_date"
+        ],
+        "title": "RetireIn",
+        "description": "Stop the named people's income on a date, as /api/retirement tests it."
+      },
       "RetirementOut": {
         "properties": {
           "retire_date": {
@@ -5799,7 +5869,7 @@
           "converged"
         ],
         "title": "RetirementOut",
-        "description": "/api/retirement. `fi_date` is the 4%-rule date from the same run, shown beside it."
+        "description": "/api/retirement.\n\n`fi_date` is the retired plan's FI date (at the plan's SWR) on its expected path, the\ndeterministic run a report prints; the UI shows it beside the answer."
       },
       "RetirementRequest": {
         "properties": {
@@ -5862,6 +5932,38 @@
             ],
             "description": "Inline scenario overrides, applied through `apply_scenario` and never persisted."
           },
+          "residual_monthly": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000000000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Residual Monthly",
+            "description": "Euros a month, in today's euros when they stop (see `solve.retire_at`). 0 is full\nretirement; a positive figure is baristaFIRE.",
+            "default": "0"
+          },
+          "residual_share": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Residual Share",
+            "description": "A fraction of the income that stops, in place of `residual_monthly`. The server\nknows which income that is at the date, so the UI's \"% of salary\" sends this."
+          },
           "person_ids": {
             "items": {
               "type": "integer",
@@ -5872,21 +5974,6 @@
             "minItems": 1,
             "title": "Person Ids",
             "description": "Whose income stops. One id solves one person's date; several solve a shared one —\n\"retire together\" is a longer list, not a second mode."
-          },
-          "residual_monthly": {
-            "anyOf": [
-              {
-                "type": "number",
-                "maximum": 10000000000000.0,
-                "minimum": -10000000000000.0
-              },
-              {
-                "type": "string"
-              }
-            ],
-            "title": "Residual Monthly",
-            "description": "What the named people still earn afterwards. 0 is full retirement; a positive\nfigure is baristaFIRE. The UI's %-of-salary / %-of-expenses toggles resolve to this\nabsolute amount before sending, so the server has no opinion about which produced it.",
-            "default": "0"
           },
           "at_date": {
             "anyOf": [

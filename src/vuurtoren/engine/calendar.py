@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from vuurtoren.domain import CashFlow, PlanInput
+    from vuurtoren.domain import Assumptions, CashFlow, PlanInput
 
 
 def _age_on(birth_date: date, when: date) -> int:
@@ -98,3 +98,14 @@ def _month_after(birth: date, months: int) -> date:
     """The month-start `months` after `birth` — the engine works in whole months."""
     total = birth.month - 1 + months
     return date(birth.year + total // 12, total % 12 + 1, 1)
+
+
+def monthly_inflation_rate(assumptions: Assumptions) -> float:
+    """The monthly price-level change behind `inflation_factor`.
+
+    Geometric, unlike `fixed_returns`, and deliberately so: inflation is a year-on-year
+    price-level change (what CBS and the ECB publish), so a 2% assumption has to deliver
+    exactly 2% over twelve months. A nominal rate like `return_assumption` is a
+    different kind of number and compounds past its own headline figure.
+    """
+    return (1.0 + assumptions.inflation) ** (1 / 12) - 1.0

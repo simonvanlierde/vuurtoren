@@ -36,7 +36,7 @@ async function drawnAndBackground(
 // From the DOM, not `boundingBox()`: the hidden element still has its box.
 const centre = (element: ElementHandle) =>
   element.evaluate((el) => {
-    const r = el.getBoundingClientRect();
+    const r = (el as Element).getBoundingClientRect();
     return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
   });
 

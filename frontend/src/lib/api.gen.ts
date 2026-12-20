@@ -351,9 +351,9 @@ export interface paths {
          * Run Retirement
          * @description Solve for a retirement date, or report the odds of one.
          *
-         *     The answer deliberately differs from `fire.fi_dates`: that is net worth crossing the
-         *     4%-rule `fire_number`, this is the simulated date with AOW timing, pension unlock and
-         *     Box 3 drag in play. Both travel back so the UI can show them side by side.
+         *     The answer deliberately differs from the FI date: that is net worth crossing the
+         *     `fire_number` at the plan's SWR, this is the simulated date with AOW timing, pension
+         *     unlock and Box 3 drag in play. Both travel back so the UI can show them side by side.
          */
         post: operations["run_retirement_api_retirement_post"];
         delete?: never;
@@ -1390,7 +1390,7 @@ export interface components {
          * FbarRequest
          * @description A projection request plus the reporting year to read off it.
          *
-         *     Subclasses `ProjectRequest` rather than repeating it: the worksheet is a *reading* of
+         *     Subclasses `ProjectionRequestBase` rather than repeating it: the worksheet is a *reading* of
          *     a projection, so it must be built from the same plan, the same assumptions and the
          *     same start date the user is looking at. Monte Carlo fields are inherited and ignored —
          *     a filing obligation is not a distribution, so run 0 is what gets read.
@@ -2260,6 +2260,11 @@ export interface components {
              *     `success_probability`, which the deterministic run does not report.
              */
             min_end_net_worth?: number | null;
+            /**
+             * @description Run the plan with these people retired, so a report can print the plan the
+             *     retirement solver found. Applied after the scenario or overrides.
+             */
+            retire?: components["schemas"]["RetireIn"] | null;
         };
         /**
          * ProjectionOut
@@ -2400,8 +2405,37 @@ export interface components {
             person_id: number;
         };
         /**
+         * RetireIn
+         * @description Stop the named people's income on a date, as /api/retirement tests it.
+         */
+        RetireIn: {
+            /**
+             * Residual Monthly
+             * @description Euros a month, in today's euros when they stop (see `solve.retire_at`). 0 is full
+             *     retirement; a positive figure is baristaFIRE.
+             * @default 0
+             */
+            residual_monthly?: number | string;
+            /**
+             * Residual Share
+             * @description A fraction of the income that stops, in place of `residual_monthly`. The server
+             *     knows which income that is at the date, so the UI's "% of salary" sends this.
+             */
+            residual_share?: number | string | null;
+            /** Person Ids */
+            person_ids: number[];
+            /**
+             * At Date
+             * Format: date
+             */
+            at_date: string;
+        };
+        /**
          * RetirementOut
-         * @description /api/retirement. `fi_date` is the 4%-rule date from the same run, shown beside it.
+         * @description /api/retirement.
+         *
+         *     `fi_date` is the retired plan's FI date (at the plan's SWR) on its expected path, the
+         *     deterministic run a report prints; the UI shows it beside the answer.
          */
         RetirementOut: {
             /** Retire Date */
@@ -2456,19 +2490,24 @@ export interface components {
             /** @description Inline scenario overrides, applied through `apply_scenario` and never persisted. */
             overrides?: components["schemas"]["ScenarioOverrides-Input"] | null;
             /**
+             * Residual Monthly
+             * @description Euros a month, in today's euros when they stop (see `solve.retire_at`). 0 is full
+             *     retirement; a positive figure is baristaFIRE.
+             * @default 0
+             */
+            residual_monthly?: number | string;
+            /**
+             * Residual Share
+             * @description A fraction of the income that stops, in place of `residual_monthly`. The server
+             *     knows which income that is at the date, so the UI's "% of salary" sends this.
+             */
+            residual_share?: number | string | null;
+            /**
              * Person Ids
              * @description Whose income stops. One id solves one person's date; several solve a shared one —
              *     "retire together" is a longer list, not a second mode.
              */
             person_ids: number[];
-            /**
-             * Residual Monthly
-             * @description What the named people still earn afterwards. 0 is full retirement; a positive
-             *     figure is baristaFIRE. The UI's %-of-salary / %-of-expenses toggles resolve to this
-             *     absolute amount before sending, so the server has no opinion about which produced it.
-             * @default 0
-             */
-            residual_monthly?: number | string;
             /** At Date */
             at_date?: string | null;
             /** Probability */
