@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { RESIDUAL_INPUT, residualFields } from "./baristaResidual";
+import { clampResidual, RESIDUAL_INPUT, residualFields } from "./baristaResidual";
 
 const expenses = 3000;
 
@@ -41,5 +41,18 @@ describe("RESIDUAL_INPUT", () => {
     expect(RESIDUAL_INPUT.pct_salary).toEqual({ min: 0, max: 100, step: 5 });
     expect(RESIDUAL_INPUT.pct_expenses).toEqual({ min: 0, max: 100, step: 5 });
     expect(RESIDUAL_INPUT.eur).toEqual({ min: 0, step: 50 });
+  });
+});
+
+describe("clampResidual", () => {
+  it("bounds the value the box shows to what the request sends", () => {
+    // The box once kept 150 while the request carried 100 %.
+    expect(clampResidual(150, "pct_salary")).toBe(100);
+    expect(clampResidual(150, "pct_expenses")).toBe(100);
+    expect(clampResidual(-5, "pct_salary")).toBe(0);
+    expect(clampResidual(150, "eur")).toBe(150);
+    expect(residualFields(clampResidual(150, "pct_salary"), "pct_salary", expenses)).toEqual(
+      residualFields(150, "pct_salary", expenses),
+    );
   });
 });

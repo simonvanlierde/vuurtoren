@@ -20,7 +20,12 @@ import {
   useProjection,
   useRetirement,
 } from "../../lib/api";
-import { RESIDUAL_INPUT, type ResidualUnit, residualFields } from "../../lib/baristaResidual";
+import {
+  clampResidual,
+  RESIDUAL_INPUT,
+  type ResidualUnit,
+  residualFields,
+} from "../../lib/baristaResidual";
 import { monthsFromNow } from "../../lib/dates";
 import {
   liveEdits,
@@ -271,6 +276,8 @@ export function EarlyRetirementPanel({ plan }: { plan: ReturnType<typeof usePlan
               {...RESIDUAL_INPUT[unit]}
               value={residual}
               onChange={(e) => setResidual(e.target.value)}
+              // The request clamps (Run is a plain click), so the box shows the clamped value.
+              onBlur={() => setResidual(String(clampResidual(Number(residual) || 0, unit)))}
               className={`${FIELD_CLS} mt-0 w-24`}
             />
             <select

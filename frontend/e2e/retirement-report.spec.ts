@@ -95,4 +95,8 @@ test("a new residual unit starts from zero, and a percentage stops at 100", asyn
   // 500 euros is not 500 % of a salary.
   await expect(amount).toHaveValue("0");
   await expect(amount).toHaveAttribute("max", "100");
+  // The request clamps 150 to 100 %, so the box must say 100 too.
+  await amount.fill("150");
+  await amount.blur();
+  await expect(amount).toHaveValue("100");
 });

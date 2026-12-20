@@ -16,13 +16,18 @@ export const RESIDUAL_INPUT: Record<ResidualUnit, { min: number; max?: number; s
   pct_expenses: { min: 0, max: 100, step: 5 },
 };
 
+/** `value` within the unit's bounds: what the request carries, and so what the box shows. */
+export function clampResidual(value: number, unit: ResidualUnit): number {
+  const { min, max = Number.POSITIVE_INFINITY } = RESIDUAL_INPUT[unit];
+  return Math.min(max, Math.max(min, value));
+}
+
 export function residualFields(
   value: number,
   unit: ResidualUnit,
   expenses: number,
 ): { residual_monthly: string } | { residual_share: string } {
-  const { min, max = Number.POSITIVE_INFINITY } = RESIDUAL_INPUT[unit];
-  const v = Math.min(max, Math.max(min, value));
+  const v = clampResidual(value, unit);
   if (unit === "pct_salary") return { residual_share: String(v / 100) };
   const amount = unit === "eur" ? v : (v * expenses) / 100;
   return { residual_monthly: (Math.round(amount * 100) / 100).toFixed(2) };
