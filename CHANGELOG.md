@@ -30,7 +30,11 @@ All notable changes to vuurtoren are listed here. The format follows
 - "% of salary" after stopping early is a share of what the stopping income actually pays
   then, with any raise or cut before it: an owned AOW that starts later no longer counts
   (50 % once paid 65 % of the salary), and a fixed salary is not inflated a second time.
-  The field stops at 100 % and starts from zero when its unit changes.
+  The field stops at 100 %, shows 100 when given more, and starts from zero when its
+  unit changes.
+- Early retirement during a pause (a salary cut to 0 that resumes later) now stops that
+  salary for good and pays the income kept after stopping. Before, the salary came back
+  after the pause, so the date found could be too early.
 
 ## [0.4.0] - 2026-12-12
 
