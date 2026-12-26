@@ -464,8 +464,25 @@ def test_translated_configs_keep_independent_source_years(method: str) -> None:
     assert scaled.source_years is not original.source_years
 
 
-def test_sourced_2027_rates_remain_proposed() -> None:
-    """Published 2027 rates remain proposals until both chambers approve the package."""
+BELASTINGPLAN_2027 = "https://www.eerstekamer.nl/wetsvoorstel/37022_belastingplan_2027"
+VERIFIED = date(2026, 12, 19)
+
+
+def test_no_2027_figure_is_still_a_proposal() -> None:
+    """Both chambers adopted Belastingplan 2027 on 15 December; it awaits the Staatsblad."""
+    cfg = _shipped(2027)
+    adopted = [f for f, p in cfg.provenance.items() if BELASTINGPLAN_2027 in p.sources]
+    assert len(adopted) == 25
+    for field in adopted:
+        assert cfg.source_years[field] == 2027
+        assert cfg.provenance[field].status == "provisional"
+        assert cfg.provenance[field].verified_on == VERIFIED
+    proposed = {f for f, p in cfg.provenance.items() if p.status == "proposed"}
+    assert all(cfg.source_years[f] < 2027 for f in proposed)
+
+
+def test_sourced_2027_rates_are_adopted_not_final() -> None:
+    """2027 rates stay provisional until the adopted package is published."""
     cfg = _shipped(2027)
     expected = {
         "box1_rate_1": Decimal("0.3584"),
@@ -476,12 +493,8 @@ def test_sourced_2027_rates_remain_proposed() -> None:
     }
     for field, value in expected.items():
         assert getattr(cfg, field) == value
-        assert cfg.provenance[field].status == "proposed"
-        assert cfg.provenance[field].verified_on == (
-            date(2026, 11, 7)
-            if field in {"box1_rate_3", "transfer_tax_general_rate"}
-            else date(2026, 11, 14)
-        )
+        assert cfg.provenance[field].status == "provisional"
+        assert cfg.provenance[field].verified_on == VERIFIED
     assert _shipped(2026).box1_rate_1 == Decimal("0.3575")
     assert _shipped(2026).transfer_tax_general_rate == Decimal("0.08")
 
@@ -513,18 +526,15 @@ def test_post_amendment_2027_figures_keep_their_source_year() -> None:
         "labour_credit_rate_2": "0.30297",
         "labour_credit_rate_3": "0.01869",
     }
-    provisional = {
-        "aow_premium_rate",
-        "box3_allowance_per_person",
-        "box3_debt_threshold_per_person",
-        "ewf_threshold",
-    }
+    workbook_only = {"aow_premium_rate", "box3_debt_threshold_per_person", "ewf_threshold"}
     for field, value in expected.items():
         assert getattr(cfg, field) == Decimal(value)
         assert cfg.source_years[field] == 2027
         provenance = cfg.provenance[field]
-        assert provenance.status == ("provisional" if field in provisional else "proposed")
-        assert provenance.verified_on == date(2026, 11, 27)
+        assert provenance.status == "provisional"
+        assert provenance.verified_on == (
+            date(2026, 11, 27) if field in workbook_only else VERIFIED
+        )
 
 
 @pytest.mark.parametrize(
@@ -544,7 +554,7 @@ def test_official_2027_assessment_forfaits_remain_provisional(
     assert getattr(cfg, field) == Decimal(new)
     provenance = cfg.provenance[field]
     assert provenance.status == "provisional"
-    assert provenance.verified_on == date(2026, 11, 27)
+    assert provenance.verified_on == VERIFIED
     assert provenance.source.endswith("/voorlopige-aanslag-tarieven-en-heffingskortingen")
 
 
@@ -573,8 +583,8 @@ def test_fourth_note_publishes_2027_brackets_without_reindexing_2026() -> None:
         assert getattr(old, field) == Decimal(previous)
         assert getattr(cfg, field) == Decimal(current)
         assert cfg.source_years[field] == 2027
-        assert cfg.provenance[field].status == "proposed"
-        assert cfg.provenance[field].verified_on == date(2026, 11, 14)
+        assert cfg.provenance[field].status == "provisional"
+        assert cfg.provenance[field].verified_on == VERIFIED
         assert "vn2ick2zbyx0.pdf" in cfg.provenance[field].source
 
 

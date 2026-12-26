@@ -212,8 +212,8 @@ def test_2027_starter_cap_matches_the_published_indexation() -> None:
     ) == (Decimal("12300.02"), False)
 
 
-def test_2027_non_owner_occupied_home_uses_the_proposed_seven_percent() -> None:
-    """The cabinet's November proposal charges EUR 24,500 on a EUR 350,000 rental home."""
+def test_2027_non_owner_occupied_home_uses_the_adopted_seven_percent() -> None:
+    """Belastingplan 2027 charges EUR 24,500 on a EUR 350,000 rental home."""
     cfg = defaults_for("NL", 2027, expect=NLTaxConfig)
     assert transfer_tax(
         Decimal(350000), buyer_age=34, own_occupancy=False, starter_exemption_used=False, cfg=cfg
