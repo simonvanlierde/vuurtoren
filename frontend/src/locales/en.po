@@ -1450,6 +1450,24 @@ msgstr "The last step falls after the plan ends, when the youngest person reache
 msgid "plan.scenarios.glidepath.skipped"
 msgstr "Already there, not added again: '{'names'}'"
 
+msgid "plan.scenarios.jointReturn.heading"
+msgstr "US joint return (§ 6013(g))"
+
+msgid "plan.scenarios.jointReturn.name"
+msgstr "US joint return"
+
+msgid "plan.scenarios.jointReturn.addButton"
+msgstr "Add joint-return scenario"
+
+msgid "plan.scenarios.jointReturn.needsCouple"
+msgstr "This compares filing separately with a joint return. It needs one US person whose US filing status is married, and one other person, the non-US spouse."
+
+msgid "plan.scenarios.jointReturn.needsClassification"
+msgstr "A joint return also taxes the non-US spouse''s investments. Set the US classification of these accounts first: '{'accounts'}'."
+
+msgid "plan.scenarios.jointReturn.hint"
+msgstr "The non-US spouse''s whole income and holdings join the US return, on the joint brackets, for every year of the plan. Each spouse gets their own § 911 exclusion. The NIIT stays on the US person alone, the default under the election; the separate NIIT election is not modelled. In reality the election can be ended, but then never made again. This computes figures under both answers. It is not advice on which to choose."
+
 msgid "plan.scenarios.allocation.heading"
 msgstr "Allocation"
 

@@ -10,8 +10,9 @@ abroad exclude earned income up to `feie_limit`, at the price of barring the for
 credit on the same income (§ 911(d)(6)). Whether that beats claiming the credit on
 everything depends on the residence country's rate and on how much unused credit the
 household is banking, and the honest answer is often *no* in a high-tax country like the
-Netherlands. Solving for the better of the two per year is a real optimisation and is not
-modelled — the app takes the exclusion first and credits the rest.
+Netherlands. It is not offered as a choice either: the engine takes take-home pay and
+computes no residence wage tax, so without the exclusion a salary would be taxed with
+nothing to credit against it.
 
 Which way that bends the answer: always-FEIE can never beat the optimal election, so the
 US tax computed here is at or above what a well-advised filer would pay, and the FIRE
@@ -91,15 +92,20 @@ def taxable_income(
     *,
     status: FilingStatus,
     cfg: USTaxConfig,
+    excluded: np.ndarray | None = None,
 ) -> np.ndarray:
     """Ordinary income after the exclusion and the standard deduction, floored at zero.
+
+    `excluded` is the exclusion already worked out, for a joint return whose spouses each
+    have their own limit; None applies one person's limit to `earned`.
 
     Itemised deductions are not modelled: for an expatriate whose largest itemisable
     expense is usually foreign tax — which this household claims as a credit instead, and
     cannot do both — the standard deduction is the normal answer. Where it is not, this
     overstates the base and so the tax.
     """
-    excluded = excluded_earned_income(earned, cfg=cfg)
+    if excluded is None:
+        excluded = excluded_earned_income(earned, cfg=cfg)
     deduction = float(cfg.by_filing_status("standard_deduction", status))
     return np.maximum(0.0, earned + other_ordinary - excluded - deduction)
 
@@ -110,6 +116,7 @@ def unused_deduction(
     *,
     status: FilingStatus,
     cfg: USTaxConfig,
+    excluded: np.ndarray | None = None,
 ) -> np.ndarray:
     """The part of the standard deduction ordinary income did not absorb.
 
@@ -120,9 +127,11 @@ def unused_deduction(
 
     Returned rather than applied here because the preferential base lives in
     `investment.py`, and `taxable_income` above must keep meaning *ordinary* taxable
-    income: that is what the preferential thresholds are measured from.
+    income: that is what the preferential thresholds are measured from. `excluded` is as
+    for `taxable_income`.
     """
-    excluded = excluded_earned_income(earned, cfg=cfg)
+    if excluded is None:
+        excluded = excluded_earned_income(earned, cfg=cfg)
     deduction = float(cfg.by_filing_status("standard_deduction", status))
     return np.maximum(0.0, deduction - np.maximum(0.0, earned + other_ordinary - excluded))
 

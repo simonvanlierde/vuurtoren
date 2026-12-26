@@ -5,8 +5,10 @@
  * so this stays a straight pivot with no cents/Decimal handling.
  */
 import {
+  type Account,
   type InlineOverrides,
   OWNER_TAXED_TREATMENTS,
+  type Person,
   type ScenarioCreate,
   type TaxOverrides,
 } from "./api";
@@ -546,4 +548,30 @@ export function standardTaxScenarios(householdId: number, fromYear: number): Sce
       overrides: { assumptions: { index_tax_allowances: false } },
     },
   ];
+}
+
+/** Why this household cannot compare a § 6013(g) joint return, or null when it can. The
+ * engine refuses the same cases (`joint_election_spouse` and `validate_accounts` in
+ * `tax/us/overlay.py`); a saved scenario would then show no line and no reason. */
+export function jointReturnProblem(
+  people: readonly Pick<Person, "id" | "us_person" | "us_filing_status">[],
+  accounts: readonly Pick<Account, "name" | "kind" | "owner_person_id" | "overlay_treatment">[],
+): { key: MsgKey; accounts: string } | null {
+  const us = people.filter((p) => p.us_person);
+  const others = people.filter((p) => !p.us_person);
+  const status = us[0]?.us_filing_status;
+  if (us.length !== 1 || others.length !== 1 || !status || status === "single")
+    return { key: "plan.scenarios.jointReturn.needsCouple", accounts: "" };
+  const unclassified = accounts.filter(
+    (a) =>
+      a.owner_person_id === others[0].id &&
+      (a.kind === "equity" || a.kind === "bond") &&
+      (!a.overlay_treatment || a.overlay_treatment === "us.pfic_none"),
+  );
+  return unclassified.length > 0
+    ? {
+        key: "plan.scenarios.jointReturn.needsClassification",
+        accounts: unclassified.map((a) => a.name).join(", "),
+      }
+    : null;
 }

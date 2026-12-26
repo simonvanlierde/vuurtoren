@@ -3017,6 +3017,7 @@ def test_an_overlays_year_is_charged_once_and_its_carry_threaded() -> None:
         # to register it. The stub reads nothing off the config but its year.
         citizenship: str = "NL"
         limitations: tuple[()] = ()
+        joint_with: int | None = None
 
         def annual_tax(
             self,

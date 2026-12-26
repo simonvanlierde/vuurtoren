@@ -89,6 +89,9 @@ class PersonSlice:
     owned: TreatmentMaps
     joint: TreatmentMaps
     earned_income: np.ndarray
+    spouse: PersonSlice | None = None
+    """The slice of the person `CitizenshipOverlay.joint_with` names, else None. Its
+    `joint` is the same household map as this one's, not a second holding."""
 
 
 @runtime_checkable
@@ -109,15 +112,23 @@ class CitizenshipOverlay[ConfigT: TaxConfigBase, CarryT](Protocol):
         """What this overlay does not model, as `TaxRegime.limitations` says for a regime."""
         ...
 
+    @property
+    def joint_with(self) -> int | None:
+        """The other person whose income this return also covers, or None.
+
+        The caller then adds their slice (`PersonSlice.spouse`) and their residence tax.
+        """
+        ...
+
     def annual_tax(
         self, s: PersonSlice, cfg: ConfigT, *, residence_tax: np.ndarray, carry: CarryT | None
     ) -> tuple[np.ndarray, CarryT]:
         """Tax this citizenship charges for the year, per run, net of any credit.
 
-        `residence_tax` is what the residence regime charged this person for the same
-        year — the foreign-tax-credit input. Deciding which tax is computed first is
-        doctrine rather than arithmetic, so the caller (`HouseholdTax`) owns the ordering
-        and the overlay is simply handed the answer.
+        `residence_tax` is what the residence regime charged this person (and whoever
+        `joint_with` names) for the same year — the foreign-tax-credit input. Deciding
+        which tax is computed first is doctrine rather than arithmetic, so the caller
+        (`HouseholdTax`) owns the ordering and the overlay is simply handed the answer.
 
         `carry` is what the previous year's call returned, None for the first year. A
         pure function of its arguments: the same inputs give the same charge and the same

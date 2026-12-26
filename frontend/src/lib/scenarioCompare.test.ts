@@ -11,6 +11,7 @@ import {
   glidepathScenarios,
   hasUserTaxOverride,
   incomeShockScenarios,
+  jointReturnProblem,
   rentVsBuyScenarios,
   retirementSmileScenario,
   standardTaxScenarios,
@@ -567,6 +568,40 @@ describe("equitySharePct", () => {
   it("has no share when the equity and bond accounts hold nothing", () => {
     expect(
       equitySharePct([account(1, "equity", "0.00"), account(2, "bond", "0.00")], [], "2030-01-01"),
+    ).toBeNull();
+  });
+});
+
+describe("jointReturnProblem", () => {
+  const sam = { id: 1, us_person: true, us_filing_status: "married_filing_separately" } as const;
+  const alex = { id: 2, us_person: false, us_filing_status: null };
+  const fund = {
+    name: "Fund",
+    kind: "equity",
+    owner_person_id: 2,
+    overlay_treatment: null,
+  } as const;
+
+  it("asks for one married US person and one other person", () => {
+    const key = "plan.scenarios.jointReturn.needsCouple";
+    expect(jointReturnProblem([sam], [])?.key).toBe(key);
+    expect(jointReturnProblem([sam, { ...sam, id: 2 }], [])?.key).toBe(key);
+    expect(jointReturnProblem([sam, alex, { ...alex, id: 3 }], [])?.key).toBe(key);
+    expect(jointReturnProblem([{ ...sam, us_filing_status: "single" }, alex], [])?.key).toBe(key);
+  });
+
+  it("names the spouse's unclassified investments, and only those", () => {
+    const people = [sam, alex];
+    const others = [
+      { ...fund, name: "Mine", owner_person_id: 1 },
+      { ...fund, name: "Cash", kind: "cash" as const },
+    ];
+    expect(jointReturnProblem(people, [...others, fund])).toEqual({
+      key: "plan.scenarios.jointReturn.needsClassification",
+      accounts: "Fund",
+    });
+    expect(
+      jointReturnProblem(people, [...others, { ...fund, overlay_treatment: "us.pfic_mtm" }]),
     ).toBeNull();
   });
 });

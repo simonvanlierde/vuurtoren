@@ -47,6 +47,7 @@ class _Spy:
 
     citizenship = "NL"  # a country whose config resolves; the overlay's own maths is stubbed
     limitations: tuple[Limitation, ...] = ()
+    joint_with: int | None = None
 
     def __init__(self) -> None:
         self.seen: list[np.ndarray] = []

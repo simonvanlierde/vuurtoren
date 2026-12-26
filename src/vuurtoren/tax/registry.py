@@ -12,7 +12,11 @@ from typing import TYPE_CHECKING, Any, Protocol
 from vuurtoren.tax.at.regime import ATTaxRegime
 from vuurtoren.tax.nl.explanation import NLTaxExplanation
 from vuurtoren.tax.nl.regime import NLTaxRegime
-from vuurtoren.tax.us.overlay import USCitizenshipOverlay, check_filing_statuses
+from vuurtoren.tax.us.overlay import (
+    USCitizenshipOverlay,
+    check_filing_statuses,
+    joint_election_spouse,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
@@ -74,7 +78,11 @@ def explanation_regime_for(country: str, year: int) -> NLTaxExplanation:
 
 
 def overlays_for(
-    people: Sequence[Person], *, residence: str, usd_to_eur: Decimal = Decimal(1)
+    people: Sequence[Person],
+    *,
+    residence: str,
+    usd_to_eur: Decimal = Decimal(1),
+    us_joint_return: bool = False,
 ) -> tuple[tuple[Person, CitizenshipOverlay[Any, Any]], ...]:
     """The citizenship overlays that reach these people, paired with them.
 
@@ -93,13 +101,22 @@ def overlays_for(
     only pair that exists today, and honestly so — a second one would rename it rather than
     pretend this had been general all along.
 
+    `us_joint_return` is `Assumptions.us_joint_return`. A household that cannot make that
+    election raises `ValueError` rather than project the unelected answer under its name.
+
     Empty for every household without a US person, which is what keeps that household's
     numbers bit-for-bit what they were before any of this existed.
     """
     us_people = [person for person in people if person.us_person]
     check_filing_statuses(us_people)
+    spouse = joint_election_spouse(people) if us_joint_return else None
     return tuple(
-        (person, USCitizenshipOverlay(person=person, residence=residence, usd_to_eur=usd_to_eur))
+        (
+            person,
+            USCitizenshipOverlay(
+                person=person, residence=residence, usd_to_eur=usd_to_eur, spouse=spouse
+            ),
+        )
         for person in us_people
     )
 

@@ -99,4 +99,12 @@ def test_the_austrian_list_names_what_the_pension_tax_leaves_out(client: TestCli
 def test_a_us_person_sees_the_earned_income_limit(client: TestClient) -> None:
     """Every income flow is § 911 earned income to the overlay, pensions included."""
     limits = _limits(client, country="NL", us_person=True)
-    assert _direction(limits, "§ 911") == "understates"
+    assert _direction(limits, "Every income flow counts as earned income") == "understates"
+
+
+def test_a_us_person_sees_that_the_exclusion_is_not_a_choice(client: TestClient) -> None:
+    """Without a residence wage tax to credit, the exclusion cannot be compared with the credit."""
+    limits = _limits(client, country="NL", us_person=True)
+    assert _direction(limits, "wage tax") == "overstates"
+    assert _direction(limits, "Income with no owner") == "understates"
+    assert not any("spouse" in lim["en"] for lim in limits)

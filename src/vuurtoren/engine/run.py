@@ -313,7 +313,10 @@ def _open_run(
     # rot unexercised, and a caller-supplied regime simply becomes the residence half of
     # it.
     overlays = overlays_for(
-        plan.people, residence=active_country, usd_to_eur=plan.assumptions.usd_to_eur
+        plan.people,
+        residence=active_country,
+        usd_to_eur=plan.assumptions.usd_to_eur,
+        us_joint_return=plan.assumptions.us_joint_return,
     )
     for owner, overlay in overlays:
         # Fail before the first month rather than mid-projection: an unelected PFIC is a

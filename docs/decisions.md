@@ -48,6 +48,53 @@ shows when the edit is entered, and the projection indexes it from there.
 
 ## US person overlay
 
+### 2026-12-27 — Tax elections as scenarios: the joint return ships, the FEIE choice does not
+
+An election is an option on the scenario override path, so the Scenarios comparison shows
+both answers. There is no separate surface.
+
+**§ 6013(g), a joint return with a non-US spouse: `assumptions.us_joint_return`, off by
+default.** The spouse's worldwide income joins the return on the joint schedule, a joint
+account counts once, and the credit bank and the residence tax are the couple's. Four rules
+do not simply add up:
+
+- *The § 911 limit is per person.* A resident alien qualifies by physical presence (Reg.
+  § 1.911-2(a)(2)(ii)), so each spouse gets their own.
+- *The NIIT ignores the election by default* (Reg. § 1.1411-2(a)(2)(iii)(A)): the US spouse
+  keeps the $125,000 separate threshold on their own income and the other spouse owes none.
+  The second election, to file jointly for the NIIT too, is not modelled.
+- *Treaty relief stays with the US person.* Article 25(6) is written for US citizens, and an
+  electing spouse may not claim treaty non-residence (Reg. § 1.6013-6(a)(2)(v)).
+- *Each spouse has their own § 1296 pool.* A loss on one spouse's fund is no deduction
+  against the other's inclusions.
+
+The spouse's gain from before the election is taxed in full on a sale of a mark-to-market
+fund, where § 1296(l) starts from the value on entry. That **overstates** the joint return.
+A spouse's fund without a US classification is refused, because its yearly rise would go
+untaxed. The household does not record who is married to whom, so the election needs exactly
+one US person, recorded as married, and one other person.
+
+A recorded status of married filing jointly, without the option, still leaves the spouse's
+own income out and so **understates** the tax. The model limits say so.
+
+**FEIE against the foreign tax credit: not built.** Income flows are take-home pay and no
+regime computes a wage tax, so the credit input is the residence investment tax alone.
+Without the exclusion, a salary would be taxed with no credit against it, and the comparison
+would favour the exclusion for the wrong reason. It needs gross pay, the wage tax on it, and
+a general basket beside the passive one (§ 904(d)).
+
+**The Dutch choices need no option.** Box 3 already taxes the lower of the forfait and the
+actual return, per taxpayer and year (`box3_tax_array`). Fiscal partners are taxed as one,
+with both allowances and one flat rate, so dividing the base between them changes nothing in
+the Box 3 the model computes. What it leaves out is a partner's unused heffingskorting.
+Being fiscal partners at all is a household setting that a scenario can override.
+
+The figures are those of the 2026 entry below. Sources, checked 2026-12-27:
+<https://www.ecfr.gov/current/title-26/section-1.6013-6>;
+<https://www.ecfr.gov/current/title-26/section-1.1411-2>;
+<https://www.ecfr.gov/current/title-26/section-1.911-2>;
+<https://www.irs.gov/individuals/international-taxpayers/nonresident-spouse>.
+
 ### 2026-10-18 — Cross-year overlay state is a carry the overlay returns, and carryback does not exist
 
 The § 904(c) credit carryforward runs ten years, and the § 1296 loss pool runs

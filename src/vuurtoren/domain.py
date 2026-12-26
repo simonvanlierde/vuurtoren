@@ -525,6 +525,11 @@ class Assumptions:
     Rate of Exchange at 2025-12-31, recorded in `docs/decisions.md`. It is a *dial*, not a
     tax figure, so it carries no `Provenance`: nothing about 2065 can be sourced.
     """
+    us_joint_return: bool = False
+    """Whether a US person and their non-US spouse elect a joint return (§ 6013(g)).
+
+    For the whole projection: the election stands until it is ended, and once ended it
+    cannot be made again. Off leaves each US person on their recorded filing status."""
 
     # --- cash buffer (the monthly sweep step) ---
     cash_buffer_mode: Literal["months", "fixed", "off"] = "months"

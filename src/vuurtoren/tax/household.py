@@ -146,10 +146,14 @@ class HouseholdTax:
             # progressive or allowance-bearing residence tax is not linear in the base,
             # and the alternative (re-running the residence regime on one person's slice)
             # would misstate a household allowance just as badly in the other direction.
+            share = shares.get(person.id, 0.0)
+            if overlay.joint_with is not None:
+                person_slice = replace(person_slice, spouse=s.by_person[overlay.joint_with])
+                share = share + shares.get(overlay.joint_with, 0.0)
             charge, carry_out = overlay.annual_tax(
                 person_slice,
                 overlay_cfg,
-                residence_tax=due * shares.get(person.id, 0.0),
+                residence_tax=due * share,
                 carry=carry,
             )
             total = total + charge

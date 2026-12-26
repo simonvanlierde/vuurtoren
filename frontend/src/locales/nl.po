@@ -1450,6 +1450,24 @@ msgstr "De laatste stap valt na het einde van het plan, als de jongste persoon d
 msgid "plan.scenarios.glidepath.skipped"
 msgstr "Bestaat al, niet opnieuw toegevoegd: '{'names'}'"
 
+msgid "plan.scenarios.jointReturn.heading"
+msgstr "Amerikaanse gezamenlijke aangifte (§ 6013(g))"
+
+msgid "plan.scenarios.jointReturn.name"
+msgstr "Amerikaanse gezamenlijke aangifte"
+
+msgid "plan.scenarios.jointReturn.addButton"
+msgstr "Scenario gezamenlijke aangifte toevoegen"
+
+msgid "plan.scenarios.jointReturn.needsCouple"
+msgstr "Dit vergelijkt apart aangifte doen met een gezamenlijke aangifte. Daarvoor is één US person nodig met een gehuwde US filing status, en één andere persoon: de niet-Amerikaanse partner."
+
+msgid "plan.scenarios.jointReturn.needsClassification"
+msgstr "Een gezamenlijke aangifte belast ook de beleggingen van de niet-Amerikaanse partner. Stel eerst de Amerikaanse classificatie in van deze rekeningen: '{'accounts'}'."
+
+msgid "plan.scenarios.jointReturn.hint"
+msgstr "Het hele inkomen en vermogen van de niet-Amerikaanse partner komt op de Amerikaanse aangifte, met de joint brackets, voor elk jaar van het plan. Elke partner krijgt een eigen vrijstelling (§ 911). De NIIT blijft alleen bij de US person, de standaard onder deze keuze; de aparte NIIT-keuze is niet gemodelleerd. In werkelijkheid kun je de keuze beëindigen, maar daarna nooit meer maken. Dit berekent de cijfers bij beide keuzes. Het is geen advies over welke je moet kiezen."
+
 msgid "plan.scenarios.allocation.heading"
 msgstr "Verdeling"
 

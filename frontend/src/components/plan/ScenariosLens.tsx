@@ -14,6 +14,7 @@ import {
 import { Button } from "@/components/ui/button";
 import {
   useCreateScenario,
+  usePeople,
   useProjection,
   useScenarioProjections,
   useScenarioSuccess,
@@ -41,18 +42,31 @@ import { Deck } from "./Deck";
 import { GlidepathForm } from "./GlidepathForm";
 import { formatMonth, type HeadlineSlot } from "./HeadlineStrip";
 import { IncomeShockForm } from "./IncomeShockForm";
+import { JointReturnForm } from "./JointReturnForm";
 import { RentVsBuyForm } from "./RentVsBuyForm";
 import { RetirementSmileForm } from "./RetirementSmileForm";
 import type { TemplateFormProps } from "./templateForm";
 
-/** The six scenario templates, in the order the Templates tab lists them. */
-const TEMPLATES: { id: string; headingKey: MsgKey; Form: ComponentType<TemplateFormProps> }[] = [
+/** The scenario templates, in the order the Templates tab lists them. `usOnly` ones show
+ * only in a household with a US person. */
+const TEMPLATES: {
+  id: string;
+  headingKey: MsgKey;
+  Form: ComponentType<TemplateFormProps>;
+  usOnly?: true;
+}[] = [
   { id: "rent-vs-buy", headingKey: "plan.scenarios.rentVsBuy.heading", Form: RentVsBuyForm },
   { id: "allocation", headingKey: "plan.scenarios.allocation.heading", Form: AllocationForm },
   { id: "glidepath", headingKey: "plan.scenarios.glidepath.heading", Form: GlidepathForm },
   { id: "aflossen", headingKey: "plan.scenarios.aflossen.heading", Form: AflossenVsBeleggenForm },
   { id: "income-shock", headingKey: "plan.scenarios.incomeShock.heading", Form: IncomeShockForm },
   { id: "smile", headingKey: "plan.scenarios.smile.heading", Form: RetirementSmileForm },
+  {
+    id: "joint-return",
+    headingKey: "plan.scenarios.jointReturn.heading",
+    Form: JointReturnForm,
+    usOnly: true,
+  },
 ];
 
 const MAX_SELECTED = 4;
@@ -79,6 +93,7 @@ export function ScenariosLens({
   const [locale] = useLocale();
   const household = plan.household;
   const scenarios = useScenarios();
+  const hasUsPerson = (usePeople().data ?? []).some((p) => p.us_person);
   const createScenario = useCreateScenario();
 
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
@@ -404,26 +419,28 @@ export function ScenariosLens({
                   {t("plan.scenarios.addStandardSet")}
                 </Button>
 
-                {TEMPLATES.map(({ id, headingKey, Form }) => (
-                  <section key={id} aria-labelledby={`${id}-heading`}>
-                    <h2
-                      id={`${id}-heading`}
-                      className="text-ink-navy/70 dark:text-paper/60 text-sm tracking-wide uppercase"
-                    >
-                      {t(headingKey)}
-                    </h2>
-                    {household && (
-                      <Form
-                        householdId={household.id}
-                        existingNames={new Set(list.map((s) => s.name))}
-                        pending={createScenario.isPending}
-                        onCreate={(payloads) => {
-                          for (const p of payloads) createScenario.mutate(p);
-                        }}
-                      />
-                    )}
-                  </section>
-                ))}
+                {TEMPLATES.filter((tpl) => !tpl.usOnly || hasUsPerson).map(
+                  ({ id, headingKey, Form }) => (
+                    <section key={id} aria-labelledby={`${id}-heading`}>
+                      <h2
+                        id={`${id}-heading`}
+                        className="text-ink-navy/70 dark:text-paper/60 text-sm tracking-wide uppercase"
+                      >
+                        {t(headingKey)}
+                      </h2>
+                      {household && (
+                        <Form
+                          householdId={household.id}
+                          existingNames={new Set(list.map((s) => s.name))}
+                          pending={createScenario.isPending}
+                          onCreate={(payloads) => {
+                            for (const p of payloads) createScenario.mutate(p);
+                          }}
+                        />
+                      )}
+                    </section>
+                  ),
+                )}
               </div>
             ),
           },
